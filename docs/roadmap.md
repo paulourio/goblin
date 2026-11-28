@@ -4,7 +4,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R2 | P1 | Match the benchmark hardware and pinning text to `lscpu` and the telemetry | Benchmark docs |
 | R4 | P1 | Time five hot-path commits with interleaved AB/BA runs | Latency |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
@@ -19,15 +18,9 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R14 | P3 | Certify optima that beat a rival only below `float64` resolution | Certified mode |
 | R15 | P3 | Run a proved checker inside certified solves | Formal verification |
 | R16 | P3 | Prove the converse of `mad_milp_epigraph_sound` and model the direct-step form | Formal verification |
+| R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
 
 ## P1: Before the Next Merge
-
-### R2. Benchmark Hardware and Pinning Text
-
-The pinned-execution bullet in `docs/benchmarks.md` puts the i9-13900K P-cores on CPUs 0 to 13 and the E-cores on CPUs 14 to 29. On the benchmark host, `lscpu -e` reports P-core threads on CPUs 0 to 8, 10, and 12 to 15, with CPUs 9 and 11 offline, and E-cores on CPUs 16 to 31. CPUs 8 and 10 also boost to 5.8 GHz, against 5.5 GHz on the other P-cores. The reproduction commands in the same guide pin every harness to CPU 2, while the generated provenance block reads affinity `12` from the committed telemetry. CPU 2 shares a physical core with CPU 3, and one telemetry refresh on the review branch ran 18% to 54% slow because another job held CPU 3.
-
-- **Next step**: generate the topology sentence from `lscpu -e` during each telemetry refresh, and record the pinned CPU and its sibling in the telemetry. Replace the literal `taskset -c 2` with a `<core>` placeholder and the selection rule: one idle P-core whose sibling thread is idle, used by every harness in the refresh.
-- **Done when**: the benchmark guide names no CPU number that disagrees with `lscpu -e` or with the telemetry.
 
 ### R4. AB/BA Timing Owed Under `AGENTS.md`
 
@@ -176,6 +169,13 @@ The theorem `mad_milp_epigraph_sound` in `formal/GoblinFormal/Track1B.lean` prov
 
 - **Next step**: build the feasible MILP point from the certified assignment and levels to prove the reverse inequality, then add a direct-step case to `MADInstance` and `MADMILPFeasible`.
 - **Done when**: a Lean theorem equates the certified optimum with the MILP optimum for both formulations.
+
+### R18. Benchmark Host Topology From the Telemetry
+
+The pinned-execution bullet in `docs/benchmarks.md` copies the `lscpu -e` topology of the benchmark host by hand, and the reproduction commands read the pinned core from a `CORE` variable. Nothing ties either one to the machine that produced the telemetry, so a refresh on another host or after onlining CPUs 9 and 11 leaves the bullet stale without any gate failing.
+
+- **Next step**: record the `lscpu -e` topology and the sibling of the pinned core in each telemetry file during the refresh, and render the hardware bullet from it as a generated block. The change touches `cmd/goblin-bench`, so land it with the next telemetry refresh.
+- **Done when**: `-check-docs` rejects a hardware bullet that disagrees with the telemetry.
 
 ## Appendix: AB/BA Procedure
 
