@@ -774,3 +774,135 @@ func TestExactBasisSolutionAfterSetStructuralBoundsRegression(t *testing.T) {
 		t.Fatalf("solCont.Primal[0] = %s, want %s", solCont.Primal[0].RatString(), wantF09.RatString())
 	}
 }
+
+// TestCertifiedLPExactOutcomesBehindFloatRounding locks certified LP outcomes that float64
+// rounding hides: equalities that hold only after rounding are infeasible over Q and must be
+// certified by an exact Farkas ray, and equalities that force a non-dyadic vertex need an
+// exactly polished basis. Each case once failed closed with ErrCertificationFailed.
+func TestCertifiedLPExactOutcomesBehindFloatRounding(t *testing.T) {
+	t.Parallel()
+
+	twoThirds := big.NewRat(2, 3)
+	cases := []struct {
+		name    string
+		build   func() *gb.Model
+		want    gb.Status
+		wantObj *big.Rat
+	}{
+		{
+			name: "fixed_var_rounded_equality",
+			build: func() *gb.Model {
+				m := gb.NewModel("fixed_var_rounded_equality", gb.Maximize)
+				x := m.AddContVar("x", -2.5, -2.5)
+				m.SetObjective(gb.NewExpr(x.T(2)))
+				m.AddConstraint("r", gb.NewExpr(x.T(0.6666666666666666)).Eq(-1.6666666666666665))
+				return m
+			},
+			want: gb.StatusInfeasible,
+		},
+		{
+			name: "fixed_var_rounded_inequality",
+			build: func() *gb.Model {
+				m := gb.NewModel("fixed_var_rounded_inequality", gb.Minimize)
+				x := m.AddContVar("x", -3, -3)
+				m.SetObjective(gb.NewExpr(x.T(-1)))
+				m.AddConstraint("r0", gb.NewExpr(x.T(0.6666666666666666)).Le(-2))
+				m.AddConstraint("r1", gb.NewExpr(x.T(-4)).Ge(12))
+				return m
+			},
+			want: gb.StatusInfeasible,
+		},
+		{
+			name: "decimal_chain_rounded_ge",
+			build: func() *gb.Model {
+				m := gb.NewModel("decimal_chain_rounded_ge", gb.Maximize)
+				x := m.AddContVar("x", 1, 4)
+				m.SetObjective(gb.NewExpr(x.T(-3)))
+				m.AddConstraint("r0", gb.NewExpr(x.T(-1.5)).Ge(-6.75))
+				m.AddConstraint("r1", gb.NewExpr(x.T(3)).Eq(7.5))
+				m.AddConstraint("r2", gb.NewExpr(x.T(0.7)).Ge(1.75))
+				m.AddConstraint("r3", gb.NewExpr(x.T(1)).Ge(0.5))
+				return m
+			},
+			want: gb.StatusInfeasible,
+		},
+		{
+			name: "non_dyadic_vertex",
+			build: func() *gb.Model {
+				m := gb.NewModel("non_dyadic_vertex", gb.Maximize)
+				x := m.AddContVar("x", -3, 0)
+				m.SetObjective(gb.NewExpr(x.T(2)))
+				m.AddConstraint("r0", gb.NewExpr(x.T(0.7)).Le(-1.9249999999999998))
+				m.AddConstraint("r1", gb.NewExpr(x.T(1)).Ge(-4.75))
+				m.AddConstraint("r2", gb.NewExpr(x.T(-4)).Le(13))
+				m.AddConstraint("r3", gb.NewExpr(x.T(0.6666666666666666)).Eq(-1.8333333333333333))
+				return m
+			},
+			want:    gb.StatusOptimal,
+			wantObj: big.NewRat(-33026397267383636, 6004799503160661),
+		},
+		{
+			// Positive control: exact rational data make the first case feasible.
+			name: "exact_rational_control",
+			build: func() *gb.Model {
+				m := gb.NewModel("exact_rational_control", gb.Maximize)
+				x := m.AddContVar("x", -2.5, -2.5)
+				m.SetObjective(gb.NewExpr(x.T(2)))
+				m.AddConstraint("r", gb.NewExpr(x.TRat(twoThirds)).EqRat(big.NewRat(-5, 3)))
+				return m
+			},
+			want:    gb.StatusOptimal,
+			wantObj: big.NewRat(-5, 1),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var wit gb.CertifiedWitness
+			m := tc.build()
+			res, err := m.Solve(t.Context(), gb.WithCertifiedWitness(&wit))
+			if err != nil {
+				t.Fatalf("certified solve failed: status=%v err=%v", res.Status, err)
+			}
+			if res.Status != tc.want || wit.Status != tc.want {
+				t.Fatalf("status=%v witness=%v, want %v", res.Status, wit.Status, tc.want)
+			}
+			p := m.Compile()
+			switch tc.want {
+			case gb.StatusInfeasible:
+				if len(wit.Farkas) != p.NumConstraints() {
+					t.Fatalf("Farkas ray length %d, want %d", len(wit.Farkas), p.NumConstraints())
+				}
+				if !formalFuzzEnabled() {
+					return
+				}
+				raw, ok := encodeFarkasLPCheckJSON(p, wit.Farkas)
+				if !ok {
+					t.Fatal("encode Farkas lp-check payload failed")
+				}
+				if _, errC := checkFormalLPJSONLForProblem(t, p, raw); errC != nil {
+					t.Fatalf("lp-check rejected certified Farkas ray: %v", errC)
+				}
+				neg := make([]*big.Rat, len(wit.Farkas))
+				for i, w := range wit.Farkas {
+					neg[i] = new(big.Rat).Neg(w)
+				}
+				rawNeg, okNeg := encodeFarkasLPCheckJSON(p, neg)
+				if !okNeg {
+					t.Fatal("encode negated Farkas payload failed")
+				}
+				if _, errC := checkFormalLPJSONLForProblem(t, p, rawNeg); errC == nil {
+					t.Fatal("lp-check accepted the negated Farkas ray")
+				}
+			case gb.StatusOptimal:
+				if wit.Objective == nil || wit.Objective.Cmp(tc.wantObj) != 0 {
+					t.Fatalf("exact objective %v, want %s", wit.Objective, tc.wantObj.RatString())
+				}
+				if want, _ := tc.wantObj.Float64(); res.Objective != want {
+					t.Fatalf("Result.Objective=%v, want nearest float64 %v", res.Objective, want)
+				}
+			}
+		})
+	}
+}

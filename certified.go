@@ -1295,7 +1295,177 @@ func extractElasticPhase1Farkas(stop exactStop, p *CompiledProblem, rp *viprRatP
 			}
 		}
 	}
+	// A float-optimal phase-1 basis can be exactly suboptimal when the exact violation is below
+	// float64 resolution (degenerate basis with zero duals). Polish it to exact optimality; a
+	// positive exact phase-1 optimum certifies infeasibility through its duals.
+	if sol, okSol := exactPolishBasisSolutionStop(stop, lp); okSol && sol.ObjectiveMin != nil &&
+		sol.ObjectiveMin.Sign() > 0 && len(sol.DualMin) >= rp.m {
+		neg := make([]*big.Rat, rp.m)
+		for i := range rp.m {
+			neg[i] = new(big.Rat).Neg(sol.DualMin[i])
+		}
+		if w, okW := rp.projectVIPRFarkas(neg, rp.lb, rp.ub); okW {
+			return w, true
+		}
+	}
 	return nil, false
+}
+
+// certifyFloatOptimalExactInfeasible handles LPs that are optimal in float64 but infeasible over
+// exact rationals, such as non-dyadic equalities that hold only after float64 rounding. When an
+// exact bound conflict or a verified Farkas ray proves infeasibility, it rewrites res as an
+// infeasible result and returns the witness; verifyCertifiedLP re-checks the ray before returning.
+func certifyFloatOptimalExactInfeasible(stop exactStop, p *CompiledProblem, res *Result) (*lpCertWitness, bool) {
+	if stop.canceled() || p == nil || p.invalidErr != nil || res == nil {
+		return nil, false
+	}
+	var wit *lpCertWitness
+	if verifyDirectInfeas(p) {
+		wit = &lpCertWitness{hasDirectInfeas: true}
+	} else {
+		rp, okRP := buildVIPRRatProblem(p)
+		if !okRP || rp.m == 0 {
+			return nil, false
+		}
+		w, okW := extractElasticPhase1Farkas(stop, p, rp)
+		if !okW || !verifyExactFarkasRayRat(p, w) {
+			return nil, false
+		}
+		wit = &lpCertWitness{farkasW: w}
+	}
+	*res = Result{
+		modelID:      res.modelID,
+		Backend:      res.Backend,
+		Status:       StatusInfeasible,
+		Nodes:        res.Nodes,
+		Iterations:   res.Iterations,
+		CutsAdded:    res.CutsAdded,
+		SolveTime:    res.SolveTime,
+		FellBackToGo: res.FellBackToGo,
+	}
+	return wit, true
+}
+
+// buildCertifiedLPOptimalWitness builds an exact primal-dual witness for a float-optimal LP and
+// projects res onto it, returning nil when no exact witness closes the gap.
+func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Options, res *Result) *lpCertWitness {
+	if !approxLPPrimalDualValid(p, *res, opt) {
+		return nil
+	}
+	if p.numVars == 0 {
+		emptyX := make([]*big.Rat, p.numVars)
+		if !verifyExactPrimalRat(p, emptyX, false) {
+			return nil
+		}
+		zeroDuals := make([]*big.Rat, p.numConstraints)
+		for i := range p.numConstraints {
+			zeroDuals[i] = new(big.Rat)
+		}
+		for i := range res.Duals {
+			res.Duals[i] = 0
+		}
+		res.ReducedCosts = nil
+		if objU, okO := evalExactUserObjRat(p, emptyX); okO {
+			res.Objective = exactRatToFloat(objU)
+			res.BestBound = exactRatToOutwardBound(p.sense, objU)
+		} else {
+			res.Objective = p.objConstant
+			res.BestBound = p.objConstant
+		}
+		res.RootLPBound = res.BestBound
+		res.RootCutBound = res.BestBound
+		return &lpCertWitness{primal: emptyX, dualMin: zeroDuals, polished: true}
+	}
+
+	relTol, absTol := opt.effectiveGapTols()
+	xDirect, okP := exactPrimalIfFeasible(p, res.Values, false)
+	yDirect, okY := userDualsToCanonicalMinRat(p, res.Duals)
+	if okP && okY {
+		if safeBnd, okS := ExactSafeDualBound(p, yDirect); okS && exactGapClosedRat(p, xDirect, safeBnd, relTol, absTol) {
+			objU, okO := evalExactUserObjRat(p, xDirect)
+			rcUser, okRC := exactUserReducedCosts(p, yDirect)
+			if okO && okRC {
+				res.Objective = exactRatToFloat(objU)
+				res.BestBound = exactRatToOutwardBound(p.sense, userBoundFromMinRat(p, safeBnd))
+				res.BestBound = clampBestBoundToObj(p.sense, res.BestBound, res.Objective)
+				res.RootLPBound = res.BestBound
+				res.RootCutBound = res.BestBound
+				neg := p.sense == Maximize
+				for i, yi := range yDirect {
+					f := exactRatToFloat(yi)
+					if neg && f != 0 {
+						f = -f
+					}
+					res.Duals[i] = f
+				}
+				if len(res.ReducedCosts) != p.numVars {
+					res.ReducedCosts = make([]float64, p.numVars)
+				}
+				for j, r := range rcUser {
+					res.ReducedCosts[j] = exactRatToFloat(r)
+				}
+				return &lpCertWitness{primal: xDirect, dualMin: yDirect, polished: true}
+			}
+		}
+	}
+
+	lp := NewLPSolver(p, nil)
+	defer lp.Close()
+	lp.DisableSIMD = opt.DisableSIMD
+	stop.applyToLPSolver(lp)
+	lpRes := lp.Solve()
+	if lpRes.Status != StatusOptimal {
+		return nil
+	}
+	if sol, okSol := exactPolishBasisSolutionStop(stop, lp); okSol {
+		solObjF := exactRatToFloat(sol.ObjectiveUser)
+		if math.Abs(res.Objective-solObjF) > 1e-4*max(1.0, math.Abs(solObjF)) {
+			return nil
+		}
+		for j, r := range sol.Primal {
+			res.Values[j] = exactRatToFloat(r)
+		}
+		for i, r := range sol.DualUser {
+			res.Duals[i] = exactRatToFloat(r)
+		}
+		if len(res.ReducedCosts) != p.numVars {
+			res.ReducedCosts = make([]float64, p.numVars)
+		}
+		for j, r := range sol.ReducedCost {
+			res.ReducedCosts[j] = exactRatToFloat(r)
+		}
+		res.Objective = solObjF
+		res.BestBound = exactRatToOutwardBound(p.sense, sol.ObjectiveUser)
+		res.RootLPBound = res.BestBound
+		res.RootCutBound = res.BestBound
+		return &lpCertWitness{primal: sol.Primal, dualMin: sol.DualMin, polished: true}
+	}
+
+	if okP {
+		if snap, okSnap := buildExactSolverSnapshot(stop, lp); okSnap {
+			if yMin, _, dualUser, rcUser, okD := snap.extractExactDuals(stop); okD {
+				if safeBnd, okS := ExactSafeDualBound(p, yMin); okS && exactGapClosedRat(p, xDirect, safeBnd, relTol, absTol) {
+					for i, r := range dualUser {
+						res.Duals[i] = exactRatToFloat(r)
+					}
+					if len(res.ReducedCosts) != p.numVars {
+						res.ReducedCosts = make([]float64, p.numVars)
+					}
+					for j, r := range rcUser {
+						res.ReducedCosts[j] = exactRatToFloat(r)
+					}
+					objU, _ := evalExactUserObjRat(p, xDirect)
+					res.Objective = exactRatToFloat(objU)
+					res.BestBound = exactRatToOutwardBound(p.sense, userBoundFromMinRat(p, safeBnd))
+					res.BestBound = clampBestBoundToObj(p.sense, res.BestBound, res.Objective)
+					res.RootLPBound = res.BestBound
+					res.RootCutBound = res.BestBound
+					return &lpCertWitness{primal: xDirect, dualMin: yMin, polished: true}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func buildCertifiedLPWitness(stop exactStop, p *CompiledProblem, opt Options, res *Result) *lpCertWitness {
@@ -1324,121 +1494,11 @@ func buildCertifiedLPWitness(stop exactStop, p *CompiledProblem, opt Options, re
 	}
 	switch res.Status {
 	case StatusOptimal:
-		if !approxLPPrimalDualValid(p, *res, opt) {
-			return nil
+		if wit := buildCertifiedLPOptimalWitness(stop, p, opt, res); wit != nil {
+			return wit
 		}
-		if p.numVars == 0 {
-			emptyX := make([]*big.Rat, p.numVars)
-			if !verifyExactPrimalRat(p, emptyX, false) {
-				return nil
-			}
-			zeroDuals := make([]*big.Rat, p.numConstraints)
-			for i := range p.numConstraints {
-				zeroDuals[i] = new(big.Rat)
-			}
-			for i := range res.Duals {
-				res.Duals[i] = 0
-			}
-			res.ReducedCosts = nil
-			if objU, okO := evalExactUserObjRat(p, emptyX); okO {
-				res.Objective = exactRatToFloat(objU)
-				res.BestBound = exactRatToOutwardBound(p.sense, objU)
-			} else {
-				res.Objective = p.objConstant
-				res.BestBound = p.objConstant
-			}
-			res.RootLPBound = res.BestBound
-			res.RootCutBound = res.BestBound
-			return &lpCertWitness{primal: emptyX, dualMin: zeroDuals, polished: true}
-		}
-
-		relTol, absTol := opt.effectiveGapTols()
-		xDirect, okP := exactPrimalIfFeasible(p, res.Values, false)
-		yDirect, okY := userDualsToCanonicalMinRat(p, res.Duals)
-		if okP && okY {
-			if safeBnd, okS := ExactSafeDualBound(p, yDirect); okS && exactGapClosedRat(p, xDirect, safeBnd, relTol, absTol) {
-				objU, okO := evalExactUserObjRat(p, xDirect)
-				rcUser, okRC := exactUserReducedCosts(p, yDirect)
-				if okO && okRC {
-					res.Objective = exactRatToFloat(objU)
-					res.BestBound = exactRatToOutwardBound(p.sense, userBoundFromMinRat(p, safeBnd))
-					res.BestBound = clampBestBoundToObj(p.sense, res.BestBound, res.Objective)
-					res.RootLPBound = res.BestBound
-					res.RootCutBound = res.BestBound
-					neg := p.sense == Maximize
-					for i, yi := range yDirect {
-						f := exactRatToFloat(yi)
-						if neg && f != 0 {
-							f = -f
-						}
-						res.Duals[i] = f
-					}
-					if len(res.ReducedCosts) != p.numVars {
-						res.ReducedCosts = make([]float64, p.numVars)
-					}
-					for j, r := range rcUser {
-						res.ReducedCosts[j] = exactRatToFloat(r)
-					}
-					return &lpCertWitness{primal: xDirect, dualMin: yDirect, polished: true}
-				}
-			}
-		}
-
-		lp := NewLPSolver(p, nil)
-		defer lp.Close()
-		lp.DisableSIMD = opt.DisableSIMD
-		stop.applyToLPSolver(lp)
-		lpRes := lp.Solve()
-		if lpRes.Status != StatusOptimal {
-			return nil
-		}
-		if sol, okSol := exactBasisSolutionStop(stop, lp); okSol {
-			solObjF := exactRatToFloat(sol.ObjectiveUser)
-			if math.Abs(res.Objective-solObjF) > 1e-4*max(1.0, math.Abs(solObjF)) {
-				return nil
-			}
-			for j, r := range sol.Primal {
-				res.Values[j] = exactRatToFloat(r)
-			}
-			for i, r := range sol.DualUser {
-				res.Duals[i] = exactRatToFloat(r)
-			}
-			if len(res.ReducedCosts) != p.numVars {
-				res.ReducedCosts = make([]float64, p.numVars)
-			}
-			for j, r := range sol.ReducedCost {
-				res.ReducedCosts[j] = exactRatToFloat(r)
-			}
-			res.Objective = solObjF
-			res.BestBound = exactRatToOutwardBound(p.sense, sol.ObjectiveUser)
-			res.RootLPBound = res.BestBound
-			res.RootCutBound = res.BestBound
-			return &lpCertWitness{primal: sol.Primal, dualMin: sol.DualMin, polished: true}
-		}
-
-		if okP {
-			if snap, okSnap := buildExactSolverSnapshot(stop, lp); okSnap {
-				if yMin, _, dualUser, rcUser, okD := snap.extractExactDuals(stop); okD {
-					if safeBnd, okS := ExactSafeDualBound(p, yMin); okS && exactGapClosedRat(p, xDirect, safeBnd, relTol, absTol) {
-						for i, r := range dualUser {
-							res.Duals[i] = exactRatToFloat(r)
-						}
-						if len(res.ReducedCosts) != p.numVars {
-							res.ReducedCosts = make([]float64, p.numVars)
-						}
-						for j, r := range rcUser {
-							res.ReducedCosts[j] = exactRatToFloat(r)
-						}
-						objU, _ := evalExactUserObjRat(p, xDirect)
-						res.Objective = exactRatToFloat(objU)
-						res.BestBound = exactRatToOutwardBound(p.sense, userBoundFromMinRat(p, safeBnd))
-						res.BestBound = clampBestBoundToObj(p.sense, res.BestBound, res.Objective)
-						res.RootLPBound = res.BestBound
-						res.RootCutBound = res.BestBound
-						return &lpCertWitness{primal: xDirect, dualMin: yMin, polished: true}
-					}
-				}
-			}
+		if wit, okInf := certifyFloatOptimalExactInfeasible(stop, p, res); okInf {
+			return wit
 		}
 		return nil
 
