@@ -9,16 +9,19 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R8 | P2 | Bind telemetry to the source fingerprint instead of a clean commit | Tooling |
+| R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
+| R16 | P2 | Cover certified direct-step MAD results in Track 1B | Formal verification |
 | R17 | P2 | Bound default `WithCBC` searches and report the node count the limit uses | CBC backend |
-| R9 | P3 | Replace tolerance literals with named constants | Numerics |
-| R10 | P3 | Split functions longer than 200 lines | Code structure |
-| R11 | P3 | Merge algorithm copies that gain nothing from independence | Code structure |
-| R12 | P3 | Rewrite long-sentence docs as tables and short claims | Docs |
+| R9 | P3 | Give tolerances that must agree one definition | Numerics |
+| R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
+| R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R14 | P3 | Certify optima that beat a rival only below `float64` resolution | Certified mode |
-| R15 | P3 | Run a proved checker inside certified solves | Formal verification |
-| R16 | P3 | Prove the converse of `mad_milp_epigraph_sound` and model the direct-step form | Formal verification |
+| R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 | R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
+| R19 | P3 | Split LP presolve by reduction rule | Code structure |
+| R20 | P3 | Remove test-only wrappers from production code | Code structure |
+| R21 | P3 | Separate record-only certificate branches in `exploreTree` (optional) | Code structure |
 
 ## P1: Before the Next Merge
 
@@ -91,6 +94,20 @@ The docs gate, `go run ./cmd/goblin-bench -check-docs`, rejects telemetry whose 
 - **Next step**: treat a matching source fingerprint as complete provenance. Allow a code change and its refreshed telemetry in one commit, keep `git_dirty` as an informational field, and rewrite the `AGENTS.md` rule to match. The fingerprint already binds each telemetry file to the exact sources it measured.
 - **Done when**: one commit carries a code change with its telemetry, and every commit passes the docs gate on its own.
 
+### R11. One Derivation per Cut Family
+
+The default and certified cut pipelines overlap in two families. Cover cuts exist as `separateKnapsackCoverCuts` in `cuts.go` and as `separateCertifiedCoverCuts` in `vipr_trace.go`, and VUB cuts as `separateFlowAndVUBCuts` and `separateCertifiedVUBCuts`. Chvátal-Gomory cuts exist only in the certified pipeline, while GMI, MIR, and aggregated cuts exist only in the default one, and each certified family is a second implementation written to emit exact derivations. A separator that computes each derivation once, as aggregation multipliers plus a rounding rule, would let the default path build a float cut and certified mode an exact cut from the same result.
+
+- **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
+- **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
+
+### R16. Direct-Step Coverage in Track 1B
+
+Certified mode accepts direct-step MAD models, which substitute $m_g = B n_g$ and drop $r_g$. The function `reconstructExactMADPrimalRat` (`certified.go:4688`) treats them like rounded models whose penalty weight is at least the number of periods $T$. That weight forces every level onto a multiple of the step, so both forms share their optimum, but no Lean statement says so. The Lean `MADInstance` has no direct-step case, and no Track 1B or MAD fuzz test mentions direct-step models, so only Go code checks certified direct-step results. The theorem `mad_milp_epigraph_sound` also proves one inequality only: every feasible point of the standard epigraph MILP has objective at least the certified optimum.
+
+- **Next step**: export direct-step models to `mad-check` encoded as rounded models with weight $T$, prove in Lean that a weight of at least $T$ pins each level to a multiple of the step, and add direct-step models to `formal_track1b_test.go`. Prove the reverse MILP inequality only if the docs need to claim equivalence.
+- **Done when**: certified direct-step results pass through `mad-check` in the Track 1B tests, backed by the Lean lemma.
+
 ### R17. CBC Node Limit and Node Counts
 
 With untouched defaults, the CBC backend searches without a node limit. The provenance notes in `docs/benchmarks.md` say so, while the option reference in `docs/modeling-and-formats.md` gives `DefaultOptions().MaxNodes = 50000` with no backend exception and the `WithCBC` godoc stays silent. Neither R5 model returns under `WithCBC()` with default options: both were still searching when a 30 s context deadline cancelled them. At node-limit exits, `Result.Nodes` under `WithCBC` also stays far below the limit. Limits of 500, 2,000, 10,000, and 50,000 nodes report 133, 258, 925, and 4,259 nodes on both R5 models, while the Go engine reports the limit itself.
@@ -100,45 +117,34 @@ With untouched defaults, the CBC backend searches without a node limit. The prov
 
 ## P3: Cleanups
 
-### R9. Tolerance Literals
+Every code change in this section touches sources that the telemetry fingerprint covers, so under the current provenance rule each one costs two full telemetry refreshes, and the changes on hot paths also need the appendix procedure. Land R8 first and batch these changes.
 
-At `cb11c79`, the solver used 39 distinct tolerance literals at 375 sites, next to 82 named tolerance constants. Most entries in the soundness bug ledger of `docs/formal-verification.md` trace to tolerance or rounding defects, and scattered literals hide which checks must agree.
+### R9. Tolerance Pairs That Must Agree
 
-- **Next step**: collect the tolerances into one table of named constants grouped by the check that uses them, replace the literals, and add a test that rejects new bare tolerance literals. A merged constant can change results, so run the differential and fuzz suites and the appendix procedure on the change.
-- **Done when**: no tolerance literal remains outside the table.
+The solver names its tolerances by role next to the code that uses them, such as `primalTol` in `simplex.go` and `presolveIntTol` in `presolve.go`, and writes power-of-two error bounds as self-describing literals such as `0x1p-53`. A central table or a test that bans bare literals would move these decisions away from their code without removing any of them. The risk worth removing is narrower: two checks that must agree but read different constants. Most entries in the soundness bug ledger of `docs/formal-verification.md` trace to tolerance or rounding defects. The integrality family (`intFeasTol`, `heurIntBoundTol`, `presolveIntTol`, and `intSnapTol`) uses different values for different roles, which looks deliberate.
 
-### R10. Oversized Functions
+- **Next step**: for each tolerance fix in the bug ledger, find every check that must agree with the fixed one, and give each such group one definition, or a comment at each site that says why the values differ.
+- **Done when**: every tolerance group named in a ledger fix has one definition or a stated reason for differing.
 
-At `cb11c79`, 63 functions exceeded 200 lines, and `exploreTree` in `bab.go` spanned 667.
+### R10. Branch-and-Bound Limit Bookkeeping
 
-- **Next step**: split one function per commit into named steps, and run `go run ./cmd/goblin-optcheck -check-invariants` and the appendix procedure on each split, because a split can change inlining and stack frames.
-- **Done when**: the `funlen` linter passes with a 200-line limit on the solver packages.
+The decision that records which limit stopped the search is written out at 37 sites in `bab.go`: 18 in `exploreTree`, for example at lines 1903, 2046, 2102, and 2434, and 19 more in the cut loops, LP re-solves, heuristics, and the parallel coordinator. The sites disagree on precedence. The root check tests time, then iterations, then nodes; the node loop tests nodes, then time, then iterations; the leaf path looks at the LP status first. The helpers `iterLeft`, `nodesLeft`, and `timeExpired` exist, yet some sites repeat their tests inline, as at lines 2049 and 2102. When two limits trip together, the reported status depends on which site noticed.
 
-### R11. Duplicate Algorithm Copies
+- **Next step**: add one function that checks the limits in a single documented order and records the result, and call it from every site while each site keeps its own control flow. The change touches the branch-and-bound engine, so it needs the appendix procedure.
+- **Done when**: a single function in `bab.go` decides and records limit exits for both the sequential engine and the parallel coordinator.
 
-Three algorithms exist in copies that must agree:
+### R12. Guarantees in the Formal Guide as Tables
 
-- the subset DP: `solveDP` in `internal/mad/solver.go`, `certifyDP` in `internal/mad/certified.go`, `referenceOptimumDyadic` from `90a90a8`, and `runSubsetDP` in `formal/GoblinFormal/Track1B.lean`;
-- the cut pipelines: `generateCutRound` in `cuts.go` for default solves, and the certified separators in `vipr_trace.go`, which also separate Chvátal-Gomory cuts;
-- the VIPR checker: the Go verifier in `certified.go` and the Lean Track 4 checker.
+At `7992f02`, `docs/formal-verification.md` has a median sentence length of 29 words, 24 sentences over 60 words, and a longest sentence of 147 words, counting each code span as one word; `docs/solver-internals.md` has a median of 27. Length did not hide the overclaims corrected in `453082f` and `7b6ef73`, though: they sat in sentences of 21 to 58 words. A claim shows that it outruns its proof only when it stands next to the exact statement of that proof, which a table row with theorem and assumption columns forces.
 
-The reference DP and the Lean checkers stay independent by design, since each exists to catch mistakes in another copy. The remaining copies gain nothing from independence: `solveDP` and `certifyDP` can share one recurrence, and one cut separator with an exact-arithmetic mode can replace the two pipelines.
-
-- **Next step**: merge `solveDP` with `certifyDP`, then the two cut pipelines, each behind the differential tests that already compare the copies.
-- **Done when**: each algorithm has one production copy plus its deliberate independent checker.
-
-### R12. Long Sentences in the Docs
-
-At `cb11c79`, median sentence lengths across the guides ran from 29 to 53 words, and `docs/formal-verification.md` held 33 sentences over 60 words, the longest at 235. Compound claims of that length hide where each proof boundary sits.
-
-- **Next step**: rewrite the guarantee and scope sections as tables with one claim per row, each row naming its theorem or test.
-- **Done when**: no sentence in `docs/formal-verification.md` exceeds 60 words.
+- **Next step**: rewrite the guarantee and scope sections of `docs/formal-verification.md` as tables with one claim per row, naming the theorem, the checker, the Go code it covers, and its assumptions.
+- **Done when**: every guarantee in `docs/formal-verification.md` sits in such a table row.
 
 ### R13. Public-Instance Timing
 
 Every speed claim in `docs/benchmarks.md` comes from synthetic families of at most 4,036 variables. Each instance is timed once per harness, the harnesses run one after another, and no timing table in the guide uses the public Netlib and MIPLIB models under `testdata/public`.
 
-- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry.
+- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry. The suite changes `cmd/goblin-bench`, so land it with R8 and R18 at the next telemetry refresh.
 - **Done when**: the benchmark guide reports public-instance timings with per-instance spread.
 
 ### R14. Sub-Resolution Ties in Certified Mode
@@ -153,22 +159,15 @@ subject to  3 x0 - x2 <= 1.5
 
 The exact optimum sets $x_2 = 1$ and beats the $x_2 = 0$ candidate by $1/(3 \cdot 2^{54})$, about $1.9 \times 10^{-17}$. The `float64` spacing near 4.5 is $8.9 \times 10^{-16}$, so both candidates evaluate to $-4.5$ in floating point, and certified mode fails closed with `ErrCertificationFailed`. The soundness bullet in `README.md` documents this limit.
 
-- **Next step**: when the exact bound undercuts the incumbent by less than one `float64` spacing, re-solve in exact arithmetic the leaves that the float search pruned within its gap tolerance, and certify the best exact candidate.
+- **Next step**: find which certificate step rejects this model, then choose between an exact re-solve of the leaves that the float search pruned within its gap tolerance and a narrower fix at that step.
 - **Done when**: this model certifies `StatusOptimal` at the exact objective.
 
-### R15. Proved Checker at Run Time
+### R15. Proved Checkers on Request
 
-Certified solves run the unproved Go checkers in `certified.go`, `vipr_trace.go`, `exact_polish.go`, `assign/certified.go`, and `internal/mad/certified.go`. The proved Lean checkers run only in tests under `GOBLIN_FORMAL=1`, and the differential tests between the two narrow the translation gap without closing it.
+Certified solves run the unproved Go checkers in `certified.go`, `vipr_trace.go`, `exact_polish.go`, `assign/certified.go`, and `internal/mad/certified.go`. The proved Lean checkers run only in tests under `GOBLIN_FORMAL=1`, and the differential tests between the two narrow the translation gap without closing it. Linking the Lean-compiled C into the Go binary would need the Lean runtime and would break `CGO_ENABLED=0` builds. Calling the proved command-line checkers avoids both, and the line-delimited JSON protocol in `formal_oracle_pool_test.go` already does so for tests.
 
-- **Next step**: link the compiled Lean checkers behind an optional build tag and route certified verdicts through them, keeping the Go checkers in the default build.
-- **Done when**: a build tag exists under which every certified verdict comes from a proved checker.
-
-### R16. Converse of the MILP Epigraph Bound
-
-The theorem `mad_milp_epigraph_sound` in `formal/GoblinFormal/Track1B.lean` proves one inequality: every feasible point of the standard epigraph MILP has objective at least the optimum that `checkMADOptimal` certifies. Nothing proves that a feasible point attains that optimum. The Lean model also has no case for the direct-step formulation, which substitutes $m_g = B n_g$ and drops $r_g$, although `mad_detect.go` recognizes it.
-
-- **Next step**: build the feasible MILP point from the certified assignment and levels to prove the reverse inequality, then add a direct-step case to `MADInstance` and `MADMILPFeasible`.
-- **Done when**: a Lean theorem equates the certified optimum with the MILP optimum for both formulations.
+- **Next step**: move that protocol out of the test files and add an opt-in option that sends each certified verdict to the matching checker (`lsap-check`, `mad-check`, `lp-check`, or `vipr-check`), keeping the Go checkers as the default. Certificate size, the subject of R6, dominates the cost of each call.
+- **Done when**: an option exists under which every certified verdict comes from a proved checker.
 
 ### R18. Benchmark Host Topology From the Telemetry
 
@@ -176,6 +175,39 @@ The pinned-execution bullet in `docs/benchmarks.md` copies the `lscpu -e` topolo
 
 - **Next step**: record the `lscpu -e` topology and the sibling of the pinned core in each telemetry file during the refresh, and render the hardware bullet from it as a generated block. The change touches `cmd/goblin-bench`, so land it with the next telemetry refresh.
 - **Done when**: `-check-docs` rejects a hardware bullet that disagrees with the telemetry.
+
+### R19. LP Presolve by Reduction Rule
+
+The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three reductions inside one pass loop: fixed-variable substitution at line 3703, singleton-row absorption with redundant-row removal at line 3796, and dominated-column fixing at line 3991. All 114 locals share one scope, and statements around line 3839 sit nine indentation levels deep. Each rule is a self-contained transformation of the presolve state, and the observer hook `obs.onLPStep` already exports its reductions to the Lean checks.
+
+- **Next step**: turn each rule into a method on a presolve state struct and keep the pass loop as the coordinator, splitting along these rule boundaries and never by line count. Run the appendix procedure on the change.
+- **Done when**: each rule reads as one method with its own locals, and the Lean differential tests pass unchanged.
+
+### R20. Test-Only Wrappers in Production Code
+
+Four production functions have no production callers and only forward to another function: `verifyMiniVIPRBytes` (`certified.go:4418`), `verifyMiniVIPRProblem` (`certified.go:4601`), `unmarshalCertVIPRDoc` (`vipr_json.go:912`), and `findExactMIPFeasibleAnchor` (`exact_polish.go:3659`). The first three came with the time-limit fix in `90dc3be`. That fix also splits the deadline poller into the pairs `poll` and `tick` and `pollNow` and `check`, only to stay inside the inlining budget.
+
+- **Next step**: call the forwarded functions from the tests directly, with a nil poller where one is needed, and delete the wrappers. Fold each poller pair back into one function unless the R4 timing of `90dc3be` shows that the split pays.
+- **Done when**: no production function exists only for tests, and the poller split is either measured or gone.
+
+### R21. Record-Only Certificate Branches in `exploreTree`
+
+The search loop in `exploreTree` (`bab.go:1807`) checks `b.vipr` against nil 19 times, weaving certificate recording into the general search. Some branches only record a step for the VIPR certificate. Others change the search, such as turning off parallel workers and the unbounded-column tightening under tracing.
+
+- **Next step**: let a nil recorder accept the record-only calls so the loop reads without those branches, and keep each branch that changes the search with a comment that says why. This entry is optional, and it touches the hot loop, so it needs the appendix procedure.
+- **Done when**: every remaining `b.vipr` check in `exploreTree` changes the search.
+
+## Rejected Changes
+
+Review rejected the following refactors. Reopen one only with new evidence.
+
+- **Splitting `exploreTree` by phase**: the function already delegates to helpers with request structs, such as `selectBranchVar`, `createChildNodesWithOrbit`, `solveNodeLP`, and `shouldPruneNode`. Cutting the remaining loop by execution order would be temporal decomposition; R10 and R21 target its real costs.
+- **Line-count limits such as `funlen`**: length alone does not make a function hard to read, so R10, R19, and R21 target the entanglement instead.
+- **Restructuring the simplex loops and LU kernels**: they run on the hottest paths under the codegen invariants in `AGENTS.md`, and their length follows from the algorithms.
+- **Editing `hasPotentialCancellation`**: Track 5 proves properties of its compiled ARM64 code (`assign/solver.go:658`), so any edit forces re-extraction.
+- **Merging `solveDP` and `certifyDP`**: the two share control flow over different arithmetic, and a generic layer over float and exact dyadic arithmetic would be shallow and slow the float path. The reference DP and the Lean checker stay independent by design.
+- **A central tolerance table or a test that bans literals**: R9 explains why.
+- **Splitting `Model.compile`**: its flags accumulate in one linear pass.
 
 ## Appendix: AB/BA Procedure
 
