@@ -8,7 +8,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
-| R8 | P2 | Bind telemetry to the source fingerprint instead of a clean commit | Tooling |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
 | R16 | P2 | Cover certified direct-step MAD results in Track 1B | Formal verification |
 | R17 | P2 | Bound default `WithCBC` searches and report the node count the limit uses | CBC backend |
@@ -87,13 +86,6 @@ In a single sweep at `90dc3be`, certified `t3_mad_g4_i1000` solves with limits o
 - **Next step**: poll the deadline inside `finishVIPR` and return the trivial-bound result once it expires. The change touches the B&B engine, so it needs the appendix procedure.
 - **Done when**: overruns stay under 50 ms at every limit from 200 ms to 20 s.
 
-### R8. Telemetry Provenance
-
-The docs gate, `go run ./cmd/goblin-bench -check-docs`, rejects telemetry whose source fingerprint differs from the tree. The fingerprint in `bench/fingerprint.go` covers the non-test Go sources of the solver and benchmark packages, apart from the doc generator, plus the benchmark corpus files. The rules in `AGENTS.md` also require committing code before any telemetry refresh, so that every file records `git_dirty=false`. Satisfying both takes four steps per code change: refresh on the dirty tree, commit the code while the refreshed files stay uncommitted, commit the dirty telemetry, then refresh on the clean tree and commit again. The code commit passes the pre-commit hook only because the hook tests the working tree; checked out alone, the commit fails the docs gate and misleads `git bisect`. Each change also costs two full refreshes on a quiet host.
-
-- **Next step**: treat a matching source fingerprint as complete provenance. Allow a code change and its refreshed telemetry in one commit, keep `git_dirty` as an informational field, and rewrite the `AGENTS.md` rule to match. The fingerprint already binds each telemetry file to the exact sources it measured.
-- **Done when**: one commit carries a code change with its telemetry, and every commit passes the docs gate on its own.
-
 ### R11. One Derivation per Cut Family
 
 The default and certified cut pipelines overlap in two families. Cover cuts exist as `separateKnapsackCoverCuts` in `cuts.go` and as `separateCertifiedCoverCuts` in `vipr_trace.go`, and VUB cuts as `separateFlowAndVUBCuts` and `separateCertifiedVUBCuts`. Chvátal-Gomory cuts exist only in the certified pipeline, while GMI, MIR, and aggregated cuts exist only in the default one, and each certified family is a second implementation written to emit exact derivations. A separator that computes each derivation once, as aggregation multipliers plus a rounding rule, would let the default path build a float cut and certified mode an exact cut from the same result.
@@ -117,7 +109,7 @@ With untouched defaults, the CBC backend searches without a node limit. The prov
 
 ## P3: Cleanups
 
-Every code change in this section touches sources that the telemetry fingerprint covers, so under the current provenance rule each one costs two full telemetry refreshes, and the changes on hot paths also need the appendix procedure. Land R8 first and batch these changes.
+Every code change in this section touches sources that the telemetry fingerprint covers, so each one needs a full telemetry refresh in its own commit, and the changes on hot paths also need the appendix procedure. Batch these changes so that they share refreshes.
 
 ### R9. Tolerance Pairs That Must Agree
 
@@ -144,7 +136,7 @@ At `7992f02`, `docs/formal-verification.md` has a median sentence length of 29 w
 
 Every speed claim in `docs/benchmarks.md` comes from synthetic families of at most 4,036 variables. Each instance is timed once per harness, the harnesses run one after another, and no timing table in the guide uses the public Netlib and MIPLIB models under `testdata/public`.
 
-- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry. The suite changes `cmd/goblin-bench`, so land it with R8 and R18 at the next telemetry refresh.
+- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry. The suite changes `cmd/goblin-bench`, so land it with R18 at the next telemetry refresh.
 - **Done when**: the benchmark guide reports public-instance timings with per-instance spread.
 
 ### R14. Sub-Resolution Ties in Certified Mode

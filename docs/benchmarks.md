@@ -508,8 +508,9 @@ go test -tags=cbc ./...
 # 2. Regenerate the deduplicated 31-family PuLP JSON and multi-trial JSONL corpus in testdata/corpus/
 go run ./cmd/goblin-bench -generate-corpus
 
-# 3. Commit code changes first so every telemetry file records clean git provenance.
-git status --short   # must be empty for git_dirty=false provenance
+# 3. Keep the code change uncommitted: every telemetry file records the fingerprint of these sources,
+#    and the code, telemetry, and synced docs land in one commit once step 8 passes
+go run ./cmd/goblin-bench -print-fingerprint
 
 # 4. Pin every harness to one idle P-core whose hyperthread sibling is also idle (CPUs that share
 #    a CORE value in `lscpu -e` are siblings), then run the warm-state Python PuLP + COIN-OR CBC
