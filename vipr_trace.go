@@ -401,13 +401,23 @@ func (tr *VIPRTrace) StepCount() int {
 
 // MarshalVIPRJSON serializes the Mini-VIPR certificate JSON accepted by vipr-check.
 func (tr *VIPRTrace) MarshalVIPRJSON() ([]byte, error) {
+	return tr.marshalVIPRJSONPoll(nil)
+}
+
+// marshalVIPRJSONPoll serializes the certificate like MarshalVIPRJSON and returns
+// errCertStopped once pl stops.
+func (tr *VIPRTrace) marshalVIPRJSONPoll(pl *viprPoller) ([]byte, error) {
 	if tr == nil {
 		return nil, errVIPRNilTrace
 	}
 	if !tr.hasCert {
 		return nil, errVIPRNoCertificate
 	}
-	return marshalVIPRCertJSON(tr.cert), nil
+	raw, ok := marshalVIPRCertJSON(tr.cert, pl)
+	if !ok {
+		return nil, errCertStopped
+	}
+	return raw, nil
 }
 
 type viprRatProblem struct {

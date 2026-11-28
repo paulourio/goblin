@@ -227,8 +227,64 @@ func scanVIPRJSONNumber(b []byte, pos int) (int, bool) {
 	return i, true
 }
 
-func scanVIPRJSONValue(b []byte, pos, depth int) (int, bool) {
-	if depth > viprMaxJSONDepth {
+// viprPollStride is the number of polls between deadline checks on per-value scan paths.
+const viprPollStride = 1024
+
+// viprPoller ends long certificate scans when the solve deadline passes or the solve is
+// canceled. A nil poller never stops. Once stopped, every later poll fails, so decoders
+// unwind promptly and callers report the stop instead of a verdict on the certificate.
+type viprPoller struct {
+	stop    exactStop
+	calls   uint32
+	stopped bool
+}
+
+// newVIPRPoller returns nil when stop has no deadline, cancellation channel, or prior
+// cancellation, so unbounded verification keeps its original control flow.
+func newVIPRPoller(stop exactStop) *viprPoller {
+	if !stop.alreadyCanceled && stop.deadline.IsZero() && stop.done == nil {
+		return nil
+	}
+	return &viprPoller{stop: stop}
+}
+
+// poll reports whether scanning must stop. A nil poller costs one inlined nil check, and a
+// live poller reads the clock once every viprPollStride calls so per-value checks stay cheap.
+func (pl *viprPoller) poll() bool {
+	return pl != nil && pl.tick()
+}
+
+func (pl *viprPoller) tick() bool {
+	if !pl.stopped {
+		pl.calls++
+		if pl.calls%viprPollStride == 0 {
+			pl.stopped = pl.stop.canceled()
+		}
+	}
+	return pl.stopped
+}
+
+// pollNow reports whether scanning must stop, reading the clock on every call of a live
+// poller. Loops whose iterations decode or check a whole constraint or proof step use it.
+func (pl *viprPoller) pollNow() bool {
+	return pl != nil && pl.check()
+}
+
+// check is the clock-reading slow path of pollNow, kept out of line so the nil-poller fast path
+// stays within the inlining budget.
+//
+//go:noinline
+func (pl *viprPoller) check() bool {
+	if !pl.stopped {
+		pl.stopped = pl.stop.canceled()
+	}
+	return pl.stopped
+}
+
+// scanVIPRJSONValuePoll validates one JSON value starting at pos and returns the offset just
+// past it; a non-nil pl makes the scan fail once the solve deadline passes.
+func scanVIPRJSONValuePoll(b []byte, pos, depth int, pl *viprPoller) (int, bool) {
+	if depth > viprMaxJSONDepth || pl.poll() {
 		return 0, false
 	}
 	pos = skipVIPRJSONWS(b, pos)
@@ -261,7 +317,7 @@ func scanVIPRJSONValue(b []byte, pos, depth int) (int, bool) {
 			if i >= len(b) || b[i] != ':' {
 				return 0, false
 			}
-			valEnd, okV := scanVIPRJSONValue(b, i+1, depth+1)
+			valEnd, okV := scanVIPRJSONValuePoll(b, i+1, depth+1, pl)
 			if !okV {
 				return 0, false
 			}
@@ -286,7 +342,7 @@ func scanVIPRJSONValue(b []byte, pos, depth int) (int, bool) {
 			return i + 1, true
 		}
 		for {
-			valEnd, okV := scanVIPRJSONValue(b, i, depth+1)
+			valEnd, okV := scanVIPRJSONValuePoll(b, i, depth+1, pl)
 			if !okV {
 				return 0, false
 			}
@@ -323,6 +379,10 @@ func scanVIPRJSONValue(b []byte, pos, depth int) (int, bool) {
 }
 
 func trimVIPRJSON(raw viprRawJSON) (viprRawJSON, bool) {
+	return trimVIPRJSONPoll(raw, nil)
+}
+
+func trimVIPRJSONPoll(raw viprRawJSON, pl *viprPoller) (viprRawJSON, bool) {
 	if !utf8.Valid(raw) {
 		return nil, false
 	}
@@ -330,7 +390,7 @@ func trimVIPRJSON(raw viprRawJSON) (viprRawJSON, bool) {
 	if st >= len(raw) {
 		return nil, false
 	}
-	end, ok := scanVIPRJSONValue(raw, st, 0)
+	end, ok := scanVIPRJSONValuePoll(raw, st, 0, pl)
 	if !ok {
 		return nil, false
 	}
@@ -403,7 +463,11 @@ func viprUnmarshalIntPtr(raw viprRawJSON) (*int, bool) {
 }
 
 func viprUnmarshalRawArray(raw viprRawJSON) ([]viprRawJSON, bool) {
-	t, ok := trimVIPRJSON(raw)
+	return viprUnmarshalRawArrayPoll(raw, nil)
+}
+
+func viprUnmarshalRawArrayPoll(raw viprRawJSON, pl *viprPoller) ([]viprRawJSON, bool) {
+	t, ok := trimVIPRJSONPoll(raw, pl)
 	if !ok {
 		return nil, false
 	}
@@ -417,7 +481,7 @@ func viprUnmarshalRawArray(raw viprRawJSON) ([]viprRawJSON, bool) {
 	var elems []viprRawJSON
 	for {
 		st := skipVIPRJSONWS(t, i)
-		end, okV := scanVIPRJSONValue(t, st, 1)
+		end, okV := scanVIPRJSONValuePoll(t, st, 1, pl)
 		if !okV {
 			return nil, false
 		}
@@ -453,7 +517,11 @@ func viprUnmarshalBoolSlice(raw viprRawJSON) ([]bool, bool) {
 }
 
 func viprScanObject(raw viprRawJSON, onField func(key string, val viprRawJSON) bool) bool {
-	t, ok := trimVIPRJSON(raw)
+	return viprScanObjectPoll(raw, nil, onField)
+}
+
+func viprScanObjectPoll(raw viprRawJSON, pl *viprPoller, onField func(key string, val viprRawJSON) bool) bool {
+	t, ok := trimVIPRJSONPoll(raw, pl)
 	if !ok || len(t) == 0 || t[0] != '{' {
 		return false
 	}
@@ -476,7 +544,7 @@ func viprScanObject(raw viprRawJSON, onField func(key string, val viprRawJSON) b
 			return false
 		}
 		valSt := skipVIPRJSONWS(t, i+1)
-		valEnd, okV := scanVIPRJSONValue(t, valSt, 1)
+		valEnd, okV := scanVIPRJSONValuePoll(t, valSt, 1, pl)
 		if !okV {
 			return false
 		}
@@ -594,8 +662,8 @@ func decodeVIPRStrictStringPtrField(dst **string, val viprRawJSON) bool {
 	return true
 }
 
-func viprUnmarshalReqRawArray(dst *[]viprRawJSON, val viprRawJSON) bool {
-	elems, ok := viprUnmarshalRawArray(val)
+func viprUnmarshalReqRawArray(dst *[]viprRawJSON, val viprRawJSON, pl *viprPoller) bool {
+	elems, ok := viprUnmarshalRawArrayPoll(val, pl)
 	if !ok {
 		return false
 	}
@@ -798,7 +866,7 @@ func checkVIPRMinimizationSenseField(key string, val viprRawJSON) bool {
 	return okB && !b
 }
 
-func scanVIPRInstanceField(doc *certVIPRDoc, key string, val viprRawJSON) (handled, ok bool) {
+func scanVIPRInstanceField(doc *certVIPRDoc, key string, val viprRawJSON, pl *viprPoller) (handled, ok bool) {
 	switch key {
 	case "sense", "maximize":
 		return true, checkVIPRMinimizationSenseField(key, val)
@@ -820,31 +888,36 @@ func scanVIPRInstanceField(doc *certVIPRDoc, key string, val viprRawJSON) (handl
 		return true, true
 	case "lb":
 		doc.HasLB = true
-		return true, viprUnmarshalReqRawArray(&doc.LB, val)
+		return true, viprUnmarshalReqRawArray(&doc.LB, val, pl)
 	case "ub":
 		doc.HasUB = true
-		return true, viprUnmarshalReqRawArray(&doc.UB, val)
+		return true, viprUnmarshalReqRawArray(&doc.UB, val, pl)
 	case "baseRows":
 		doc.HasBaseRows = true
-		return true, viprUnmarshalReqRawArray(&doc.BaseRows, val)
+		return true, viprUnmarshalReqRawArray(&doc.BaseRows, val, pl)
 	default:
 		return false, true
 	}
 }
 
-func unmarshalCertVIPRInstanceDoc(raw viprRawJSON) (certVIPRDoc, bool) {
+func unmarshalCertVIPRInstanceDoc(raw viprRawJSON, pl *viprPoller) (certVIPRDoc, bool) {
 	var doc certVIPRDoc
-	ok := viprScanObject(raw, func(key string, val viprRawJSON) bool {
-		_, fieldOK := scanVIPRInstanceField(&doc, key, val)
+	ok := viprScanObjectPoll(raw, pl, func(key string, val viprRawJSON) bool {
+		_, fieldOK := scanVIPRInstanceField(&doc, key, val, pl)
 		return fieldOK
 	})
 	return doc, ok
 }
 
 func unmarshalCertVIPRDoc(raw viprRawJSON) (certVIPRDoc, bool) {
+	return unmarshalCertVIPRDocPoll(raw, nil)
+}
+
+// unmarshalCertVIPRDocPoll decodes a Mini-VIPR certificate document and fails once pl stops.
+func unmarshalCertVIPRDocPoll(raw viprRawJSON, pl *viprPoller) (certVIPRDoc, bool) {
 	var doc certVIPRDoc
-	ok := viprScanObject(raw, func(key string, val viprRawJSON) bool {
-		if handled, fieldOK := scanVIPRInstanceField(&doc, key, val); handled {
+	ok := viprScanObjectPoll(raw, pl, func(key string, val viprRawJSON) bool {
+		if handled, fieldOK := scanVIPRInstanceField(&doc, key, val, pl); handled {
 			return fieldOK
 		}
 		switch key {
@@ -859,9 +932,9 @@ func unmarshalCertVIPRDoc(raw viprRawJSON) (certVIPRDoc, bool) {
 		case "incumbent":
 			doc.HasIncumbent = true
 			doc.IncumbentRaw = val
-			t, okT := trimVIPRJSON(val)
+			t, okT := trimVIPRJSONPoll(val, pl)
 			if okT && len(t) > 0 && t[0] == '[' {
-				elems, okA := viprUnmarshalRawArray(t)
+				elems, okA := viprUnmarshalRawArrayPoll(t, pl)
 				if !okA {
 					return false
 				}
@@ -869,12 +942,15 @@ func unmarshalCertVIPRDoc(raw viprRawJSON) (certVIPRDoc, bool) {
 			}
 		case "steps":
 			doc.HasSteps = true
-			elems, okA := viprUnmarshalRawArray(val)
+			elems, okA := viprUnmarshalRawArrayPoll(val, pl)
 			if !okA {
 				return false
 			}
 			steps := make([]certStepDoc, len(elems))
 			for i, el := range elems {
+				if pl.poll() {
+					return false
+				}
 				st, okSt := unmarshalCertStepDoc(el)
 				if !okSt {
 					return false
@@ -992,9 +1068,12 @@ func appendVIPRIntSlice(dst []byte, xs []int) []byte {
 	return append(dst, ']')
 }
 
-func appendVIPRBaseRows(dst []byte, rows []viprLinConJSON) []byte {
+func appendVIPRBaseRows(dst []byte, rows []viprLinConJSON, pl *viprPoller) ([]byte, bool) {
 	dst = append(dst, '[')
 	for i, r := range rows {
+		if pl.pollNow() {
+			return nil, false
+		}
 		if i > 0 {
 			dst = append(dst, ',')
 		}
@@ -1006,10 +1085,10 @@ func appendVIPRBaseRows(dst []byte, rows []viprLinConJSON) []byte {
 		dst = appendVIPRRatPayload(dst, r.RHS)
 		dst = append(dst, '}')
 	}
-	return append(dst, ']')
+	return append(dst, ']'), true
 }
 
-func appendVIPRInstanceJSON(dst []byte, inst viprInstanceJSON) []byte {
+func appendVIPRInstanceJSON(dst []byte, inst viprInstanceJSON, pl *viprPoller) ([]byte, bool) {
 	dst = append(dst, `{"n":`...)
 	dst = strconv.AppendInt(dst, int64(inst.N), 10)
 	dst = append(dst, `,"objConst":`...)
@@ -1023,8 +1102,11 @@ func appendVIPRInstanceJSON(dst []byte, inst viprInstanceJSON) []byte {
 	dst = append(dst, `,"ub":`...)
 	dst = appendVIPROptRatSlice(dst, inst.UB)
 	dst = append(dst, `,"baseRows":`...)
-	dst = appendVIPRBaseRows(dst, inst.BaseRows)
-	return append(dst, '}')
+	dst, ok := appendVIPRBaseRows(dst, inst.BaseRows, pl)
+	if !ok {
+		return nil, false
+	}
+	return append(dst, '}'), true
 }
 
 func appendVIPROptIntField(dst []byte, key string, v *int) []byte {
@@ -1158,13 +1240,17 @@ func appendVIPRStepJSON(dst []byte, s viprStepJSON) []byte {
 	return append(dst, '}')
 }
 
-func marshalVIPRCertJSON(c viprCertJSON) []byte {
+// marshalVIPRCertJSON serializes c and reports false, with no output, once pl stops.
+func marshalVIPRCertJSON(c viprCertJSON, pl *viprPoller) ([]byte, bool) {
 	dst := make([]byte, 0, 512+len(c.Steps)*96)
 	dst = append(dst, '{')
 	needComma := false
 	if c.Orig != nil {
 		dst = append(dst, `"orig":`...)
-		dst = appendVIPRInstanceJSON(dst, *c.Orig)
+		var ok bool
+		if dst, ok = appendVIPRInstanceJSON(dst, *c.Orig, pl); !ok {
+			return nil, false
+		}
 		needComma = true
 	}
 	if len(c.Presolve) > 0 {
@@ -1173,6 +1259,9 @@ func marshalVIPRCertJSON(c viprCertJSON) []byte {
 		}
 		dst = append(dst, `"presolve":[`...)
 		for i, ps := range c.Presolve {
+			if pl.poll() {
+				return nil, false
+			}
 			if i > 0 {
 				dst = append(dst, ',')
 			}
@@ -1197,7 +1286,10 @@ func marshalVIPRCertJSON(c viprCertJSON) []byte {
 	dst = append(dst, `,"ub":`...)
 	dst = appendVIPROptRatSlice(dst, c.UB)
 	dst = append(dst, `,"baseRows":`...)
-	dst = appendVIPRBaseRows(dst, c.BaseRows)
+	var okRows bool
+	if dst, okRows = appendVIPRBaseRows(dst, c.BaseRows, pl); !okRows {
+		return nil, false
+	}
 	dst = append(dst, `,"mode":`...)
 	dst = appendVIPRQuoted(dst, string(c.Mode))
 	if c.TargetLB != nil {
@@ -1210,6 +1302,9 @@ func marshalVIPRCertJSON(c viprCertJSON) []byte {
 	}
 	dst = append(dst, `,"steps":[`...)
 	for i, st := range c.Steps {
+		if pl.poll() {
+			return nil, false
+		}
 		if i > 0 {
 			dst = append(dst, ',')
 		}
@@ -1217,5 +1312,5 @@ func marshalVIPRCertJSON(c viprCertJSON) []byte {
 	}
 	dst = append(dst, `],"rootStep":`...)
 	dst = strconv.AppendInt(dst, int64(c.RootStep), 10)
-	return append(dst, '}')
+	return append(dst, '}'), true
 }

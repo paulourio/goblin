@@ -80,7 +80,7 @@ func VerifyMiniVIPRForTest(p *CompiledProblem, raw []byte) error {
 		_, err := verifyMiniVIPRProblem(p, raw)
 		return err
 	}
-	_, err := verifyMiniVIPRBytes(raw, nil)
+	_, err := verifyMiniVIPRBytes(raw)
 	return err
 }
 

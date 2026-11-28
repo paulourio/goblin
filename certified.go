@@ -2,6 +2,7 @@ package goblin
 
 import (
 	"context"
+	"errors"
 	"math"
 	"math/big"
 	"slices"
@@ -10,6 +11,86 @@ import (
 
 	"github.com/paulourio/goblin/internal/mad"
 )
+
+// errCertStopped reports that the exact checker stopped at the solve deadline, or because the
+// caller canceled the solve, before it accepted or rejected the certificate.
+var errCertStopped = errors.New("goblin: certification stopped before a verdict")
+
+// retryWithoutPresolve reports whether the checker rejected a presolved solve, which warrants a
+// retry on the original model. A check that the deadline stopped does not.
+func retryWithoutPresolve(err error) bool {
+	return err != nil && !errors.Is(err, errCertStopped)
+}
+
+// certifiedSolveStop stops exact checking at the earlier of the context deadline and the
+// WithTimeLimit deadline measured from start, or when the caller cancels ctx.
+func certifiedSolveStop(ctx context.Context, opt Options, start time.Time) exactStop {
+	stop := exactStopFromCtx(ctx)
+	if opt.TimeLimit > 0 && !start.IsZero() {
+		if dl := start.Add(opt.TimeLimit); stop.deadline.IsZero() || dl.Before(stop.deadline) {
+			stop.deadline = dl
+		}
+	}
+	return stop
+}
+
+// certifiedStoppedResult answers a solve whose exact check stopped before a verdict. A canceled
+// or expired context returns ctx.Err(), as SolveCompiled documents. An expired WithTimeLimit
+// returns StatusTimeLimit with the trivial dual bound, plus the search incumbent and its
+// objective when the incumbent verifies exactly; it never uses the certificate.
+func certifiedStoppedResult(ctx context.Context, p *CompiledProblem, opt Options, res Result, backend Backend, start time.Time) (Result, error) {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+	}
+	triv := trivialDualBound(p.sense)
+	out := Result{
+		modelID:      p.modelID,
+		Backend:      backend,
+		Status:       StatusTimeLimit,
+		BestBound:    triv,
+		RootLPBound:  triv,
+		RootCutBound: triv,
+		Nodes:        res.Nodes,
+		Iterations:   res.Iterations,
+		CutsAdded:    res.CutsAdded,
+		FellBackToGo: res.FellBackToGo,
+	}
+	if !p.isMIP {
+		wit := &lpCertWitness{}
+		if err := verifyCertifiedLP(p, opt, out, wit); err != nil {
+			return failClosedResult(p, opt, out, backend, start)
+		}
+		if w := optCertWitness(opt); w != nil {
+			populateCertifiedLPWitness(p, out, wit, w)
+		}
+		out.SolveTime = time.Since(start)
+		return out, nil
+	}
+	if x, ok := exactPrimalIfFeasible(p, res.Values, true); ok {
+		if obj, okObj := evalExactUserObjRat(p, x); okObj {
+			out.Values = make([]float64, len(x))
+			for j, r := range x {
+				out.Values[j] = exactRatToFloat(r)
+			}
+			out.Objective = exactRatToFloat(obj)
+		}
+	}
+	cw, err := verifyCertifiedMIPDetail(exactStop{}, p, nil, nil, out, opt, true)
+	if err != nil && out.Values != nil {
+		out.Values, out.Objective = nil, 0
+		cw, err = verifyCertifiedMIPDetail(exactStop{}, p, nil, nil, out, opt, true)
+	}
+	if err != nil {
+		return failClosedResult(p, opt, out, backend, start)
+	}
+	if w := optCertWitness(opt); w != nil {
+		*w = cw
+	}
+	out.SolveTime = time.Since(start)
+	return out, nil
+}
 
 func setRootCertifiedTrue(cfg *Options) {
 	cfg.Certified = true
@@ -128,7 +209,7 @@ func failClosedResult(p *CompiledProblem, opt Options, res Result, backend Backe
 		modelID = res.modelID
 	}
 	solveTime := res.SolveTime
-	if solveTime <= 0 && !start.IsZero() {
+	if !start.IsZero() {
 		solveTime = time.Since(start)
 	}
 	return Result{
@@ -242,7 +323,7 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 		var mipWit *lpCertWitness
 		switch res.Status {
 		case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
-			polishMIPResultFromTrace(p, trace, &res)
+			polishMIPResultFromTrace(stop, p, trace, &res)
 		case StatusInfeasible:
 			scrubNonFiniteRootBounds(&res)
 		case StatusUnbounded:
@@ -253,7 +334,7 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 
 		if execOpt.EnablePresolve && !stop.canceled() &&
 			res.Status != StatusTimeLimit && res.Status != StatusNodeLimit && res.Status != StatusIterationLimit &&
-			verifyCertifiedMIP(stop, p, trace, mipWit, res, opt, true) != nil {
+			retryWithoutPresolve(verifyCertifiedMIP(stop, p, trace, mipWit, res, opt, true)) {
 			noPreOpt := execOpt
 			noPreOpt.EnablePresolve = false
 			canRetry := true
@@ -285,7 +366,7 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 				res.Iterations += prevIters
 				switch res.Status {
 				case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
-					polishMIPResultFromTrace(p, trace, &res)
+					polishMIPResultFromTrace(stop, p, trace, &res)
 				case StatusInfeasible:
 					scrubNonFiniteRootBounds(&res)
 				case StatusUnbounded:
@@ -366,18 +447,26 @@ func finalizeCertifiedSolve(
 		}
 	}
 
+	stop := certifiedSolveStop(ctx, opt, start)
 	if p.isMIP {
-		cw, err := verifyCertifiedMIPDetail(exactStopFromCtx(ctx), p, trace, wit, res, opt, true)
+		cw, err := verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, true)
+		if errors.Is(err, errCertStopped) {
+			return certifiedStoppedResult(ctx, p, opt, res, backend, start)
+		}
 		if err != nil {
 			return failClosedResult(p, opt, res, backend, start)
 		}
 		if w := optCertWitness(opt); w != nil {
 			*w = cw
 		}
+		res.SolveTime = time.Since(start)
 		return res, nil
 	}
 
 	if err := verifyCertifiedLP(p, opt, res, wit); err != nil {
+		if stop.canceled() {
+			return certifiedStoppedResult(ctx, p, opt, res, backend, start)
+		}
 		return failClosedResult(p, opt, res, backend, start)
 	}
 	if trace != nil && res.Status != StatusUnbounded && !(isLimitStatus(res.Status) && isTrivialInfBound(p.sense, res.BestBound)) {
@@ -388,6 +477,7 @@ func finalizeCertifiedSolve(
 	if w := optCertWitness(opt); w != nil {
 		populateCertifiedLPWitness(p, res, wit, w)
 	}
+	res.SolveTime = time.Since(start)
 	return res, nil
 }
 
@@ -473,7 +563,9 @@ func verifyRootBoundAgainstBest(sense Sense, rootB, bestB float64, strictPolishe
 	return rootB <= bestB+tol
 }
 
-func polishMIPResultFromTrace(p *CompiledProblem, trace *VIPRTrace, res *Result) {
+// polishMIPResultFromTrace projects res onto the exact incumbent and bound recorded in trace.
+// Once stop fires it leaves res unchanged, since no time remains to check the certificate.
+func polishMIPResultFromTrace(stop exactStop, p *CompiledProblem, trace *VIPRTrace, res *Result) {
 	if p == nil || res == nil {
 		return
 	}
@@ -488,11 +580,15 @@ func polishMIPResultFromTrace(p *CompiledProblem, trace *VIPRTrace, res *Result)
 		}
 		return
 	}
-	raw, err := trace.MarshalVIPRJSON()
+	pl := newVIPRPoller(stop)
+	if pl.pollNow() {
+		return
+	}
+	raw, err := trace.marshalVIPRJSONPoll(pl)
 	if err != nil {
 		return
 	}
-	doc, okDoc := unmarshalCertVIPRDoc(raw)
+	doc, okDoc := unmarshalCertVIPRDocPoll(raw, pl)
 	if !okDoc {
 		return
 	}
@@ -1813,8 +1909,29 @@ func verifyCertifiedMIP(
 	return err
 }
 
+// verifyCertifiedMIPDetail checks res and its certificate against p over exact rationals. It
+// returns errCertStopped when stop fires before the check reaches a verdict, including checks
+// that fail just as stop fires, since a stopped check proves nothing about the certificate.
 func verifyCertifiedMIPDetail(
 	stop exactStop,
+	p *CompiledProblem,
+	trace *VIPRTrace,
+	wit *lpCertWitness,
+	res Result,
+	opt Options,
+	strictPolished bool,
+) (CertifiedWitness, error) {
+	pl := newVIPRPoller(stop)
+	cw, err := verifyCertifiedMIPVerdict(stop, pl, p, trace, wit, res, opt, strictPolished)
+	if err != nil && pl.pollNow() {
+		return CertifiedWitness{}, errCertStopped
+	}
+	return cw, err
+}
+
+func verifyCertifiedMIPVerdict(
+	stop exactStop,
+	pl *viprPoller,
 	p *CompiledProblem,
 	trace *VIPRTrace,
 	wit *lpCertWitness,
@@ -1843,11 +1960,14 @@ func verifyCertifiedMIPDetail(
 		if trace == nil || !trace.HasCertificate() {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
-		raw, err := trace.MarshalVIPRJSON()
+		if pl.pollNow() {
+			return CertifiedWitness{}, errCertStopped
+		}
+		raw, err := trace.marshalVIPRJSONPoll(pl)
 		if err != nil {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
-		chk, errChk := verifyMiniVIPRProblem(p, raw)
+		chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
 		if errChk != nil || chk.mode != viprModeInfeasible {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
@@ -1883,11 +2003,14 @@ func verifyCertifiedMIPDetail(
 		if trace == nil || !trace.HasCertificate() {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
-		raw, err := trace.MarshalVIPRJSON()
+		if pl.pollNow() {
+			return CertifiedWitness{}, errCertStopped
+		}
+		raw, err := trace.marshalVIPRJSONPoll(pl)
 		if err != nil {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
-		chk, errChk := verifyMiniVIPRProblem(p, raw)
+		chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
 		if errChk != nil || (chk.mode != viprModeOptimal && chk.mode != viprModeBound) {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
@@ -1967,11 +2090,14 @@ func verifyCertifiedMIPDetail(
 		var traceInc []*big.Rat
 		var certMinLB *big.Rat
 		if trace != nil && trace.HasCertificate() {
-			raw, err := trace.MarshalVIPRJSON()
+			if pl.pollNow() {
+				return CertifiedWitness{}, errCertStopped
+			}
+			raw, err := trace.marshalVIPRJSONPoll(pl)
 			if err != nil {
 				return CertifiedWitness{}, ErrCertificationFailed
 			}
-			chk, errChk := verifyMiniVIPRProblem(p, raw)
+			chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
 			if errChk != nil {
 				return CertifiedWitness{}, ErrCertificationFailed
 			}
@@ -3515,7 +3641,7 @@ func certEvalProofStep(inst *certVIPRInstance, entries []certDerivedEntry, step 
 	return derived, true
 }
 
-func decodeMiniVIPRInstanceDoc(doc certVIPRDoc) (*certVIPRInstance, bool) {
+func decodeMiniVIPRInstanceDoc(doc certVIPRDoc, pl *viprPoller) (*certVIPRInstance, bool) {
 	if doc.N == nil || !doc.HasIsInt || !doc.HasLB || !doc.HasUB || !doc.HasBaseRows {
 		return nil, false
 	}
@@ -3538,6 +3664,9 @@ func decodeMiniVIPRInstanceDoc(doc certVIPRDoc) (*certVIPRInstance, bool) {
 	lb := make([]*big.Rat, n)
 	ub := make([]*big.Rat, n)
 	for j := range n {
+		if pl.poll() {
+			return nil, false
+		}
 		if certHasNonNullJSON(doc.LB[j]) {
 			r, ok := parseVIPRRatValue(doc.LB[j])
 			if !ok {
@@ -3555,6 +3684,9 @@ func decodeMiniVIPRInstanceDoc(doc certVIPRDoc) (*certVIPRInstance, bool) {
 	}
 	baseRows := make([]certLinCon, len(doc.BaseRows))
 	for i, rv := range doc.BaseRows {
+		if pl.pollNow() {
+			return nil, false
+		}
 		rc, ok := decodeVIPRLinCon(n, rv)
 		if !ok {
 			return nil, false
@@ -3664,15 +3796,15 @@ func parseVIPROptBool(raw viprRawJSON, def bool) (bool, bool) {
 	return viprUnmarshalBool(raw)
 }
 
-func decodeVIPRInstanceRaw(raw viprRawJSON) (*certVIPRInstance, bool) {
+func decodeVIPRInstanceRaw(raw viprRawJSON, pl *viprPoller) (*certVIPRInstance, bool) {
 	if !certHasNonNullJSON(raw) {
 		return nil, false
 	}
-	instDoc, okD := unmarshalCertVIPRInstanceDoc(raw)
+	instDoc, okD := unmarshalCertVIPRInstanceDoc(raw, pl)
 	if !okD {
 		return nil, false
 	}
-	return decodeMiniVIPRInstanceDoc(instDoc)
+	return decodeMiniVIPRInstanceDoc(instDoc, pl)
 }
 
 func decodeVIPRPresolveStep(raw viprRawJSON) (certPresolveStep, bool) {
@@ -4271,25 +4403,34 @@ func certApplyPresolveStep(st *certPresolveState, step certPresolveStep) bool {
 	}
 }
 
-func certRunPresolveSteps(orig *certVIPRInstance, steps []certPresolveStep) (*certVIPRInstance, bool) {
+func certRunPresolveSteps(orig *certVIPRInstance, steps []certPresolveStep, pl *viprPoller) (*certVIPRInstance, bool) {
 	st := newCertPresolveState(orig)
 	for _, step := range steps {
-		if !certApplyPresolveStep(st, step) {
+		if pl.pollNow() || !certApplyPresolveStep(st, step) {
 			return nil, false
 		}
 	}
 	return st.toInstance(), true
 }
 
-func verifyMiniVIPRBytes(raw []byte, expectedInst *certVIPRInstance) (certVIPRVerified, error) {
-	doc, okDoc := unmarshalCertVIPRDoc(raw)
+// verifyMiniVIPRBytes checks a standalone serialized Mini-VIPR certificate, as the vipr-check
+// CLI does, without matching it against a caller-supplied instance.
+func verifyMiniVIPRBytes(raw []byte) (certVIPRVerified, error) {
+	return verifyMiniVIPRBytesPoll(raw, nil, nil)
+}
+
+// verifyMiniVIPRBytesPoll checks a serialized Mini-VIPR certificate, matches it against
+// expectedInst when that is non-nil, and fails once pl stops; callers ask pl whether a failure
+// means the check stopped.
+func verifyMiniVIPRBytesPoll(raw []byte, expectedInst *certVIPRInstance, pl *viprPoller) (certVIPRVerified, error) {
+	doc, okDoc := unmarshalCertVIPRDocPoll(raw, pl)
 	if !okDoc {
 		return certVIPRVerified{}, ErrCertificationFailed
 	}
 	var origEnvInst *certVIPRInstance
 	if certHasNonNullJSON(doc.Orig) {
 		var okOrig bool
-		origEnvInst, okOrig = decodeVIPRInstanceRaw(doc.Orig)
+		origEnvInst, okOrig = decodeVIPRInstanceRaw(doc.Orig, pl)
 		if !okOrig {
 			return certVIPRVerified{}, ErrCertificationFailed
 		}
@@ -4300,27 +4441,27 @@ func verifyMiniVIPRBytes(raw []byte, expectedInst *certVIPRInstance) (certVIPRVe
 		if !okPre {
 			return certVIPRVerified{}, ErrCertificationFailed
 		}
-		finalPreInst, okRun := certRunPresolveSteps(origEnvInst, preSteps)
+		finalPreInst, okRun := certRunPresolveSteps(origEnvInst, preSteps, pl)
 		if !okRun {
 			return certVIPRVerified{}, ErrCertificationFailed
 		}
-		inst, okInst := decodeMiniVIPRInstanceDoc(doc)
+		inst, okInst := decodeMiniVIPRInstanceDoc(doc, pl)
 		if !okInst || !verifyInstancesMatch(finalPreInst, inst) {
 			return certVIPRVerified{}, ErrCertificationFailed
 		}
-		return verifyMiniVIPRCore(doc, inst, origEnvInst)
+		return verifyMiniVIPRCore(doc, inst, origEnvInst, pl)
 	}
 	if certHasNonNullJSON(doc.Presolve) {
 		return certVIPRVerified{}, ErrCertificationFailed
 	}
-	inst, okInst := decodeMiniVIPRInstanceDoc(doc)
+	inst, okInst := decodeMiniVIPRInstanceDoc(doc, pl)
 	if !okInst {
 		return certVIPRVerified{}, ErrCertificationFailed
 	}
 	if expectedInst != nil && !verifyInstancesMatch(inst, expectedInst) {
 		return certVIPRVerified{}, ErrCertificationFailed
 	}
-	return verifyMiniVIPRCore(doc, inst, nil)
+	return verifyMiniVIPRCore(doc, inst, nil, pl)
 }
 
 func certVerifyIncumbentAndObj(inst, origEnvInst *certVIPRInstance, incumbent []*big.Rat) (incLin, certMinObj *big.Rat, ok bool) {
@@ -4341,7 +4482,7 @@ func certVerifyIncumbentAndObj(inst, origEnvInst *certVIPRInstance, incumbent []
 	return incLin, certMinObj, true
 }
 
-func verifyMiniVIPRCore(doc certVIPRDoc, inst, origEnvInst *certVIPRInstance) (certVIPRVerified, error) {
+func verifyMiniVIPRCore(doc certVIPRDoc, inst, origEnvInst *certVIPRInstance, pl *viprPoller) (certVIPRVerified, error) {
 	if !doc.HasSteps {
 		return certVIPRVerified{}, ErrCertificationFailed
 	}
@@ -4388,6 +4529,9 @@ func verifyMiniVIPRCore(doc certVIPRDoc, inst, origEnvInst *certVIPRInstance) (c
 		entries[i] = certDerivedEntry{con: r}
 	}
 	for _, st := range doc.Steps {
+		if pl.pollNow() {
+			return certVIPRVerified{}, ErrCertificationFailed
+		}
 		ent, okStep := certEvalProofStep(inst, entries, st)
 		if !okStep {
 			return certVIPRVerified{}, ErrCertificationFailed
@@ -4455,11 +4599,15 @@ func verifyMiniVIPRCore(doc certVIPRDoc, inst, origEnvInst *certVIPRInstance) (c
 }
 
 func verifyMiniVIPRProblem(p *CompiledProblem, raw []byte) (certVIPRVerified, error) {
+	return verifyMiniVIPRProblemPoll(p, raw, nil)
+}
+
+func verifyMiniVIPRProblemPoll(p *CompiledProblem, raw []byte, pl *viprPoller) (certVIPRVerified, error) {
 	origInst, ok := buildCertVIPRInstance(p)
-	if !ok {
+	if !ok || pl.pollNow() {
 		return certVIPRVerified{}, ErrCertificationFailed
 	}
-	return verifyMiniVIPRBytes(raw, origInst)
+	return verifyMiniVIPRBytesPoll(raw, origInst, pl)
 }
 
 func madDyadicLimbsToRat(limbs []uint64, exp int) *big.Rat {

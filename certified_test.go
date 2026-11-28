@@ -457,7 +457,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read vipr_sample.json: %v", err)
 	}
-	if _, err := verifyMiniVIPRBytes(sampleRaw, nil); err != nil {
+	if _, err := verifyMiniVIPRBytes(sampleRaw); err != nil {
 		t.Fatalf("vipr_sample.json unexpectedly rejected: %v", err)
 	}
 
@@ -546,7 +546,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 		},
 	}
 	for _, tc := range invalidCerts {
-		if _, err := verifyMiniVIPRBytes([]byte(tc.raw), nil); !errors.Is(err, ErrCertificationFailed) {
+		if _, err := verifyMiniVIPRBytes([]byte(tc.raw)); !errors.Is(err, ErrCertificationFailed) {
 			t.Fatalf("%s: expected ErrCertificationFailed, got %v", tc.name, err)
 		}
 	}
@@ -581,7 +581,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 		],
 		"rootStep": 5
 	}`
-	if _, err := verifyMiniVIPRBytes([]byte(orbitCert), nil); err != nil {
+	if _, err := verifyMiniVIPRBytes([]byte(orbitCert)); err != nil {
 		t.Fatalf("valid orbitBranch certificate rejected: %v", err)
 	}
 
@@ -615,7 +615,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 		],
 		"rootStep": 5
 	}`
-	if _, err := verifyMiniVIPRBytes([]byte(badOrbitCert), nil); !errors.Is(err, ErrCertificationFailed) {
+	if _, err := verifyMiniVIPRBytes([]byte(badOrbitCert)); !errors.Is(err, ErrCertificationFailed) {
 		t.Fatalf("asymmetric orbitBranch certificate got %v, want ErrCertificationFailed", err)
 	}
 }
@@ -1654,7 +1654,7 @@ func TestCertifiedHardeningAndParserParity(t *testing.T) {
 	t.Run("CRIT04PreAllocDimensionAndRatLengthCaps", func(t *testing.T) {
 		t.Parallel()
 		hugeNJSON := []byte(`{"n":1000000000000,"obj":{"terms":[]},"isInt":[],"lb":[],"ub":[],"baseRows":[],"mode":"optimal"}`)
-		if _, err := verifyMiniVIPRBytes(hugeNJSON, nil); !errors.Is(err, ErrCertificationFailed) {
+		if _, err := verifyMiniVIPRBytes(hugeNJSON); !errors.Is(err, ErrCertificationFailed) {
 			t.Fatalf("huge n sparse obj got err=%v, want ErrCertificationFailed", err)
 		}
 		if _, _, ok := decodeVIPRVec(maxVIPRVerifyVars+1, viprRawJSON(`{"terms":[]}`)); ok {
@@ -1809,7 +1809,7 @@ func TestCertifiedHardeningAndParserParity(t *testing.T) {
 
 		// Check null rootStep rejected.
 		docNullRoot := `{"n":1,"obj":[1],"isInt":[true],"lb":[0],"ub":[1],"baseRows":[],"mode":"optimal","incumbent":[0],"steps":[{"rule":"safeDual","refs":[]}],"rootStep":null}`
-		if _, err := verifyMiniVIPRBytes([]byte(docNullRoot), nil); !errors.Is(err, ErrCertificationFailed) {
+		if _, err := verifyMiniVIPRBytes([]byte(docNullRoot)); !errors.Is(err, ErrCertificationFailed) {
 			t.Fatalf("null rootStep got err=%v, want ErrCertificationFailed", err)
 		}
 
@@ -2240,5 +2240,195 @@ func TestCertifiedWitnessAndDeterministicBudget(t *testing.T) {
 			t.Fatalf("canceled ctx got err=%v, want context.Canceled", errCanc)
 		}
 		assertWitnessZeroed(t, "canceled_ctx", witCanc)
+	})
+}
+
+// TestCertifiedTimeLimitBoundsCertification checks that WithTimeLimit bounds exact
+// certification as well as the search. When the limit expires before certification reaches a
+// verdict, the solve returns a certified StatusTimeLimit with the trivial dual bound and the
+// exactly verified incumbent instead of finishing late. An expired context still returns
+// ctx.Err(), and a tampered result still fails closed while time remains.
+func TestCertifiedTimeLimitBoundsCertification(t *testing.T) {
+	t.Parallel()
+
+	// max 5x + 4y + 3z s.t. 2x + 3y + z <= 5, 4x + y + 2z <= 11, 3x + 4y + 2z <= 8 over
+	// integers in [0, 10] has the unique optimum x = 2, y = 0, z = 1 with objective 13.
+	buildMIP := func() *Model {
+		m := NewModel("cert_deadline_mip", Maximize)
+		x := m.AddIntVar("x", 0, 10)
+		y := m.AddIntVar("y", 0, 10)
+		z := m.AddIntVar("z", 0, 10)
+		m.AddConstraint("c1", Le(NewExpr(T(x, 2), T(y, 3), T(z, 1)), 5))
+		m.AddConstraint("c2", Le(NewExpr(T(x, 4), T(y, 1), T(z, 2)), 11))
+		m.AddConstraint("c3", Le(NewExpr(T(x, 3), T(y, 4), T(z, 2)), 8))
+		m.SetObjective(NewExpr(T(x, 5), T(y, 4), T(z, 3)))
+		return m
+	}
+	// min x + y s.t. x + 2y >= 4, 3x + y >= 6, x, y >= 0 has the optimum (8/5, 6/5) with objective 14/5.
+	buildLP := func() *Model {
+		m := NewModel("cert_deadline_lp", Minimize)
+		x := m.AddContVar("x", 0, math.Inf(1))
+		y := m.AddContVar("y", 0, math.Inf(1))
+		m.AddConstraint("c1", Ge(NewExpr(T(x, 1), T(y, 2)), 4))
+		m.AddConstraint("c2", Ge(NewExpr(T(x, 3), T(y, 1)), 6))
+		m.SetObjective(NewExpr(T(x, 1), T(y, 1)))
+		return m
+	}
+	const limit = 300 * time.Millisecond
+	// holdPast returns a fault hook that optionally tampers with the result, then holds
+	// finalization until well after a deadline of t0 + limit.
+	holdPast := func(t0 time.Time, tamper func(*Result)) goblinCertFaultFunc {
+		return func(_ *CompiledProblem, _ *VIPRTrace, _ *lpCertWitness, res *Result) {
+			if tamper != nil {
+				tamper(res)
+			}
+			time.Sleep(time.Until(t0.Add(limit + 200*time.Millisecond)))
+		}
+	}
+	bumpObjective := func(res *Result) { res.Objective++ }
+
+	t.Run("limit_with_time_left_certifies_optimal", func(t *testing.T) {
+		t.Parallel()
+		res, err := buildMIP().Solve(t.Context(), WithCertified(true), WithTimeLimit(time.Minute))
+		if err != nil || res.Status != StatusOptimal || res.Objective != 13 || res.BestBound != 13 {
+			t.Fatalf("status=%v obj=%v bound=%v err=%v, want certified Optimal 13", res.Status, res.Objective, res.BestBound, err)
+		}
+	})
+
+	t.Run("mip_limit_expiring_during_certification_returns_time_limit", func(t *testing.T) {
+		t.Parallel()
+		for _, tamper := range []func(*Result){nil, bumpObjective} {
+			var w CertifiedWitness
+			t0 := time.Now()
+			ctx := withGoblinCertFault(t.Context(), holdPast(t0, tamper))
+			res, err := buildMIP().Solve(ctx, WithCertified(true), WithTimeLimit(limit), WithCertifiedWitness(&w))
+			if err != nil {
+				t.Fatalf("tamper=%v: err=%v, want a certified StatusTimeLimit", tamper != nil, err)
+			}
+			if res.Status != StatusTimeLimit || !math.IsInf(res.BestBound, 1) ||
+				!math.IsInf(res.RootLPBound, 1) || !math.IsInf(res.RootCutBound, 1) {
+				t.Fatalf("tamper=%v: status=%v bound=%v root=(%v, %v), want StatusTimeLimit with +Inf bounds",
+					tamper != nil, res.Status, res.BestBound, res.RootLPBound, res.RootCutBound)
+			}
+			// The incumbent and its objective come from exact re-evaluation, not the tampered field.
+			if res.Objective != 13 || len(res.Values) != 3 || res.Values[0] != 2 || res.Values[1] != 0 || res.Values[2] != 1 {
+				t.Fatalf("tamper=%v: obj=%v values=%v, want the verified incumbent (2, 0, 1) with objective 13",
+					tamper != nil, res.Objective, res.Values)
+			}
+			if w.Status != StatusTimeLimit || w.Objective == nil || w.Objective.Cmp(big.NewRat(13, 1)) != 0 || w.BestBound != nil {
+				t.Fatalf("tamper=%v: witness status=%v obj=%v bound=%v, want TimeLimit, 13, no bound",
+					tamper != nil, w.Status, w.Objective, w.BestBound)
+			}
+			if res.SolveTime < limit {
+				t.Fatalf("tamper=%v: SolveTime=%v omits certification time past the %v limit", tamper != nil, res.SolveTime, limit)
+			}
+		}
+	})
+
+	t.Run("tampered_mip_with_time_left_fails_closed", func(t *testing.T) {
+		t.Parallel()
+		ctx := withGoblinCertFault(t.Context(), func(_ *CompiledProblem, _ *VIPRTrace, _ *lpCertWitness, res *Result) {
+			bumpObjective(res)
+		})
+		res, err := buildMIP().Solve(ctx, WithCertified(true), WithTimeLimit(time.Minute))
+		if !errors.Is(err, ErrCertificationFailed) || res.Status != StatusNumericalError {
+			t.Fatalf("status=%v err=%v, want fail-closed StatusNumericalError", res.Status, err)
+		}
+	})
+
+	t.Run("lp_rejection_after_deadline_returns_time_limit", func(t *testing.T) {
+		t.Parallel()
+		t0 := time.Now()
+		ctx := withGoblinCertFault(t.Context(), holdPast(t0, bumpObjective))
+		res, err := buildLP().Solve(ctx, WithCertified(true), WithTimeLimit(limit))
+		if err != nil || res.Status != StatusTimeLimit || !math.IsInf(res.BestBound, -1) || len(res.Values) != 0 {
+			t.Fatalf("status=%v bound=%v values=%v err=%v, want StatusTimeLimit with -Inf bound and no values",
+				res.Status, res.BestBound, res.Values, err)
+		}
+		ctxLive := withGoblinCertFault(t.Context(), func(_ *CompiledProblem, _ *VIPRTrace, _ *lpCertWitness, res *Result) {
+			bumpObjective(res)
+		})
+		if _, errLive := buildLP().Solve(ctxLive, WithCertified(true), WithTimeLimit(time.Minute)); !errors.Is(errLive, ErrCertificationFailed) {
+			t.Fatalf("tampered LP with time left: err=%v, want ErrCertificationFailed", errLive)
+		}
+	})
+
+	t.Run("context_deadline_during_certification_returns_ctx_err", func(t *testing.T) {
+		t.Parallel()
+		t0 := time.Now()
+		ctx, cancel := context.WithDeadline(t.Context(), t0.Add(limit))
+		defer cancel()
+		res, err := buildMIP().Solve(withGoblinCertFault(ctx, holdPast(t0, nil)), WithCertified(true))
+		if !errors.Is(err, context.DeadlineExceeded) || res.Status != 0 || res.Values != nil {
+			t.Fatalf("status=%v values=%v err=%v, want (Result{}, context.DeadlineExceeded)", res.Status, res.Values, err)
+		}
+	})
+
+	t.Run("poller_stride_and_immediate_checks", func(t *testing.T) {
+		t.Parallel()
+		var nilPoller *viprPoller
+		if nilPoller.poll() || nilPoller.pollNow() || newVIPRPoller(exactStop{maxLPIter: 10}) != nil {
+			t.Fatal("unbounded stop produced a poller that can stop")
+		}
+		past := exactStop{deadline: time.Now().Add(-time.Second)}
+		pl := newVIPRPoller(past)
+		for i := 1; i < viprPollStride; i++ {
+			if pl.poll() {
+				t.Fatalf("poll %d read the clock before the %d-call stride", i, viprPollStride)
+			}
+		}
+		if !pl.poll() {
+			t.Fatal("poller missed the expired deadline at the stride")
+		}
+		if !pl.poll() || !pl.pollNow() {
+			t.Fatal("poller resumed after stopping")
+		}
+		if !newVIPRPoller(past).pollNow() {
+			t.Fatal("pollNow missed the expired deadline")
+		}
+		future := newVIPRPoller(exactStop{deadline: time.Now().Add(time.Hour)})
+		for range 3 * viprPollStride {
+			if future.poll() || future.pollNow() {
+				t.Fatal("poller stopped before its deadline")
+			}
+		}
+	})
+
+	t.Run("stopped_verification_reports_stop_not_verdict", func(t *testing.T) {
+		t.Parallel()
+		p := buildMIP().Compile()
+		tr := NewVIPRTrace()
+		opt := ApplyOptions(WithCertified(true))
+		res, err := SolveCompiled(t.Context(), p, WithCertified(true), WithVIPRTrace(tr))
+		if err != nil || res.Status != StatusOptimal || !tr.HasCertificate() {
+			t.Fatalf("baseline certified solve: status=%v err=%v cert=%v", res.Status, err, tr.HasCertificate())
+		}
+		raw, err := tr.MarshalVIPRJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		canceled := exactStop{alreadyCanceled: true}
+		if _, errM := tr.marshalVIPRJSONPoll(newVIPRPoller(canceled)); !errors.Is(errM, errCertStopped) {
+			t.Fatalf("canceled marshal: err=%v, want errCertStopped", errM)
+		}
+		rawPoll, errP := tr.marshalVIPRJSONPoll(newVIPRPoller(exactStop{deadline: time.Now().Add(time.Hour)}))
+		if errP != nil || !bytes.Equal(rawPoll, raw) {
+			t.Fatalf("live polled marshal differs from MarshalVIPRJSON: err=%v", errP)
+		}
+		if _, errV := verifyMiniVIPRProblemPoll(p, raw, newVIPRPoller(canceled)); errV == nil {
+			t.Fatal("canceled verification accepted the certificate")
+		}
+		live := newVIPRPoller(exactStop{deadline: time.Now().Add(time.Hour)})
+		chkLive, errLive := verifyMiniVIPRProblemPoll(p, raw, live)
+		chkRef, errRef := verifyMiniVIPRProblem(p, raw)
+		if errLive != nil || errRef != nil || chkLive.mode != chkRef.mode || chkLive.certifiedMinLB.Cmp(chkRef.certifiedMinLB) != 0 {
+			t.Fatalf("live polled verdict (%v, %v) differs from the unpolled verdict (%v, %v)", chkLive.mode, errLive, chkRef.mode, errRef)
+		}
+		if _, errS := verifyCertifiedMIPDetail(canceled, p, tr, nil, res, opt, true); !errors.Is(errS, errCertStopped) {
+			t.Fatalf("canceled certified verification: err=%v, want errCertStopped", errS)
+		}
+		if _, errU := verifyCertifiedMIPDetail(exactStop{}, p, tr, nil, res, opt, true); errU != nil {
+			t.Fatalf("unbounded certified verification: err=%v, want nil", errU)
+		}
 	})
 }
