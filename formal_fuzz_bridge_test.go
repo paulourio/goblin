@@ -20,6 +20,7 @@ import (
 	"time"
 
 	gb "github.com/paulourio/goblin"
+	"github.com/paulourio/goblin/internal/mad"
 )
 
 type lpBridgeTermJSON struct {
@@ -163,6 +164,268 @@ func checkFormalVIPRJSONLResp(tb testing.TB, reqJSON []byte) (gb.FormalOracleRes
 		return resp, nil, fmt.Errorf("vipr-check --jsonl invalid bound: %w", bErr)
 	}
 	return resp, b, nil
+}
+
+func checkFormalMADJSONL(tb testing.TB, reqJSON []byte) (*big.Rat, error) {
+	tb.Helper()
+	resp, err := gb.FormalCheckMADJSONL(tb, reqJSON)
+	if err != nil {
+		return nil, fmt.Errorf("mad-check --jsonl transport error: %w", err)
+	}
+	if !resp.OK {
+		return nil, fmt.Errorf("mad-check --jsonl rejected certificate: %s", resp.Error)
+	}
+	if resp.Bound == nil {
+		return nil, errors.New("mad-check --jsonl returned nil bound")
+	}
+	b, bErr := resp.Bound.BigRat()
+	if bErr != nil {
+		return nil, fmt.Errorf("mad-check --jsonl invalid bound: %w", bErr)
+	}
+	return b, nil
+}
+
+type madCheckReqJSON struct {
+	Mode          string               `json:"mode"`
+	Groups        int                  `json:"groups"`
+	Periods       int                  `json:"periods"`
+	Baselines     [][]gb.FormalRatJSON `json:"baselines,omitzero"`
+	Items         [][]gb.FormalRatJSON `json:"items"`
+	Step          gb.FormalRatJSON     `json:"step"`
+	RoundWeight   gb.FormalRatJSON     `json:"roundWeight"`
+	AllowZeroStep bool                 `json:"allowZeroStep"`
+	Designated    []int                `json:"designated,omitzero"`
+	Assignment    []int                `json:"assignment"`
+	Levels        []gb.FormalRatJSON   `json:"levels"`
+	Steps         []int64              `json:"steps"`
+	Objective     gb.FormalRatJSON     `json:"objective"`
+	BestBound     gb.FormalRatJSON     `json:"bestBound"`
+}
+
+func bigRatToFormalJSON(r *big.Rat) gb.FormalRatJSON {
+	return gb.FormalRatJSON{
+		Num: r.Num().String(),
+		Den: r.Denom().String(),
+	}
+}
+
+func madBridgeFloatToRat(v float64) (*big.Rat, error) {
+	r := new(big.Rat).SetFloat64(v)
+	if r == nil {
+		return nil, fmt.Errorf("non-finite float64 %v", v)
+	}
+	return r, nil
+}
+
+func madBridgeRatAbs(a, b *big.Rat) *big.Rat {
+	d := new(big.Rat).Sub(a, b)
+	if d.Sign() < 0 {
+		d.Neg(d)
+	}
+	return d
+}
+
+func madBridgeExactLevels(prob mad.Problem, assign []int, steps []int64) ([]*big.Rat, error) {
+	numGroups := prob.Groups
+	var numPeriods int
+	if prob.Baselines != nil {
+		numGroups = len(prob.Baselines)
+		numPeriods = len(prob.Baselines[0])
+	} else {
+		numPeriods = len(prob.Items[0])
+	}
+	rounded := prob.Step > 0 && prob.RoundWeight > 0
+	var stepRat, wrRat *big.Rat
+	if rounded {
+		var err error
+		stepRat, err = madBridgeFloatToRat(prob.Step)
+		if err != nil {
+			return nil, err
+		}
+		wrRat, err = madBridgeFloatToRat(prob.RoundWeight)
+		if err != nil {
+			return nil, err
+		}
+	}
+	levels := make([]*big.Rat, numGroups)
+	zeroRat := new(big.Rat)
+	for g := range numGroups {
+		y := make([]*big.Rat, numPeriods)
+		for t := range numPeriods {
+			if prob.Baselines != nil {
+				r, err := madBridgeFloatToRat(prob.Baselines[g][t])
+				if err != nil {
+					return nil, err
+				}
+				y[t] = r
+			} else {
+				y[t] = new(big.Rat)
+			}
+		}
+		for i, ag := range assign {
+			if ag != g {
+				continue
+			}
+			for t := range numPeriods {
+				if d := prob.Items[i][t]; d != 0 {
+					r, err := madBridgeFloatToRat(d)
+					if err != nil {
+						return nil, err
+					}
+					y[t].Add(y[t], r)
+				}
+			}
+		}
+		var bnRat *big.Rat
+		if rounded {
+			bnRat = new(big.Rat).Mul(stepRat, big.NewRat(steps[g], 1))
+		}
+		evalCand := func(cand *big.Rat) *big.Rat {
+			c := new(big.Rat)
+			for _, yt := range y {
+				c.Add(c, madBridgeRatAbs(yt, cand))
+			}
+			if rounded {
+				pen := madBridgeRatAbs(cand, bnRat)
+				pen.Mul(pen, wrRat)
+				c.Add(c, pen)
+			}
+			return c
+		}
+		if rounded && prob.RoundWeight >= float64(numPeriods) {
+			levels[g] = bnRat
+			continue
+		}
+		bestCand := new(big.Rat).Set(zeroRat)
+		bestCost := evalCand(bestCand)
+		consider := func(cand *big.Rat) {
+			if cand.Sign() < 0 {
+				return
+			}
+			c := evalCand(cand)
+			if c.Cmp(bestCost) < 0 {
+				bestCost = c
+				bestCand = new(big.Rat).Set(cand)
+			}
+		}
+		for _, yt := range y {
+			consider(yt)
+		}
+		if rounded {
+			consider(bnRat)
+		}
+		levels[g] = bestCand
+	}
+	return levels, nil
+}
+
+func encodeFormalMADCheckJSON(prob mad.Problem, res mad.Result, mode string) ([]byte, *big.Rat, error) {
+	numGroups := prob.Groups
+	var numPeriods int
+	if prob.Baselines != nil {
+		numGroups = len(prob.Baselines)
+		numPeriods = len(prob.Baselines[0])
+	} else {
+		numPeriods = len(prob.Items[0])
+	}
+	ev, err := mad.EvaluateAssignmentDyadic(prob, res.Assignment)
+	if err != nil {
+		return nil, nil, fmt.Errorf("EvaluateAssignmentDyadic: %w", err)
+	}
+	evRat := fuzzDyadicLimbsToRat(ev.Limbs, ev.Exp)
+	bestBoundRat, err := madBridgeFloatToRat(res.BestBound)
+	if err != nil {
+		return nil, nil, fmt.Errorf("BestBound: %w", err)
+	}
+	stepRat, err := madBridgeFloatToRat(prob.Step)
+	if err != nil {
+		return nil, nil, fmt.Errorf("Step: %w", err)
+	}
+	wrRat, err := madBridgeFloatToRat(prob.RoundWeight)
+	if err != nil {
+		return nil, nil, fmt.Errorf("RoundWeight: %w", err)
+	}
+	levelsRat, err := madBridgeExactLevels(prob, res.Assignment, res.Steps)
+	if err != nil {
+		return nil, nil, fmt.Errorf("exact levels: %w", err)
+	}
+
+	var baselinesJSON [][]gb.FormalRatJSON
+	if prob.Baselines != nil {
+		baselinesJSON = make([][]gb.FormalRatJSON, numGroups)
+		for g := range numGroups {
+			row := make([]gb.FormalRatJSON, numPeriods)
+			for t := range numPeriods {
+				r, rErr := madBridgeFloatToRat(prob.Baselines[g][t])
+				if rErr != nil {
+					return nil, nil, rErr
+				}
+				row[t] = bigRatToFormalJSON(r)
+			}
+			baselinesJSON[g] = row
+		}
+	}
+	itemsJSON := make([][]gb.FormalRatJSON, len(prob.Items))
+	for i := range prob.Items {
+		row := make([]gb.FormalRatJSON, numPeriods)
+		for t := range numPeriods {
+			r, rErr := madBridgeFloatToRat(prob.Items[i][t])
+			if rErr != nil {
+				return nil, nil, rErr
+			}
+			row[t] = bigRatToFormalJSON(r)
+		}
+		itemsJSON[i] = row
+	}
+	levelsJSON := make([]gb.FormalRatJSON, numGroups)
+	for g := range numGroups {
+		levelsJSON[g] = bigRatToFormalJSON(levelsRat[g])
+	}
+	assignOut := res.Assignment
+	if assignOut == nil {
+		assignOut = []int{}
+	}
+	stepsOut := res.Steps
+	if stepsOut == nil {
+		stepsOut = make([]int64, numGroups)
+	}
+	req := madCheckReqJSON{
+		Mode:          mode,
+		Groups:        numGroups,
+		Periods:       numPeriods,
+		Baselines:     baselinesJSON,
+		Items:         itemsJSON,
+		Step:          bigRatToFormalJSON(stepRat),
+		RoundWeight:   bigRatToFormalJSON(wrRat),
+		AllowZeroStep: prob.AllowZeroStep,
+		Designated:    prob.DesignatedItems,
+		Assignment:    assignOut,
+		Levels:        levelsJSON,
+		Steps:         stepsOut,
+		Objective:     bigRatToFormalJSON(evRat),
+		BestBound:     bigRatToFormalJSON(bestBoundRat),
+	}
+	raw, mErr := json.Marshal(req)
+	if mErr != nil {
+		return nil, nil, fmt.Errorf("marshal mad-check payload: %w", mErr)
+	}
+	return raw, evRat, nil
+}
+
+func verifyFormalMADResult(tb testing.TB, tag string, prob mad.Problem, res mad.Result, mode string) *big.Rat {
+	tb.Helper()
+	raw, evRat, err := encodeFormalMADCheckJSON(prob, res, mode)
+	if err != nil {
+		tb.Fatalf("[%s] encodeFormalMADCheckJSON failed: %v", tag, err)
+	}
+	leanObj, err := checkFormalMADJSONL(tb, raw)
+	if err != nil {
+		tb.Fatalf("[%s] Lean mad-check (%s) rejected certified MAD result: %v", tag, mode, err)
+	}
+	if leanObj.Cmp(evRat) != 0 {
+		tb.Fatalf("[%s] Lean mad-check objective %s != exact dyadic objective %s", tag, leanObj.RatString(), evRat.RatString())
+	}
+	return leanObj
 }
 
 func mustFormalVIPRCheck(tb testing.TB, reqJSON []byte) *big.Rat {

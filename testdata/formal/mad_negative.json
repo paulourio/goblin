@@ -1,0 +1,15 @@
+{
+  "mode": "optimal",
+  "groups": 2,
+  "periods": 3,
+  "baselines": [[10, 10, 10], [0, 0, 0]],
+  "items": [[0, 10, 20], [5, 5, 5]],
+  "step": 10,
+  "roundWeight": 1,
+  "allowZeroStep": false,
+  "assignment": [0, 0],
+  "levels": [25, 0],
+  "steps": [2, 1],
+  "objective": 35,
+  "bestBound": 35
+}

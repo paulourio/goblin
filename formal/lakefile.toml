@@ -4,6 +4,7 @@ lintDriver = "batteries/runLinter"
 defaultTargets = [
   "GoblinFormal",
   "lsap-check",
+  "mad-check",
   "rules-check",
   "cuts-check",
   "lp-check",
@@ -31,6 +32,10 @@ roots = ["Apps.Common"]
 [[lean_exe]]
 name = "lsap-check"
 root = "Apps.LsapCheck"
+
+[[lean_exe]]
+name = "mad-check"
+root = "Apps.MadCheck"
 
 [[lean_exe]]
 name = "rules-check"

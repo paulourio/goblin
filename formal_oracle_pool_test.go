@@ -320,6 +320,12 @@ func FormalCheckLSAPJSONL(tb testing.TB, reqJSON []byte) (FormalOracleResp, erro
 	return CallFormalOracleJSONL(tb, "lsap-check", reqJSON)
 }
 
+// FormalCheckMADJSONL queries mad-check.
+func FormalCheckMADJSONL(tb testing.TB, reqJSON []byte) (FormalOracleResp, error) {
+	tb.Helper()
+	return CallFormalOracleJSONL(tb, "mad-check", reqJSON)
+}
+
 // FormalOracleBatch serializes items into a single JSON array and executes `<exeName> [extraArgs...] --batch -` over standard input without temporary files.
 func FormalOracleBatch(tb testing.TB, exeName string, items [][]byte, extraArgs ...string) (string, error) {
 	tb.Helper()

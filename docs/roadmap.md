@@ -1,10 +1,9 @@
 # Roadmap: Open Work
 
-Each entry below names work that remains open at commit `4955a31`, the evidence behind it, the next step, and what closes it. Entries marked P1 block the next merge to `master`. Entries marked P2 change solver or tooling behavior and need their own design, while entries marked P3 are cleanups that each need a separate benchmarked commit. Delete an entry in the commit that resolves it, and cite its ID in that commit message.
+Each entry below names open work, the evidence behind it, the next step, and what closes it. Entries marked P1 block the next merge to `master`. Entries marked P2 change solver or tooling behavior and need their own design, while entries marked P3 are cleanups that each need a separate benchmarked commit. Delete an entry in the commit that resolves it, and cite its ID in that commit message.
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R1 | P1 | Describe `mad_milp_epigraph_sound` as the bound it proves | Formal docs |
 | R2 | P1 | Match the benchmark hardware and pinning text to `lscpu` and the telemetry | Benchmark docs |
 | R3 | P1 | Check `WithCBC` on an infeasible model that CBC calls unbounded | CBC backend |
 | R4 | P1 | Time five hot-path commits with interleaved AB/BA runs | Latency |
@@ -19,16 +18,9 @@ Each entry below names work that remains open at commit `4955a31`, the evidence 
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R14 | P3 | Certify optima that beat a rival only below `float64` resolution | Certified mode |
 | R15 | P3 | Run a proved checker inside certified solves | Formal verification |
+| R16 | P3 | Prove the converse of `mad_milp_epigraph_sound` and model the direct-step form | Formal verification |
 
 ## P1: Before the Next Merge
-
-### R1. Track 1B Theorem Wording
-
-The uncommitted Track 1B work adds `formal/GoblinFormal/Track1B.lean` and a section of `docs/formal-verification.md` that calls `mad_milp_epigraph_sound` an exact equivalence. The theorem proves one inequality: the combinatorial MAD optimum is at most the objective value of every feasible point of the epigraph MILP. Its MILP model also leaves out the direct-step form, one of the model shapes that `mad_detect.go` recognizes and dispatches.
-
-- **Next step**: state the one-sided bound when Track 1B lands. Then either prove the reverse inequality, that some feasible MILP point attains the MAD optimum, and add the direct-step form to the model, or name both gaps next to the theorem.
-- **Merge note**: the review fixes on `review/peer-review-fixes` and Track 1B both edit `bench/docgen.go`, `bench/docgen_test.go`, `README.md`, and `docs/*.md`. Rerun `go run ./cmd/goblin-bench -sync-docs` after resolving the conflicts.
-- **Done when**: every description of `mad_milp_epigraph_sound` matches its Lean statement.
 
 ### R2. Benchmark Hardware and Pinning Text
 
@@ -133,7 +125,7 @@ At `cb11c79`, 63 functions exceeded 200 lines, and `exploreTree` in `bab.go` spa
 
 Three algorithms exist in copies that must agree:
 
-- the subset DP: `solveDP` in `internal/mad/solver.go`, `certifyDP` in `internal/mad/certified.go`, `referenceOptimumDyadic` from `90a90a8`, and `runSubsetDP` in the uncommitted Track 1B Lean work;
+- the subset DP: `solveDP` in `internal/mad/solver.go`, `certifyDP` in `internal/mad/certified.go`, `referenceOptimumDyadic` from `90a90a8`, and `runSubsetDP` in `formal/GoblinFormal/Track1B.lean`;
 - the cut pipelines: `generateCutRound` in `cuts.go` for default solves, and the certified separators in `vipr_trace.go`, which also separate Chvátal-Gomory cuts;
 - the VIPR checker: the Go verifier in `certified.go` and the Lean Track 4 checker.
 
@@ -146,7 +138,7 @@ The reference DP and the Lean checkers stay independent by design, since each ex
 
 At `cb11c79`, median sentence lengths across the guides ran from 29 to 53 words, and `docs/formal-verification.md` held 33 sentences over 60 words, the longest at 235. Compound claims of that length hide where each proof boundary sits.
 
-- **Next step**: after Track 1B lands, rewrite the guarantee and scope sections as tables with one claim per row, each row naming its theorem or test.
+- **Next step**: rewrite the guarantee and scope sections as tables with one claim per row, each row naming its theorem or test.
 - **Done when**: no sentence in `docs/formal-verification.md` exceeds 60 words.
 
 ### R13. Public-Instance Timing
@@ -177,6 +169,13 @@ Certified solves run the unproved Go checkers in `certified.go`, `vipr_trace.go`
 
 - **Next step**: link the compiled Lean checkers behind an optional build tag and route certified verdicts through them, keeping the Go checkers in the default build.
 - **Done when**: a build tag exists under which every certified verdict comes from a proved checker.
+
+### R16. Converse of the MILP Epigraph Bound
+
+The theorem `mad_milp_epigraph_sound` in `formal/GoblinFormal/Track1B.lean` proves one inequality: every feasible point of the standard epigraph MILP has objective at least the optimum that `checkMADOptimal` certifies. Nothing proves that a feasible point attains that optimum. The Lean model also has no case for the direct-step formulation, which substitutes $m_g = B n_g$ and drops $r_g$, although `mad_detect.go` recognizes it.
+
+- **Next step**: build the feasible MILP point from the certified assignment and levels to prove the reverse inequality, then add a direct-step case to `MADInstance` and `MADMILPFeasible`.
+- **Done when**: a Lean theorem equates the certified optimum with the MILP optimum for both formulations.
 
 ## Appendix: AB/BA Procedure
 

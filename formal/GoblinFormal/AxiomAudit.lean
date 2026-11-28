@@ -13,6 +13,7 @@ import Apps.Common
 import GoblinFormal.Common.Basic
 import GoblinFormal.Common.Json
 import GoblinFormal.Track1
+import GoblinFormal.Track1B
 import GoblinFormal.Track2A
 import GoblinFormal.Track2B
 import GoblinFormal.Track2C
@@ -120,6 +121,48 @@ import GoblinFormal.Track5E
 /-- info: 'GoblinFormal.Track1.checkHallInfeasibleTranspose_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms GoblinFormal.Track1.checkHallInfeasibleTranspose_sound
+
+/-! ### Track 1B: Combinatorial MAD Optimality & MILP Epigraph Equivalence -/
+
+/-- info: 'GoblinFormal.Track1B.checkUnroundedOpt_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkUnroundedOpt_sound
+
+/-- info: 'GoblinFormal.Track1B.checkRoundedRightOpt_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkRoundedRightOpt_sound
+
+/-- info: 'GoblinFormal.Track1B.checkRoundedLeftOpt_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkRoundedLeftOpt_sound
+
+/-- info: 'GoblinFormal.Track1B.evalGroupOptChecked_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.evalGroupOptChecked_sound
+
+/-- info: 'GoblinFormal.Track1B.runSubsetDP_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.runSubsetDP_sound
+
+/-- info: 'GoblinFormal.Track1B.checkValidMADAssignment_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkValidMADAssignment_iff
+
+/-- info: 'GoblinFormal.Track1B.checkValidMADLevelsSteps_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkValidMADLevelsSteps_sound
+
+/-- info: 'GoblinFormal.Track1B.checkMADEval_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkMADEval_sound
+
+/-- info: 'GoblinFormal.Track1B.checkMADOptimal_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.checkMADOptimal_sound
+
+/-- info: 'GoblinFormal.Track1B.mad_milp_epigraph_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.mad_milp_epigraph_sound
 
 /-- info: 'GoblinFormal.Track1.safe_objective_within_tol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1063,13 +1106,13 @@ local elab "#verify_all_goblin_axioms" : command => do
 #verify_all_goblin_axioms
 
 open Lean Elab Command in
-/-- Audits all 8 `Apps.*` CLI modules individually via `Lean.importModules` (avoiding `_root_.main`
-collisions across the 7 executable roots) and verifies zero custom/forbidden axioms. -/
+/-- Audits all 9 `Apps.*` CLI modules individually via `Lean.importModules` (avoiding `_root_.main`
+collisions across the 8 executable roots) and verifies zero custom/forbidden axioms. -/
 def GoblinFormal.AxiomAudit.auditAllAppsModules : CommandElabM Unit := do
   let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
   let appMods : List Name := [
     `Apps.Common, `Apps.BinCheck, `Apps.CutsCheck, `Apps.LpCheck,
-    `Apps.LsapCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
+    `Apps.LsapCheck, `Apps.MadCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
   ]
   for modName in appMods do
     let mEnv ← importModules #[{ module := modName }] {}

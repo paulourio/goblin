@@ -176,7 +176,7 @@ open Lean Elab Command in
     IO.println s!"{m}={c}"
   let appMods : List Name := [
     `Apps.Common, `Apps.BinCheck, `Apps.CutsCheck, `Apps.LpCheck,
-    `Apps.LsapCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
+    `Apps.LsapCheck, `Apps.MadCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
   ]
   for modName in appMods do
     let mEnv ← importModules #[{ module := modName }] {}
@@ -224,6 +224,12 @@ BIN_DIR="${REPO_ROOT}/formal/.lake/build/bin"
         exit 1
     fi
     echo "lsap-check rejected ../testdata/formal/lsap_negative.json as expected."
+    check_verified "${BIN_DIR}/mad-check" "../testdata/formal/mad_sample.json" '^VERIFIED mode=optimal obj=25(/1)?$'
+    if "${BIN_DIR}/mad-check" "../testdata/formal/mad_negative.json" >/dev/null 2>&1; then
+        echo "ERROR: mad-check accepted negative fixture ../testdata/formal/mad_negative.json." >&2
+        exit 1
+    fi
+    echo "mad-check rejected ../testdata/formal/mad_negative.json as expected."
     check_verified "${BIN_DIR}/lp-check" "../testdata/formal/lp_optimal_sample.json" '^MODE optimal$'
     check_verified "${BIN_DIR}/lp-check" "../testdata/formal/lp_farkas_sample.json" '^MODE farkas$'
     check_verified "${BIN_DIR}/vipr-check" "../testdata/formal/vipr_sample.json" '^VERIFIED$'
@@ -234,9 +240,23 @@ BIN_DIR="${REPO_ROOT}/formal/.lake/build/bin"
         "${BIN_DIR}/${cli}" >/dev/null
         check_empty_batch_rejected "${BIN_DIR}/${cli}"
     done
-    for cli in lsap-check lp-check vipr-check; do
+    for cli in lsap-check mad-check lp-check vipr-check; do
         check_empty_batch_rejected "${BIN_DIR}/${cli}"
     done
+
+    check_stdin_pos_neg "${BIN_DIR}/mad-check" "designated-optimal" \
+        '{"mode":"optimal","groups":2,"periods":2,"baselines":[[0,0],[10,10]],"items":[[0,0],[10,10],[1,1]],"designated":[0,1],"assignment":[0,1,0],"levels":[1,20],"steps":[0,0],"objective":0,"bestBound":0}' \
+        '{"mode":"optimal","groups":2,"periods":2,"baselines":[[0,0],[10,10]],"items":[[0,0],[10,10],[1,1]],"designated":[0,1],"assignment":[0,0,1],"levels":[10,11],"steps":[0,0],"objective":0,"bestBound":0}' \
+        '^VERIFIED mode=optimal obj=0(/1)?$'
+
+    check_neg_cli_and_jsonl "${BIN_DIR}/mad-check" "duplicate-key" "" \
+        '{"groups":1,"groups":1,"periods":1,"baselines":[[0]],"items":[],"assignment":[],"levels":[0],"steps":[0],"objective":0}'
+
+    check_neg_cli_and_jsonl "${BIN_DIR}/mad-check" "groups-1e12-oom-guard" "" \
+        '{"groups":1000000000000,"periods":1,"items":[],"assignment":[],"levels":[],"objective":0}'
+
+    check_neg_cli_and_jsonl "${BIN_DIR}/mad-check" "cli-json-mode-mismatch" "--eval" \
+        '{"mode":"optimal","groups":1,"periods":1,"baselines":[[0]],"items":[],"assignment":[],"levels":[0],"steps":[0],"objective":0}'
 
     check_stdin_pos_neg "${BIN_DIR}/lsap-check" "native-null-forbidden" \
         '{"rows":2,"cols":2,"sense":"min","mode":"exact","cost":[[10,null],[null,10]],"row_ind":[0,1],"col_ind":[0,1],"objective":20,"u":[10,10],"v":[0,0]}' \

@@ -604,6 +604,15 @@ func FuzzMADCombinatorialVsMILP(f *testing.F) {
 		}
 
 		if formalFuzzEnabled() {
+			leanMADObj := verifyFormalMADResult(t, tag+"/mad_lean", prob, certRes, "optimal")
+			if cw.Objective.Cmp(leanMADObj) != 0 {
+				t.Fatalf("[%s/model_cert] certified witness Objective %s != Lean mad-check %s",
+					tag, cw.Objective.RatString(), leanMADObj.RatString())
+			}
+			if cw.BestBound == nil || cw.BestBound.Cmp(leanMADObj) != 0 {
+				t.Fatalf("[%s/model_cert] certified witness BestBound %v != Lean mad-check %s",
+					tag, cw.BestBound, leanMADObj.RatString())
+			}
 			verifyFormalRootLP(t, tag+"/rootLP", p)
 		}
 	})

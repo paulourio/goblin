@@ -2643,6 +2643,7 @@ var leanKernelTheoremCounts = map[string]int{
 	"GoblinFormal.Common.Basic": 98,
 	"GoblinFormal.Common.Json":  188,
 	"GoblinFormal.Track1":       110,
+	"GoblinFormal.Track1B":      171,
 	"GoblinFormal.Track2A":      314,
 	"GoblinFormal.Track2B":      97,
 	"GoblinFormal.Track2C":      334,
@@ -2659,6 +2660,7 @@ var leanKernelTheoremCounts = map[string]int{
 	"Apps.CutsCheck":            0,
 	"Apps.LpCheck":              3,
 	"Apps.LsapCheck":            21,
+	"Apps.MadCheck":             11,
 	"Apps.RulesCheck":           2,
 	"Apps.SimdCfgCheck":         0,
 	"Apps.ViprCheck":            0,
@@ -2899,7 +2901,7 @@ func leanModuleGroup(modName string) string {
 func collectLeanInventory(root string, inv *FormalInventory) error {
 	formalDir := filepath.Join(root, "formal")
 	moduleOrder := []string{
-		"Common", "Track1", "Track2A", "Track2B", "Track2C",
+		"Common", "Track1", "Track1B", "Track2A", "Track2B", "Track2C",
 		"Track3", "Track3B", "Track4", "Track5A", "Track5B", "Track5C", "Track5D", "Track5E", "Apps",
 	}
 	modStats := make(map[string]*LeanModuleStats, len(moduleOrder))
@@ -3287,7 +3289,7 @@ func renderFormalBlock(blockName string, inv *FormalInventory) (string, error) {
 	switch blockName {
 	case "README_FORMAL_SUMMARY":
 		fmt.Fprintf(&b,
-			"An isolated offline Lean 4 workspace ([`formal/`](formal/lakefile.toml), pinned to `v4.36.0` with `batteries` `v4.36.0` as `lintDriver`) with zero `sorry` or custom axioms proves soundness for the standalone CLI certificate checkers and abstract algebraic presolve and cutting-plane models, functional equivalence for selected compiled `arm64`/`amd64` kernels, and syntactic control-flow, stack-guard, and call allow-list properties for the remaining zero-allocation kernels across `%d` Lean files (`%s` LOC: `%s` authored `theorem` and `lemma` declarations with `%s` in `GoblinFormal` plus `%d` in `Apps/LsapCheck.lean`, `%s` kernel `TheoremInfo` declarations including compiler-synthesized helper, equation, and splitter lemmas, and `%d` `#print axioms` locks), paired with `%d` pure-Go certification files (`%s` LOC), `%d` formal and certified Go test files (`%s` LOC), and `%d` `Fuzz*` targets (`%d` default-build and `%d` `-tags=cbc`, matching [`scripts/gcp-fuzz/targets.tsv`](scripts/gcp-fuzz/targets.tsv)). Hosted CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs Go test matrices, codegen invariants, and Lean verification (`lake build --wfail && lake lint` plus Track 5 ELF checks), [`scripts/pre-commit.sh`](scripts/pre-commit.sh) runs those checks locally (emitting a warning and skipping Lean if `lake` is absent unless `GOBLIN_STRICT_GATES=1`), [`scripts/verify_formal.sh`](scripts/verify_formal.sh) runs full formal suites and all `%d` default-build `^Fuzz` seed corpora, and plain `go test ./...` skips Lean subprocess checks.",
+			"An isolated offline Lean 4 workspace ([`formal/`](formal/lakefile.toml), pinned to `v4.36.0` with `batteries` `v4.36.0` as `lintDriver`) with zero `sorry` or custom axioms proves soundness for the standalone CLI certificate checkers and abstract algebraic presolve and cutting-plane models, functional equivalence for selected compiled `arm64`/`amd64` kernels, and syntactic control-flow, stack-guard, and call allow-list properties for the remaining zero-allocation kernels across `%d` Lean files (`%s` LOC: `%s` authored `theorem` and `lemma` declarations with `%s` in `GoblinFormal` plus `%d` in `Apps/*`, `%s` kernel `TheoremInfo` declarations including compiler-synthesized helper, equation, and splitter lemmas, and `%d` `#print axioms` locks), paired with `%d` pure-Go certification files (`%s` LOC), `%d` formal and certified Go test files (`%s` LOC), and `%d` `Fuzz*` targets (`%d` default-build and `%d` `-tags=cbc`, matching [`scripts/gcp-fuzz/targets.tsv`](scripts/gcp-fuzz/targets.tsv)). Hosted CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs Go test matrices, codegen invariants, and Lean verification (`lake build --wfail && lake lint` plus Track 5 ELF checks), [`scripts/pre-commit.sh`](scripts/pre-commit.sh) runs those checks locally (emitting a warning and skipping Lean if `lake` is absent unless `GOBLIN_STRICT_GATES=1`), [`scripts/verify_formal.sh`](scripts/verify_formal.sh) runs full formal suites and all `%d` default-build `^Fuzz` seed corpora, and plain `go test ./...` skips Lean subprocess checks.",
 			inv.LeanTotalFiles,
 			formatCommaInt(inv.LeanTotalLOC),
 			formatCommaInt(inv.LeanTotalAuthored),
@@ -3306,7 +3308,7 @@ func renderFormalBlock(blockName string, inv *FormalInventory) (string, error) {
 		)
 	case "INDEX_FORMAL_SUMMARY":
 		fmt.Fprintf(&b,
-			"4. **[Formal Verification Architecture (Lean 4 Prove Lane)](formal-verification.md)**: Industry precedents, anti-translation-gap boundaries, pure-Go runtime checking (`WithCertified`, `WithCertifiedWitness`, and `assign.WithCertified`, which never invoke Lean at runtime and carry no formal proof of their Go code), and offline Lean 4 CLI equivalence validated under `GOBLIN_FORMAL=1`. Hosted CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) enforces Go tests and Lean checks, [`scripts/pre-commit.sh`](../scripts/pre-commit.sh) runs incremental `lake build --wfail` and `lake lint` alongside Track 5 ELF verification locally (emitting a warning and skipping Lean gates if `lake` is missing unless `GOBLIN_STRICT_GATES=1`), [`scripts/verify_formal.sh`](../scripts/verify_formal.sh) runs all `%d` default-build `^Fuzz` seed corpora across `./...` alongside `%d` `-tags=cbc` targets (`%d` total in `scripts/gcp-fuzz/targets.tsv`), and plain `go test ./...` skips Lean subprocess checks. Across `%d` Lean files (`%s` LOC), the suite contains `%s` authored `theorem` and `lemma` declarations (`%s` in `formal/GoblinFormal` plus `%d` private lemma in `Apps/LsapCheck.lean`), while Lean checks `%s` kernel declarations including compiler-synthesized helper, equation, and splitter lemmas (`%d` axiom locks plus `#verify_all_goblin_axioms` and `Apps.*` audits in `formal/GoblinFormal/AxiomAudit.lean`, with `0` `sorry` or custom axioms). Standalone Lean CLI checkers prove certificate validity (`assign`, `simplex.go`, `exact_polish.go`, `certified.go`, `vipr_trace.go`), Track 2 rules, Track 3B LP dual postsolve, and Track 4 B&B state invariants formalize abstract standalone Lean models with no mechanical link to imperative Go files (`presolve.go`, `cuts.go`, `bab.go`), and Track 5 checks `14` `arm64` ELF routines (`7` `-gcflags=-l` standalone builds of functions inlined in production) plus `6` `amd64` AVX kernels for uncertified solves only (assuming panic-free comparison guards by trace hypothesis on guarded branches and trusting an `18`-symbol Zero-GC allow-list up to the first external call).",
+			"4. **[Formal Verification Architecture (Lean 4 Prove Lane)](formal-verification.md)**: Industry precedents, anti-translation-gap boundaries, pure-Go runtime checking (`WithCertified`, `WithCertifiedWitness`, and `assign.WithCertified`, which never invoke Lean at runtime and carry no formal proof of their Go code), and offline Lean 4 CLI equivalence validated under `GOBLIN_FORMAL=1`. Hosted CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) enforces Go tests and Lean checks, [`scripts/pre-commit.sh`](../scripts/pre-commit.sh) runs incremental `lake build --wfail` and `lake lint` alongside Track 5 ELF verification locally (emitting a warning and skipping Lean gates if `lake` is missing unless `GOBLIN_STRICT_GATES=1`), [`scripts/verify_formal.sh`](../scripts/verify_formal.sh) runs all `%d` default-build `^Fuzz` seed corpora across `./...` alongside `%d` `-tags=cbc` targets (`%d` total in `scripts/gcp-fuzz/targets.tsv`), and plain `go test ./...` skips Lean subprocess checks. Across `%d` Lean files (`%s` LOC), the suite contains `%s` authored `theorem` and `lemma` declarations (`%s` in `formal/GoblinFormal` plus `%d` private bounds lemmas in `Apps/*`), while Lean checks `%s` kernel declarations including compiler-synthesized helper, equation, and splitter lemmas (`%d` axiom locks plus `#verify_all_goblin_axioms` and `Apps.*` audits in `formal/GoblinFormal/AxiomAudit.lean`, with `0` `sorry` or custom axioms). Standalone Lean CLI checkers prove certificate validity (`assign`, `internal/mad`, `simplex.go`, `exact_polish.go`, `certified.go`, `vipr_trace.go`), Track 2 rules, Track 3B LP dual postsolve, and Track 4 B&B state invariants formalize abstract standalone Lean models with no mechanical link to imperative Go files (`presolve.go`, `cuts.go`, `bab.go`), and Track 5 checks `14` `arm64` ELF routines (`7` `-gcflags=-l` standalone builds of functions inlined in production) plus `6` `amd64` AVX kernels for uncertified solves only (assuming panic-free comparison guards by trace hypothesis on guarded branches and trusting an `18`-symbol Zero-GC allow-list up to the first external call).",
 			inv.DefaultFuzzCount,
 			inv.CBCFuzzCount,
 			inv.TotalFuzzCount,
@@ -3336,12 +3338,13 @@ func renderFormalBlock(blockName string, inv *FormalInventory) (string, error) {
 		)
 	case "FORMAL_OVERVIEW_STATS":
 		fmt.Fprintf(&b,
-			"All proofs and standalone verifiers live in [`formal/`](../formal/lakefile.toml), pinned to Lean `v4.36.0` with `batteries` `v4.36.0` as `lintDriver`, compiling across 78 Lake build jobs with zero warnings (`%d` Lean files, `%s` LOC: `%d` modules in `GoblinFormal` totaling `%s` LOC and `%d` files in `Apps/`, comprising shared `Apps/Common.lean` plus `7` CLI executables, totaling `%s` LOC, paired with `%d` formal, certified, and VIPR Go files totaling `%s` LOC). Across that codebase, the suite contains `%s` authored `theorem` and `lemma` declarations (`%s` in `GoblinFormal`: `%s` public and `%s` private, plus `%d` private bounds lemma in `Apps/LsapCheck.lean`). Programmatic `Lean.collectAxioms` inspection via `#verify_all_goblin_axioms` (`GoblinFormal` and `Apps.Common` at build time) and `auditAllAppsModules` across all `%d` `Apps.*` modules checks `%s` kernel `TheoremInfo` declarations (`%s` in `GoblinFormal` plus `%s` in `Apps.*`, a total that includes compiler-synthesized helper, equation, and splitter lemmas) alongside `%d` `#guard_msgs in #print axioms` locks in [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean).",
+			"All proofs and standalone verifiers live in [`formal/`](../formal/lakefile.toml), pinned to Lean `v4.36.0` with `batteries` `v4.36.0` as `lintDriver`, compiling across 85 Lake build jobs with zero warnings (`%d` Lean files, `%s` LOC: `%d` modules in `GoblinFormal` totaling `%s` LOC and `%d` files in `Apps/`, comprising shared `Apps/Common.lean` plus `%d` CLI executables, totaling `%s` LOC, paired with `%d` formal, certified, and VIPR Go files totaling `%s` LOC). Across that codebase, the suite contains `%s` authored `theorem` and `lemma` declarations (`%s` in `GoblinFormal`: `%s` public and `%s` private, plus `%d` private bounds lemmas in `Apps/LsapCheck.lean` and `Apps/MadCheck.lean`). Programmatic `Lean.collectAxioms` inspection via `#verify_all_goblin_axioms` (`GoblinFormal` and `Apps.Common` at build time) and `auditAllAppsModules` across all `%d` `Apps.*` modules checks `%s` kernel `TheoremInfo` declarations (`%s` in `GoblinFormal` plus `%s` in `Apps.*`, a total that includes compiler-synthesized helper, equation, and splitter lemmas) alongside `%d` `#guard_msgs in #print axioms` locks in [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean).",
 			inv.LeanTotalFiles,
 			formatCommaInt(inv.LeanTotalLOC),
 			inv.LeanGoblinFiles,
 			formatCommaInt(inv.LeanGoblinLOC),
 			inv.LeanAppsFiles,
+			inv.LeanAppsFiles-1,
 			formatCommaInt(inv.LeanAppsLOC),
 			len(inv.ProdCertFiles)+inv.TotalGoTestFiles,
 			formatCommaInt(inv.ProdCertLOC+inv.TotalGoTestLOC),
@@ -3407,6 +3410,12 @@ func renderFormalModuleMatrix(b *strings.Builder, inv *FormalInventory) {
 			module:    "[`Track1.lean`](../formal/GoblinFormal/Track1.lean), `lsap-check`",
 			theorems:  "`checkLSAP_sound`, `checkLSAPTranspose_sound`, `checkLSAPForbidden_sound`, `checkHallInfeasible_sound`, `safe_objective_within_tol`",
 			harness:   "[`assign/certified.go`](../assign/certified.go), [`assign/formal_lsap_test.go`](../assign/formal_lsap_test.go), [`assign/formal_fuzz_bridge_test.go`](../assign/formal_fuzz_bridge_test.go)",
+		},
+		"Track1B": {
+			component: "**Track 1B (MAD)**",
+			module:    "[`Track1B.lean`](../formal/GoblinFormal/Track1B.lean), `mad-check`",
+			theorems:  "`checkUnroundedOpt_sound`, `checkRoundedLeftOpt_sound`, `checkRoundedRightOpt_sound`, `evalGroupOptChecked_sound`, `runSubsetDP_sound`, `checkMADEval_sound`, `checkMADOptimal_sound`, `mad_milp_epigraph_sound`",
+			harness:   "[`internal/mad/certified.go`](../internal/mad/certified.go), [`mad_detect.go`](../mad_detect.go), [`formal_track1b_test.go`](../formal_track1b_test.go), [`mad_comb_fuzz_test.go`](../mad_comb_fuzz_test.go)",
 		},
 		"Track2A": {
 			component: "**Track 2A (Presolve)**",
@@ -3475,9 +3484,9 @@ func renderFormalModuleMatrix(b *strings.Builder, inv *FormalInventory) {
 			harness:   "[`formal_track5e_test.go`](../formal_track5e_test.go), [`scripts/extract_amd64_track5e.py`](../scripts/extract_amd64_track5e.py)",
 		},
 		"Apps": {
-			component: "**Apps (8 CLI Modules)**",
-			module:    "[`Apps/Common.lean`](../formal/Apps/Common.lean) + `7` CLI executables",
-			theorems:  "Private bounds lemma in `Apps/LsapCheck.lean`; all `8` `Apps.*` modules checked by `auditAllAppsModules`",
+			component: "**Apps (9 CLI Modules)**",
+			module:    "[`Apps/Common.lean`](../formal/Apps/Common.lean) + `8` CLI executables",
+			theorems:  "Private bounds lemmas in `Apps/LsapCheck.lean` and `Apps/MadCheck.lean`; all `9` `Apps.*` modules checked by `auditAllAppsModules`",
 			harness:   "[`scripts/verify_formal.sh`](../scripts/verify_formal.sh), [`formal_oracle_pool_test.go`](../formal_oracle_pool_test.go)",
 		},
 	}
@@ -3498,7 +3507,7 @@ func renderFormalModuleMatrix(b *strings.Builder, inv *FormalInventory) {
 		)
 	}
 	fmt.Fprintf(b,
-		"| **Total / Axiom Lock** | [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean) (`%d` Lean files, `%s` LOC) | **`%s / %s / %s` (`%d`)** | `%s` authored `theorem`/`lemma` decls (`%s` in `GoblinFormal` + `%d` in `Apps/LsapCheck.lean`); `%s` kernel `TheoremInfo` entries include synthesized helpers; `%d` axiom locks + `#verify_all_goblin_axioms` + `auditAllAppsModules`; `0` `sorryAx` or custom axioms | Enforced by [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`scripts/pre-commit.sh`](../scripts/pre-commit.sh), `lake build --wfail && lake lint` (`78/78` jobs), `auditAllAppsModules`, and `lake env leanchecker --fresh GoblinFormal` |\n",
+		"| **Total / Axiom Lock** | [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean) (`%d` Lean files, `%s` LOC) | **`%s / %s / %s` (`%d`)** | `%s` authored `theorem`/`lemma` decls (`%s` in `GoblinFormal` + `%d` in `Apps/*`); `%s` kernel `TheoremInfo` entries include synthesized helpers; `%d` axiom locks + `#verify_all_goblin_axioms` + `auditAllAppsModules`; `0` `sorryAx` or custom axioms | Enforced by [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`scripts/pre-commit.sh`](../scripts/pre-commit.sh), `lake build --wfail && lake lint` (`85/85` jobs), `auditAllAppsModules`, and `lake env leanchecker --fresh GoblinFormal` |\n",
 		inv.LeanTotalFiles,
 		formatCommaInt(inv.LeanTotalLOC),
 		formatCommaInt(inv.LeanTotalAuthored),
@@ -3523,7 +3532,7 @@ func renderFormalFuzzInventory(b *strings.Builder, inv *FormalInventory) {
 		scope   string
 	}{
 		{"Default (`GOBLIN_FORMAL=1` + Pure Go)", "`assign.test`", "`./assign`", "LSAP `--jsonl` differential oracles (`lsap-check`), dyadic2304, and `assign.WithCertified`"},
-		{"Default (`GOBLIN_FORMAL=1` + Pure Go)", "`goblin.test`", "`.`", "LP/MILP/MAD `--jsonl` differential oracles (`lp-check`, `rules-check`, `cuts-check`, `vipr-check`), `WithCertified`, `VerifyVIPRTrace`, LU, and `PuLP` JSON"},
+		{"Default (`GOBLIN_FORMAL=1` + Pure Go)", "`goblin.test`", "`.`", "LP/MILP/MAD `--jsonl` differential oracles (`mad-check`, `lp-check`, `rules-check`, `cuts-check`, `vipr-check`), `WithCertified`, `VerifyVIPRTrace`, LU, and `PuLP` JSON"},
 		{"Assert (`-tags=goblin_assert`)", "`goblin_assert.test`", "`.`", "Structural, public-corpus mutation, metamorphic, presolve parity, and incremental LP state checks"},
 		{"Race (`-race`)", "`goblin_race.test`", "`.`", "Parallel Branch-and-Bound race detection (`FuzzParallelBABRace`)"},
 		{"Default Parser", "`format.test`", "`./format`", "Streaming `PuLP` JSON parity and MPS round-trip invariance"},

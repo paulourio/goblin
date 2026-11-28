@@ -641,23 +641,23 @@ def helperWithString : String := "-- theorem notAComment"
 	if err != nil {
 		t.Fatalf("CollectFormalInventory: %v", err)
 	}
-	if inv.LeanGoblinFiles != 16 || inv.LeanAppsFiles != 8 || inv.LeanTotalFiles != 24 {
+	if inv.LeanGoblinFiles != 17 || inv.LeanAppsFiles != 9 || inv.LeanTotalFiles != 26 {
 		t.Fatalf("unexpected Lean file counts: goblin=%d apps=%d total=%d", inv.LeanGoblinFiles, inv.LeanAppsFiles, inv.LeanTotalFiles)
 	}
-	if inv.LeanGoblinLOC != 51295 || inv.LeanAppsLOC != 2617 || inv.LeanTotalLOC != 53912 {
+	if inv.LeanGoblinLOC != 53334 || inv.LeanAppsLOC != 3027 || inv.LeanTotalLOC != 56361 {
 		t.Fatalf("unexpected Lean LOC: goblin=%d apps=%d total=%d", inv.LeanGoblinLOC, inv.LeanAppsLOC, inv.LeanTotalLOC)
 	}
-	if inv.LeanGoblinAuthored != 1324 || inv.LeanGoblinPublic != 620 || inv.LeanGoblinPrivate != 704 || inv.LeanAppsAuthored != 1 || inv.LeanTotalAuthored != 1325 {
+	if inv.LeanGoblinAuthored != 1382 || inv.LeanGoblinPublic != 630 || inv.LeanGoblinPrivate != 752 || inv.LeanAppsAuthored != 2 || inv.LeanTotalAuthored != 1384 {
 		t.Fatalf("unexpected authored theorem counts: %+v", inv)
 	}
-	if inv.LeanGoblinKernel != 5843 || inv.LeanAppsKernel != 33 || inv.LeanTotalKernel != 5876 || inv.AxiomLocks != 220 {
+	if inv.LeanGoblinKernel != 6014 || inv.LeanAppsKernel != 44 || inv.LeanTotalKernel != 6058 || inv.AxiomLocks != 230 {
 		t.Fatalf("unexpected kernel/lock counts: kernel=(%d+%d=%d) locks=%d",
 			inv.LeanGoblinKernel, inv.LeanAppsKernel, inv.LeanTotalKernel, inv.AxiomLocks)
 	}
 	if len(inv.ProdCertFiles) != 6 || inv.ProdCertLOC != 21306 {
 		t.Fatalf("unexpected prod cert files=%d loc=%d", len(inv.ProdCertFiles), inv.ProdCertLOC)
 	}
-	if len(inv.FormalTestFiles) != 21 || inv.TotalGoTestFiles != 31 {
+	if len(inv.FormalTestFiles) != 22 || inv.TotalGoTestFiles != 32 {
 		t.Fatalf("unexpected Go test file counts: formal=%d total=%d", len(inv.FormalTestFiles), inv.TotalGoTestFiles)
 	}
 	if inv.DefaultFuzzCount != 42 || inv.CBCFuzzCount != 8 || inv.TotalFuzzCount != 50 || inv.TSVActiveRowCount != 50 {
