@@ -418,3 +418,68 @@ func TestCBCLPObjAmplifiedTinyMatrixCoeff(t *testing.T) {
 		assertNearFloat(t, "native optimal", resCBC.Objective, 1.0, 1e-9, 1e-9)
 	})
 }
+
+// TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded pins the CBC unbounded guard in
+// solveCBCMIP on two models whose free integer columns admit no integer point. In the first
+// model rows r0 and r2 force 2(x1-x0) = 5 while the LP is unbounded, and standalone CBC
+// answers "Problem is unbounded". In the second, rows r0 and r1 force 3(x1-x0) = 4 while
+// the LP stays bounded. Under a node limit, a correct solve reports StatusInfeasible, or
+// StatusNodeLimit without values.
+func TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded(t *testing.T) {
+	t.Parallel()
+	inf := math.Inf(1)
+	models := []struct {
+		name  string
+		build func() *gb.Model
+	}{
+		{"lp_unbounded", func() *gb.Model {
+			m := gb.NewModel("lp_unbounded_int_infeasible", gb.Maximize)
+			x0 := m.AddIntVar("x0", -inf, inf)
+			x1 := m.AddIntVar("x1", -inf, -1)
+			x2 := m.AddIntVar("x2", -inf, inf)
+			m.SetObjective(gb.NewExpr(x0.T(-3), x1.T(1), x2.T(-2)))
+			m.AddConstraint("r0", gb.NewExpr(x0.T(-2), x1.T(2), x2.T(3)).Eq(2))
+			m.AddConstraint("r1", gb.NewExpr(x0.T(2), x1.T(3), x2.T(1)).Le(-2))
+			m.AddConstraint("r2", gb.NewExpr(x0.T(-2), x1.T(2), x2.T(1)).Eq(4))
+			return m
+		}},
+		{"lp_bounded", func() *gb.Model {
+			m := gb.NewModel("lp_bounded_int_infeasible", gb.Maximize)
+			x0 := m.AddIntVar("x0", -inf, inf)
+			x1 := m.AddIntVar("x1", -inf, 4)
+			x2 := m.AddIntVar("x2", -inf, inf)
+			m.SetObjective(gb.NewExpr(x0.T(2), x1.T(1), x2.T(-3)))
+			m.AddConstraint("r0", gb.NewExpr(x1.T(3), x2.T(3)).Eq(3))
+			m.AddConstraint("r1", gb.NewExpr(x0.T(-3), x1.T(2), x2.T(-1)).Eq(3))
+			m.AddConstraint("r2", gb.NewExpr(x0.T(-2), x1.T(2)).Ge(-1))
+			return m
+		}},
+	}
+	backends := []struct {
+		name string
+		opts []gb.Option
+	}{
+		{"cbc", []gb.Option{gb.WithCBC(), gb.WithMaxNodes(2000)}},
+		{"go", []gb.Option{gb.WithMaxNodes(2000)}},
+	}
+	for _, mdl := range models {
+		for _, be := range backends {
+			t.Run(mdl.name+"/"+be.name, func(t *testing.T) {
+				t.Parallel()
+				res, err := mdl.build().Solve(context.Background(), be.opts...)
+				if err != nil {
+					t.Fatalf("Solve: %v", err)
+				}
+				switch res.Status {
+				case gb.StatusInfeasible:
+				case gb.StatusNodeLimit:
+					if res.Values != nil {
+						t.Fatalf("NodeLimit returned an incumbent %v for a model with no integer solution", res.Values)
+					}
+				default:
+					t.Fatalf("status %v (fellBack=%v), want StatusInfeasible or StatusNodeLimit", res.Status, res.FellBackToGo)
+				}
+			})
+		}
+	}
+}

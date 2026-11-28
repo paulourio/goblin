@@ -5,12 +5,12 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
 | R2 | P1 | Match the benchmark hardware and pinning text to `lscpu` and the telemetry | Benchmark docs |
-| R3 | P1 | Check `WithCBC` on an infeasible model that CBC calls unbounded | CBC backend |
 | R4 | P1 | Time five hot-path commits with interleaved AB/BA runs | Latency |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R8 | P2 | Bind telemetry to the source fingerprint instead of a clean commit | Tooling |
+| R17 | P2 | Bound default `WithCBC` searches and report the node count the limit uses | CBC backend |
 | R9 | P3 | Replace tolerance literals with named constants | Numerics |
 | R10 | P3 | Split functions longer than 200 lines | Code structure |
 | R11 | P3 | Merge algorithm copies that gain nothing from independence | Code structure |
@@ -28,22 +28,6 @@ The pinned-execution bullet in `docs/benchmarks.md` puts the i9-13900K P-cores o
 
 - **Next step**: generate the topology sentence from `lscpu -e` during each telemetry refresh, and record the pinned CPU and its sibling in the telemetry. Replace the literal `taskset -c 2` with a `<core>` placeholder and the selection rule: one idle P-core whose sibling thread is idle, used by every harness in the refresh.
 - **Done when**: the benchmark guide names no CPU number that disagrees with `lscpu -e` or with the telemetry.
-
-### R3. CBC Verdict on an Infeasible Model
-
-Standalone CBC, built from `third_party/Cbc` at commit `c1c171ec`, answers "Problem is unbounded" on this model, which has no integer solution:
-
-```text
--2 x0 + 2 x1 + 3 x2  =  2
- 2 x0 + 3 x1 +   x2 <= -2
--2 x0 + 2 x1 +   x2  =  4
-x0 and x2 free integers, x1 <= -1 integer
-```
-
-Subtracting the third row from the first gives $2 x_2 = -2$, so $x_2 = -1$, and the third row then reads $2(x_1 - x_0) = 5$, which no pair of integers satisfies. The CBC log reports an unbounded LP relaxation and then the unbounded verdict. At `4955a31`, the pure-Go engine stops at `NodeLimit` without an incumbent, and certified mode with a 5 s limit stops at `TimeLimit`; neither result is wrong. No test runs the in-process `WithCBC` path in `cbc_cgo.go` on this model.
-
-- **Next step**: add the model to the `-tags cbc` tests. If `WithCBC` returns `StatusUnbounded`, accept an unbounded MIP verdict from CBC only with an integer-feasible point and an improving ray, and otherwise fall back to the Go engine with `Result.FellBackToGo` set.
-- **Done when**: a `-tags cbc` regression test pins a correct status for this model.
 
 ### R4. AB/BA Timing Owed Under `AGENTS.md`
 
@@ -64,7 +48,16 @@ The rules in `AGENTS.md` require interleaved AB/BA latency runs for every change
 
 ### R5. Integer-Infeasible Equality Systems
 
-A random differential run over 15,000 small integer models with free or one-sided unbounded columns still ended at a limit on 5 instances after `6c62df1`, in default mode and in certified mode alike. Two known cases, rerun at `4955a31`, have no integer solution: the R3 model and this one.
+A random differential run over 15,000 small integer models with free or one-sided unbounded columns still ended at a limit on 5 instances after `6c62df1`, in default mode and in certified mode alike. Two known cases, rerun at `4955a31`, have no integer solution, and `TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded` in `cbc_cgo_bugfix_test.go` builds both. The first model:
+
+```text
+-2 x0 + 2 x1 + 3 x2  =  2
+ 2 x0 + 3 x1 +   x2 <= -2
+-2 x0 + 2 x1 +   x2  =  4
+x0 and x2 free integers, x1 <= -1 integer
+```
+
+The second model:
 
 ```text
          3 x1 + 3 x2  =  3
@@ -73,7 +66,7 @@ A random differential run over 15,000 small integer models with free or one-side
 x0 and x2 free integers, x1 <= 4 integer
 ```
 
-The first row gives $x_2 = 1 - x_1$, which turns the second row into $3(x_1 - x_0) = 4$. Each row alone passes the single-row GCD test in `hasInfeasibleIntegerEqRow` (`bab.go`), and branch-and-bound cannot exhaust the unbounded integer domain. Default mode stops at the node limit without an incumbent; certified mode with a 5 s limit stops at `TimeLimit`. The random generator lives outside the repository, so the other three limit exits cannot be reproduced from the tree.
+In the first model, subtracting the third row from the first gives $2 x_2 = -2$, so $x_2 = -1$, and the third row then reads $2(x_1 - x_0) = 5$. In the second model, the first row gives $x_2 = 1 - x_1$, which turns the second row into $3(x_1 - x_0) = 4$. Each row alone passes the single-row GCD test in `hasInfeasibleIntegerEqRow` (`bab.go`), and branch-and-bound cannot exhaust the unbounded integer domain. Default mode stops at the node limit without an incumbent; certified mode with a 5 s limit stops at `TimeLimit`. Standalone CBC calls the first model unbounded because its LP relaxation is unbounded. The guard in `solveCBCMIP` (`cbc_cgo.go`) re-solves the relaxation and a zero-objective copy before it accepts that verdict, so `WithCBC` stops at a node or time limit instead, and the test fails once the guard is disabled. The random generator lives outside the repository, so the other three limit exits cannot be reproduced from the tree.
 
 - **Next step**: commit the free-integer generator as a differential test, so every limit exit reproduces from the tree. Then compute a Hermite normal form of the equality rows over integer columns during presolve and declare the model infeasible when the system has no integer solution. Extend Track 2A with a soundness proof for this multi-row test, and in certified mode emit the argument as Chvátal-Gomory steps that `vipr-check` replays.
 - **Done when**: both models return `StatusInfeasible` in default and certified mode.
@@ -104,6 +97,13 @@ The docs gate, `go run ./cmd/goblin-bench -check-docs`, rejects telemetry whose 
 
 - **Next step**: treat a matching source fingerprint as complete provenance. Allow a code change and its refreshed telemetry in one commit, keep `git_dirty` as an informational field, and rewrite the `AGENTS.md` rule to match. The fingerprint already binds each telemetry file to the exact sources it measured.
 - **Done when**: one commit carries a code change with its telemetry, and every commit passes the docs gate on its own.
+
+### R17. CBC Node Limit and Node Counts
+
+With untouched defaults, the CBC backend searches without a node limit. The provenance notes in `docs/benchmarks.md` say so, while the option reference in `docs/modeling-and-formats.md` gives `DefaultOptions().MaxNodes = 50000` with no backend exception and the `WithCBC` godoc stays silent. Neither R5 model returns under `WithCBC()` with default options: both were still searching when a 30 s context deadline cancelled them. At node-limit exits, `Result.Nodes` under `WithCBC` also stays far below the limit. Limits of 500, 2,000, 10,000, and 50,000 nodes report 133, 258, 925, and 4,259 nodes on both R5 models, while the Go engine reports the limit itself.
+
+- **Next step**: state the CBC default in the `WithCBC` godoc and the option reference, or apply the 50,000-node default to CBC once the corpus shows that no family needs more nodes. Then trace which CBC node counter the C bridge reports and which counter the limit applies to, and report the limited one.
+- **Done when**: the API docs state the CBC node default, and `Result.Nodes` at a CBC node-limit exit reaches the limit.
 
 ## P3: Cleanups
 
