@@ -239,6 +239,7 @@ Full configuration flags and backend semantics are documented in [Solver Setting
 | [Solver Internals](docs/solver-internals.md) | Sparse Markowitz LU, dual/primal simplex, presolve, cuts, heuristics, rejected designs, and known limits. |
 | [Benchmarks and Telemetry](docs/benchmarks.md) | Hardware provenance, all 31 MILP, 22 LSAP, and 13 combinatorial MAD families, SIMD tables, Go vs. CBC analysis, binary size, and reproduction commands. |
 | [Formal Verification](docs/formal-verification.md) | Five-track Lean 4 proof suite, trust boundaries, formal fuzzing, soundness bug ledger, and verification protocol. |
+| [Roadmap](docs/roadmap.md) | Open work ranked P1 to P3, each entry with its evidence, next step, and closing check. |
 
 ---
 
