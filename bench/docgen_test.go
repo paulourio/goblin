@@ -644,7 +644,7 @@ def helperWithString : String := "-- theorem notAComment"
 	if inv.LeanGoblinFiles != 16 || inv.LeanAppsFiles != 8 || inv.LeanTotalFiles != 24 {
 		t.Fatalf("unexpected Lean file counts: goblin=%d apps=%d total=%d", inv.LeanGoblinFiles, inv.LeanAppsFiles, inv.LeanTotalFiles)
 	}
-	if inv.LeanGoblinLOC != 51295 || inv.LeanAppsLOC != 2577 || inv.LeanTotalLOC != 53872 {
+	if inv.LeanGoblinLOC != 51295 || inv.LeanAppsLOC != 2617 || inv.LeanTotalLOC != 53912 {
 		t.Fatalf("unexpected Lean LOC: goblin=%d apps=%d total=%d", inv.LeanGoblinLOC, inv.LeanAppsLOC, inv.LeanTotalLOC)
 	}
 	if inv.LeanGoblinAuthored != 1324 || inv.LeanGoblinPublic != 620 || inv.LeanGoblinPrivate != 704 || inv.LeanAppsAuthored != 1 || inv.LeanTotalAuthored != 1325 {

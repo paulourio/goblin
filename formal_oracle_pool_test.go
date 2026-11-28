@@ -52,7 +52,9 @@ type FormalOracleResp struct {
 	GapTol *FormalRatJSON `json:"gapTol,omitzero"`
 	Error  string         `json:"error,omitzero"`
 	Bound  *FormalRatJSON `json:"bound,omitzero"`
-	Result jsontext.Value `json:"result,omitzero"`
+	// Objective is the minimization-form objective of the certified incumbent (vipr-check).
+	Objective *FormalRatJSON `json:"objective,omitzero"`
+	Result    jsontext.Value `json:"result,omitzero"`
 }
 
 type jsonlOracleWorker struct {
@@ -481,7 +483,8 @@ func TestFormalVIPRBoundMode(t *testing.T) {
 		t.Fatalf("write vipr_bound.json: %v", writeErr)
 	}
 	cliOut, cliErr := exec.CommandContext(t.Context(), viprExe, tmpFile).CombinedOutput()
-	if cliErr != nil || strings.TrimSpace(string(cliOut)) != "VERIFIED" {
+	cliRes, cliOK := parseVIPRCheckCLI(string(cliOut))
+	if cliErr != nil || !cliOK || cliRes.mode != "bound" || cliRes.bound == nil || cliRes.objective != nil {
 		t.Fatalf("vipr-check CLI on bound mode failed: err=%v out=%q", cliErr, cliOut)
 	}
 

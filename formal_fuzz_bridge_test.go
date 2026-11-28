@@ -140,21 +140,29 @@ func mustFormalRulesCheck(tb testing.TB, reqJSON []byte) jsontext.Value {
 
 func checkFormalVIPRJSONL(tb testing.TB, reqJSON []byte) (*big.Rat, error) {
 	tb.Helper()
+	_, b, err := checkFormalVIPRJSONLResp(tb, reqJSON)
+	return b, err
+}
+
+// checkFormalVIPRJSONLResp returns the full vipr-check response (verified mode and incumbent
+// objective) alongside the decoded bound.
+func checkFormalVIPRJSONLResp(tb testing.TB, reqJSON []byte) (gb.FormalOracleResp, *big.Rat, error) {
+	tb.Helper()
 	resp, err := gb.FormalCheckVIPRJSONL(tb, reqJSON)
 	if err != nil {
-		return nil, fmt.Errorf("vipr-check --jsonl transport error: %w", err)
+		return resp, nil, fmt.Errorf("vipr-check --jsonl transport error: %w", err)
 	}
 	if !resp.OK {
-		return nil, fmt.Errorf("vipr-check --jsonl rejected certificate: %s", resp.Error)
+		return resp, nil, fmt.Errorf("vipr-check --jsonl rejected certificate: %s", resp.Error)
 	}
 	if resp.Bound == nil {
-		return nil, nil
+		return resp, nil, nil
 	}
 	b, bErr := resp.Bound.BigRat()
 	if bErr != nil {
-		return nil, fmt.Errorf("vipr-check --jsonl invalid bound: %w", bErr)
+		return resp, nil, fmt.Errorf("vipr-check --jsonl invalid bound: %w", bErr)
 	}
-	return b, nil
+	return resp, b, nil
 }
 
 func mustFormalVIPRCheck(tb testing.TB, reqJSON []byte) *big.Rat {
@@ -1741,9 +1749,12 @@ func checkFormalVIPRSerializedResult(
 	if err := verifySerializedVIPRMatchesProblem(p, raw); err != nil {
 		return fmt.Errorf("[%s] %w", label, err)
 	}
-	bnd, err := checkFormalVIPRJSONL(tb, raw)
+	resp, bnd, err := checkFormalVIPRJSONLResp(tb, raw)
 	if err != nil {
 		return fmt.Errorf("[%s] %w", label, err)
+	}
+	if resp.Mode != tr.Mode() {
+		return fmt.Errorf("[%s] vipr-check verified mode %q, VIPRTrace mode %q", label, resp.Mode, tr.Mode())
 	}
 
 	switch res.Status {
@@ -1777,6 +1788,17 @@ func checkFormalVIPRSerializedResult(
 			if incObj.Cmp(targetLB) != 0 {
 				return fmt.Errorf("[%s] VIPR optimal incumbent minObj %s != TargetLB %s",
 					label, incObj.RatString(), targetLB.RatString())
+			}
+			if resp.Objective == nil {
+				return fmt.Errorf("[%s] vipr-check omitted the verified incumbent objective", label)
+			}
+			leanObj, errObj := resp.Objective.BigRat()
+			if errObj != nil {
+				return fmt.Errorf("[%s] vipr-check invalid objective: %w", label, errObj)
+			}
+			if leanObj.Cmp(incObj) != 0 {
+				return fmt.Errorf("[%s] vipr-check verified objective %s != Go-evaluated incumbent minObj %s",
+					label, leanObj.RatString(), incObj.RatString())
 			}
 		default:
 			return fmt.Errorf("[%s] unexpected VIPR mode %q for status %v", label, tr.Mode(), res.Status)

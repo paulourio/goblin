@@ -227,6 +227,8 @@ BIN_DIR="${REPO_ROOT}/formal/.lake/build/bin"
     check_verified "${BIN_DIR}/lp-check" "../testdata/formal/lp_optimal_sample.json" '^MODE optimal$'
     check_verified "${BIN_DIR}/lp-check" "../testdata/formal/lp_farkas_sample.json" '^MODE farkas$'
     check_verified "${BIN_DIR}/vipr-check" "../testdata/formal/vipr_sample.json" '^VERIFIED$'
+    check_verified "${BIN_DIR}/vipr-check" "../testdata/formal/vipr_sample.json" '^MODE optimal$'
+    check_verified "${BIN_DIR}/vipr-check" "../testdata/formal/vipr_sample.json" '^OBJECTIVE 4/1$'
     for cli in rules-check cuts-check bin-check simd-cfg-check; do
         "${BIN_DIR}/${cli}" --help >/dev/null
         "${BIN_DIR}/${cli}" >/dev/null
@@ -363,12 +365,12 @@ BIN_DIR="${REPO_ROOT}/formal/.lake/build/bin"
     check_stdin_pos_neg "${BIN_DIR}/vipr-check" "orbitBranch" \
         '{"n":2,"objConst":0,"obj":[1,1],"isInt":[true,true],"lb":[0,0],"ub":[1,1],"baseRows":[{"coeffs":[1,1],"sense":">=","rhs":1}],"mode":"optimal","incumbent":[1,0],"steps":[{"rule":"assume","col":0,"sense":"<=","bound":0},{"rule":"assume","col":1,"sense":"<=","bound":0},{"rule":"farkas","refs":[{"id":0,"mult":-1},{"id":1,"mult":1},{"id":2,"mult":1}]},{"rule":"assume","col":0,"sense":">=","bound":1},{"rule":"safeDual","refs":[],"boundAsms":[4]},{"rule":"orbitBranch","col":0,"leftAsm":1,"rightAsm":4,"left":3,"right":5,"orbitAsms":[2],"witnesses":[{"companion":1,"colPerm":[1,0],"rowPerm":[0]}]}],"rootStep":5}' \
         '{"n":2,"objConst":0,"obj":[1,2],"isInt":[true,true],"lb":[0,0],"ub":[1,1],"baseRows":[{"coeffs":[1,1],"sense":">=","rhs":1}],"mode":"optimal","incumbent":[1,0],"steps":[{"rule":"assume","col":0,"sense":"<=","bound":0},{"rule":"assume","col":1,"sense":"<=","bound":0},{"rule":"farkas","refs":[{"id":0,"mult":-1},{"id":1,"mult":1},{"id":2,"mult":1}]},{"rule":"assume","col":0,"sense":">=","bound":1},{"rule":"safeDual","refs":[],"boundAsms":[4]},{"rule":"orbitBranch","col":0,"leftAsm":1,"rightAsm":4,"left":3,"right":5,"orbitAsms":[2],"witnesses":[{"companion":1,"colPerm":[1,0],"rowPerm":[0]}]}],"rootStep":5}' \
-        '^VERIFIED$'
+        '^OBJECTIVE 1/1$'
 
     check_stdin_pos_neg "${BIN_DIR}/vipr-check" "orig+presolve" \
         '{"orig":{"n":2,"objConst":0,"obj":[1,1],"isInt":[true,true],"lb":["1/2",1],"ub":[5,5],"baseRows":[{"coeffs":[2,2],"sense":">=","rhs":5}]},"presolve":[{"op":"roundBound","col":0,"isUpper":false,"newBound":1},{"op":"gcdRowDiv","row":0,"divisor":2},{"op":"symBreakLe","u":0,"v":1,"colPerm":[1,0],"rowPerm":[0]}],"n":2,"objConst":0,"obj":[1,1],"isInt":[true,true],"lb":[1,1],"ub":[5,5],"baseRows":[{"coeffs":[1,1],"sense":">=","rhs":3},{"coeffs":[1,-1],"sense":"<=","rhs":0}],"mode":"optimal","incumbent":[1,2],"steps":[{"rule":"dualBound","refs":[{"id":0,"mult":1}]}],"rootStep":0}' \
         '{"orig":{"n":2,"objConst":0,"obj":[1,1],"isInt":[true,true],"lb":["1/2",1],"ub":[5,5],"baseRows":[{"coeffs":[2,2],"sense":">=","rhs":5}]},"presolve":[{"op":"roundBound","col":0,"isUpper":false,"newBound":2},{"op":"gcdRowDiv","row":0,"divisor":2},{"op":"symBreakLe","u":0,"v":1,"colPerm":[1,0],"rowPerm":[0]}],"n":2,"objConst":0,"obj":[1,1],"isInt":[true,true],"lb":[2,1],"ub":[5,5],"baseRows":[{"coeffs":[1,1],"sense":">=","rhs":3},{"coeffs":[1,-1],"sense":"<=","rhs":0}],"mode":"optimal","incumbent":[2,2],"steps":[{"rule":"dualBound","refs":[{"id":0,"mult":1}]}],"rootStep":0}' \
-        '^VERIFIED$'
+        '^OBJECTIVE 3/1$'
 
     check_neg_cli_and_jsonl "${BIN_DIR}/vipr-check" "duplicate-key" "" \
         '{"n":1,"n":1,"objConst":0,"obj":[1],"isInt":[true],"lb":[0],"ub":[1],"baseRows":[],"mode":"optimal","incumbent":[0],"steps":[{"rule":"safeDual","refs":[],"boundAsms":[]}],"rootStep":0}'

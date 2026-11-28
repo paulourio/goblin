@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"math"
 	"math/big"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -90,35 +89,22 @@ func optRefs(r []viprLinRef) *[]viprLinRef {
 	return &r
 }
 
-func runVIPRCheck(tb testing.TB, exe, name string, cert viprCert) (string, error) {
+func requireVIPRVerified(tb testing.TB, exe, name string, cert viprCert) {
 	tb.Helper()
 	raw, err := json.Marshal(cert)
 	if err != nil {
 		tb.Fatalf("marshal vipr cert %s: %v", name, err)
 	}
-	path := filepath.Join(tb.TempDir(), name+".json")
-	if writeErr := os.WriteFile(path, raw, 0o600); writeErr != nil {
-		tb.Fatalf("write vipr cert %s: %v", name, writeErr)
-	}
-	cmd := exec.CommandContext(tb.Context(), exe, path)
-	outBytes, runErr := cmd.CombinedOutput()
-	return string(outBytes), runErr
-}
-
-func requireVIPRVerified(tb testing.TB, exe, name string, cert viprCert) {
-	tb.Helper()
-	out, err := runVIPRCheck(tb, exe, name, cert)
-	if err != nil || strings.TrimSpace(out) != "VERIFIED" {
-		tb.Fatalf("%s failed vipr-check: err=%v out=%q", name, err, out)
-	}
+	requireVIPRBytesVerified(tb, exe, name, raw)
 }
 
 func requireVIPRRejected(tb testing.TB, exe, name string, cert viprCert) {
 	tb.Helper()
-	out, err := runVIPRCheck(tb, exe, name, cert)
-	if err == nil || strings.TrimSpace(out) == "VERIFIED" {
-		tb.Fatalf("%s unexpectedly passed vipr-check: err=%v out=%q", name, err, out)
+	raw, err := json.Marshal(cert)
+	if err != nil {
+		tb.Fatalf("marshal vipr cert %s: %v", name, err)
 	}
+	requireVIPRBytesRejected(tb, exe, name, raw)
 }
 
 // solveDenseRat reduces an m x m dense *big.Rat linear system mat * x = rhs.
@@ -1029,7 +1015,7 @@ func TestFormalTrack4(t *testing.T) {
 		}
 		samplePath := filepath.Join("testdata", "formal", "vipr_sample.json")
 		out, err := exec.CommandContext(t.Context(), exe, samplePath).CombinedOutput()
-		if err != nil || strings.TrimSpace(string(out)) != "VERIFIED" {
+		if err != nil || strings.TrimSpace(string(out)) != "VERIFIED\nMODE optimal\nOBJECTIVE 4/1" {
 			t.Fatalf("vipr_sample.json failed: err=%v out=%q", err, string(out))
 		}
 	})

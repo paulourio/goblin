@@ -27,11 +27,79 @@ func runVIPRCheckBytes(tb testing.TB, exe, name string, raw []byte) (string, err
 	return string(out), err
 }
 
+// viprCheckCLIResult holds the verified mode, bound, and incumbent objective printed by vipr-check.
+type viprCheckCLIResult struct {
+	mode      string
+	bound     *big.Rat
+	objective *big.Rat
+}
+
+// parseVIPRCheckCLI parses `VERIFIED` followed by `MODE`, optional `BOUND`, and optional
+// `OBJECTIVE` lines from a single-file vipr-check run.
+func parseVIPRCheckCLI(out string) (viprCheckCLIResult, bool) {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) < 2 || lines[0] != "VERIFIED" {
+		return viprCheckCLIResult{}, false
+	}
+	var res viprCheckCLIResult
+	for _, ln := range lines[1:] {
+		key, val, ok := strings.Cut(ln, " ")
+		if !ok {
+			return viprCheckCLIResult{}, false
+		}
+		switch key {
+		case "MODE":
+			res.mode = val
+		case "BOUND", "OBJECTIVE":
+			r, okR := new(big.Rat).SetString(val)
+			if !okR {
+				return viprCheckCLIResult{}, false
+			}
+			if key == "BOUND" {
+				res.bound = r
+			} else {
+				res.objective = r
+			}
+		default:
+			return viprCheckCLIResult{}, false
+		}
+	}
+	return res, res.mode != ""
+}
+
+// requireVIPRBytesVerified requires vipr-check to accept raw and cross-checks the verified mode,
+// bound, and incumbent objective against the shipped Go runtime verifier on the same bytes.
 func requireVIPRBytesVerified(tb testing.TB, exe, name string, raw []byte) {
 	tb.Helper()
 	out, err := runVIPRCheckBytes(tb, exe, name, raw)
-	if err != nil || strings.TrimSpace(out) != "VERIFIED" {
+	lean, okParse := parseVIPRCheckCLI(out)
+	if err != nil || !okParse {
 		tb.Fatalf("%s failed vipr-check: err=%v out=%q", name, err, out)
+	}
+	goRes, goErr := verifyMiniVIPRBytes(raw, nil)
+	if goErr != nil {
+		tb.Fatalf("%s: vipr-check verified the certificate but the Go runtime verifier rejected it: %v", name, goErr)
+	}
+	if lean.mode != string(goRes.mode) {
+		tb.Fatalf("%s: vipr-check verified mode %q, Go runtime verifier mode %q", name, lean.mode, goRes.mode)
+	}
+	switch goRes.mode {
+	case viprModeOptimal:
+		if lean.objective == nil || goRes.certifiedMinLB == nil || lean.objective.Cmp(goRes.certifiedMinLB) != 0 {
+			tb.Fatalf("%s: vipr-check objective %v != Go runtime verifier objective %v", name, lean.objective, goRes.certifiedMinLB)
+		}
+	case viprModeBound:
+		if lean.bound == nil || goRes.certifiedMinLB == nil || lean.bound.Cmp(goRes.certifiedMinLB) != 0 {
+			tb.Fatalf("%s: vipr-check bound %v != Go runtime verifier bound %v", name, lean.bound, goRes.certifiedMinLB)
+		}
+		if (lean.objective != nil) != (goRes.incumbent != nil) {
+			tb.Fatalf("%s: vipr-check incumbent objective presence %v != Go incumbent presence %v",
+				name, lean.objective != nil, goRes.incumbent != nil)
+		}
+	case viprModeInfeasible:
+		if lean.bound != nil || lean.objective != nil {
+			tb.Fatalf("%s: vipr-check reported bound/objective for an infeasibility certificate: %q", name, out)
+		}
 	}
 }
 
@@ -452,7 +520,7 @@ func TestVIPRTraceEarlyNodeLimitBound(t *testing.T) {
 			t.Fatalf("marshal negative bound cert: %v", mErr)
 		}
 		out, runErr := runVIPRCheckBytes(t, viprExe, "early_node_limit_bad_lb", badRaw)
-		if runErr == nil || strings.TrimSpace(out) == "VERIFIED" {
+		if runErr == nil || strings.HasPrefix(out, "VERIFIED") {
 			t.Fatalf("negative bound cert unexpectedly passed vipr-check: err=%v out=%q", runErr, out)
 		}
 	}
@@ -1418,11 +1486,16 @@ func TestVIPRTraceRaisedCapsAndLargeSplitBounds(t *testing.T) {
 	})
 }
 
+// requireVIPRBytesRejected requires vipr-check to reject raw and requires the shipped Go runtime
+// verifier to reject the same bytes, so no certificate refused by the proven checker is accepted at runtime.
 func requireVIPRBytesRejected(tb testing.TB, exe, name string, raw []byte) {
 	tb.Helper()
 	out, err := runVIPRCheckBytes(tb, exe, name, raw)
-	if err == nil || strings.TrimSpace(out) == "VERIFIED" {
+	if err == nil || strings.HasPrefix(out, "VERIFIED") {
 		tb.Fatalf("%s unexpectedly passed vipr-check: err=%v out=%q", name, err, out)
+	}
+	if _, goErr := verifyMiniVIPRBytes(raw, nil); goErr == nil {
+		tb.Fatalf("%s: Go runtime verifier accepted a certificate vipr-check rejected: %q", name, out)
 	}
 }
 

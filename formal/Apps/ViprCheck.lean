@@ -12,7 +12,9 @@ open GoblinFormal.Track4
 namespace Apps.ViprCheck
 
 private def usageText : String :=
-  "usage: vipr-check [--jsonl | --batch <array.json | ->] [<certificate.json | ->]"
+  "usage: vipr-check [--jsonl | --batch <array.json | ->] [<certificate.json | ->]\n" ++
+  "  prints VERIFIED, MODE <infeasible|optimal|bound>, BOUND <num/den> (bound mode), and\n" ++
+  "  OBJECTIVE <num/den> (minimization-form objective of the certified incumbent, when present)"
 
 /-- Pinpoints the failing step or root check when `checkMiniVIPR cert` returns `false`. -/
 private def diagnoseFailure (cert : MiniVIPRCert) : String := Id.run do
@@ -74,12 +76,49 @@ private def verifyCertVal (jv : JsonVal) : Except String MiniVIPRCert := do
     else
       .error (diagnoseFailure cert)
 
-private def formatJsonlOk (cert : MiniVIPRCert) : String :=
+/-- Name of the verified certificate mode (`infeasible`, `optimal`, or `bound`). -/
+private def modeName (cert : MiniVIPRCert) : String :=
   match cert.mode with
-  | .bound targetLB =>
-    "{\"ok\":true,\"detail\":\"VERIFIED\",\"bound\":" ++ ratObjJson targetLB ++ "}"
-  | _ =>
-    "{\"ok\":true,\"detail\":\"VERIFIED\"}"
+  | .infeasible => "infeasible"
+  | .optimal _ => "optimal"
+  | .bound _ => "bound"
+
+/-- Minimization-form objective `objConst + obj · x` of the certified incumbent, if the mode carries one.
+For presolve-enveloped certificates this is the reduced-instance objective, which
+`checkVIPRWithPresolve_optimal_sound` equates with the original-instance optimum. -/
+private def certifiedObjective? (cert : MiniVIPRCert) : Option Rat :=
+  match cert.mode with
+  | .optimal xStar => some (LPObjective cert.inst xStar.get)
+  | .bound _ => cert.incumbent?.map fun x => LPObjective cert.inst x.get
+  | .infeasible => none
+
+/-- Format an exact rational as `num/den`. -/
+private def formatRat (r : Rat) : String :=
+  s!"{r.num}/{r.den}"
+
+/-- CLI result lines: `VERIFIED`, the verified `MODE`, the `BOUND` in bound mode, and the incumbent `OBJECTIVE`. -/
+private def formatCliLines (cert : MiniVIPRCert) : List String :=
+  let base := ["VERIFIED", s!"MODE {modeName cert}"]
+  let withBound :=
+    match cert.mode with
+    | .bound targetLB => base ++ [s!"BOUND {formatRat targetLB}"]
+    | _ => base
+  match certifiedObjective? cert with
+  | some obj => withBound ++ [s!"OBJECTIVE {formatRat obj}"]
+  | none => withBound
+
+/-- JSONL success response carrying the verified `mode`, the `bound` in bound mode, and the incumbent `objective`. -/
+private def formatJsonlOk (cert : MiniVIPRCert) : String :=
+  let base := "{\"ok\":true,\"detail\":\"VERIFIED\",\"mode\":" ++ jsonQuote (modeName cert)
+  let withBound :=
+    match cert.mode with
+    | .bound targetLB => base ++ ",\"bound\":" ++ ratObjJson targetLB
+    | _ => base
+  let withObj :=
+    match certifiedObjective? cert with
+    | some obj => withBound ++ ",\"objective\":" ++ ratObjJson obj
+    | none => withBound
+  withObj ++ "}"
 
 private def batchFmt : BatchFormat := {
   readErr := fun path err => s!"ERROR: read '{path}': {err}"
@@ -117,8 +156,9 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"ERROR: read '{path}': {err}"
         return 1
     match parseJsonStrict raw >>= Apps.ViprCheck.verifyCertVal with
-    | .ok _ =>
-      IO.println "VERIFIED"
+    | .ok cert =>
+      for line in Apps.ViprCheck.formatCliLines cert do
+        IO.println line
       return 0
     | .error msg =>
       IO.eprintln s!"REJECTED: {msg}"
