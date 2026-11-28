@@ -555,6 +555,12 @@ func TestRuizScaledCutsCrashRecoveryAndInternalGuards(t *testing.T) {
 	if downN.delta.ub >= 1.0 || upN.delta.lb <= 0.0 {
 		t.Fatalf("createChildNodes failed strict tightening: down.ub=%v up.lb=%v", downN.delta.ub, upN.delta.lb)
 	}
+	// A branching value below curLB (LP bound noise) must still cover x = curLB in the down child.
+	downLow, upLow := createChildNodes(0, 1, nil, 1, 2.9999999999, 3.0, 10.0, pseudoCost{}, &cnt)
+	if downLow.delta.lb != 3 || downLow.delta.ub != 3 || upLow.delta.lb != 4 || upLow.delta.ub != 10 {
+		t.Fatalf("createChildNodes below curLB: down=[%v,%v] up=[%v,%v], want [3,3] and [4,10]",
+			downLow.delta.lb, downLow.delta.ub, upLow.delta.lb, upLow.delta.ub)
+	}
 
 	// 6. MAJ-3: Ruiz-scaled SetStructuralBounds and AddCut with 1e305 bounds/RHS unscale cleanly
 	// instead of overflowing colExp/rowExp into StatusUndefined or rejecting finite cuts.

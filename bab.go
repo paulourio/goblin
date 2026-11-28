@@ -3719,6 +3719,9 @@ func createChildNodes(
 	pc pseudoCost,
 	counter *int,
 ) (downNode, upNode *searchNode) {
+	// Clamp into the node domain: a value below curLB (LP bound-violation noise) would make
+	// floor(brVal) < curLB while ceilVal is bumped past curLB, dropping x = curLB from both children.
+	brVal = min(max(brVal, curLB), curUB)
 	floorVal := math.Floor(brVal)
 	ceilVal := math.Ceil(brVal)
 	if !math.IsInf(curUB, 1) && floorVal >= curUB {
