@@ -1356,3 +1356,93 @@ func finalizeCut(p *CompiledProblem, dense []float64, rhs float64, lpPrimal []fl
 		Norm:     scaledNorm,
 	}, true
 }
+
+// TestFreeIntegerCMIRCutsCloseRootGap locks two c-MIR fixes on integer programs with free or
+// half-unbounded integer columns, where branch-and-bound alone cannot terminate:
+//   - equality rows feed c-MIR (parity model 2x - 3y + 2z = 3 forces y odd);
+//   - exact c-MIR coefficients stay exact on columns unbounded in the shifted direction, since a
+//     one-ulp perturbation lets the LP drift ~1/ulp and the re-solve reports a numerical error.
+//
+// Both models close at the root with a single cut; CBC solves them at the root as well.
+func TestFreeIntegerCMIRCutsCloseRootGap(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		build func() *Model
+	}{
+		{"equality_parity", func() *Model {
+			m := NewModel("equality_parity", Minimize)
+			x := m.AddIntVar("x", math.Inf(-1), math.Inf(1))
+			y := m.AddIntVar("y", -2, math.Inf(1))
+			z := m.AddIntVar("z", math.Inf(-1), 8)
+			m.SetObjective(NewExpr(x.T(3), y.T(-1), z.T(3)))
+			m.AddConstraint("eq", NewExpr(x.T(2), y.T(-3), z.T(2)).Eq(3))
+			return m
+		}},
+		{"half_unbounded_ge", func() *Model {
+			m := NewModel("half_unbounded_ge", Minimize)
+			x0 := m.AddIntVar("x0", -3, math.Inf(1))
+			x1 := m.AddIntVar("x1", 0, 5)
+			x2 := m.AddIntVar("x2", math.Inf(-1), math.Inf(1))
+			m.SetObjective(NewExpr(x0.T(-1), x1.T(3), x2.T(-1)))
+			m.AddConstraint("r", NewExpr(x0.T(-2), x1.T(-3), x2.T(-2)).Ge(1))
+			return m
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			res, err := tc.build().Solve(context.Background())
+			if err != nil {
+				t.Fatalf("solve: %v", err)
+			}
+			if res.Status != StatusOptimal || res.Objective != 1 || res.BestBound != 1 {
+				t.Fatalf("status=%v obj=%v bound=%v, want Optimal with objective and bound 1 (nodes=%d cuts=%d)",
+					res.Status, res.Objective, res.BestBound, res.Nodes, res.CutsAdded)
+			}
+			if res.CutsAdded < 1 || res.Nodes > 1 {
+				t.Fatalf("expected a root cut to close the gap: cuts=%d nodes=%d", res.CutsAdded, res.Nodes)
+			}
+		})
+	}
+
+	t.Run("exact_quotient_detection", func(t *testing.T) {
+		t.Parallel()
+		for _, c := range []struct {
+			num, delta float64
+			want       bool
+		}{
+			{2, 2, true},
+			{3, 2, true},
+			{-6, 4, true},
+			{1, 3, false},
+			{0.1, 0.2, true}, // 0.2 is exactly twice 0.1 in float64
+			{0.1, 0.3, false},
+			{0, 2, false},
+			{0x1p-1000, 2, false},
+		} {
+			if got := isExactQuotient(c.num, c.delta, c.num/c.delta); got != c.want {
+				t.Fatalf("isExactQuotient(%v, %v)=%v, want %v", c.num, c.delta, got, c.want)
+			}
+		}
+	})
+
+	t.Run("equality_rows_enter_mir_pool", func(t *testing.T) {
+		t.Parallel()
+		m := NewModel("eq_pool", Minimize)
+		x := m.AddIntVar("x", 0, 10)
+		y := m.AddIntVar("y", 0, 10)
+		c := m.AddContVar("c", math.Inf(-1), math.Inf(1))
+		m.AddConstraint("int_eq", NewExpr(x.T(2), y.T(3)).Eq(7))
+		m.AddConstraint("free_cont_eq", NewExpr(x.T(1), c.T(1)).Eq(2))
+		p := m.Compile()
+		var ws cutGenWorkspace
+		cache := ws.ensureStaticCache(p)
+		if !slices.Contains(cache.mirRows, 0) {
+			t.Fatalf("integer equality row missing from mirRows=%v", cache.mirRows)
+		}
+		if slices.Contains(cache.mirRows, 1) {
+			t.Fatalf("equality row with a free continuous column entered mirRows=%v", cache.mirRows)
+		}
+	})
+}

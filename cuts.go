@@ -63,6 +63,16 @@ func nextUp(x float64) float64 {
 }
 
 // nextDown stays within the Go inline budget (cost <= 80) to avoid math.Nextafter calls in cut loops.
+// isExactQuotient reports whether q equals num / delta exactly in real arithmetic. It requires
+// normal-range operands so the twoProd error term cannot underflow to zero.
+func isExactQuotient(num, delta, q float64) bool {
+	if q == 0 || math.IsInf(q, 0) || math.IsNaN(q) || math.Abs(num) < 0x1p-960 || math.Abs(q) < 0x1p-960 {
+		return false
+	}
+	prod, err := twoProd(q, delta)
+	return prod == num && err == 0
+}
+
 func nextDown(x float64) float64 {
 	if x == 0 {
 		return -math.SmallestNonzeroFloat64
@@ -436,6 +446,9 @@ func buildCutStaticCache(p *CompiledProblem) cutStaticCache {
 			if coverValid && coverBinCnt >= 3 {
 				cache.coverRows = append(cache.coverRows, i)
 			}
+		} else if sense == Equal && nnz >= minPairNNZ && equalityRowMIREligible(p, s, e) {
+			// Equality rows yield c-MIR cuts in both orientations (see separateRowMIRCuts).
+			cache.mirRows = append(cache.mirRows, i)
 		}
 
 		// Detect VUB constraints (p - M*y <= 0) and disaggregated VUB constraints (sum_k a_k x_k - C*y <= 0).
@@ -1730,20 +1743,42 @@ func separateRowMIRCuts(p *CompiledProblem, lpPrimal []float64, ws *cutGenWorksp
 	var cuts []cutPlane
 
 	for _, i := range cache.mirRows {
-		sign := 1.0
-		if p.rowSense[i] == GreaterEqual {
-			sign = -1.0
-		}
-		if ws.certObs != nil {
-			ws.certObs.srcRowIdx = i
-			ws.certObs.srcRowSign = sign
-			ws.certObs.srcAggMults = nil
+		signs := [2]float64{1.0, -1.0}
+		numSigns := 1
+		switch p.rowSense[i] {
+		case GreaterEqual:
+			signs[0] = -1.0
+		case Equal:
+			numSigns = 2
 		}
 		s, e := p.rowPtr[i], p.rowPtr[i+1]
-		cuts = separateCMIRFromSparseRow(p, p.colIdx[s:e], p.rowVal[s:e], p.rowRHS[i], sign, lpPrimal, mirMaxNNZ, maxMIRDivisors, ws, cuts)
+		for _, sign := range signs[:numSigns] {
+			if ws.certObs != nil {
+				ws.certObs.srcRowIdx = i
+				ws.certObs.srcRowSign = sign
+				ws.certObs.srcAggMults = nil
+			}
+			cuts = separateCMIRFromSparseRow(p, p.colIdx[s:e], p.rowVal[s:e], p.rowRHS[i], sign, lpPrimal, mirMaxNNZ, maxMIRDivisors, ws, cuts)
+		}
 	}
 
 	return cuts
+}
+
+// equalityRowMIREligible reports whether equality row entries [s, e) carry at least one integer
+// term and no doubly unbounded continuous column, matching the inequality c-MIR criteria.
+func equalityRowMIREligible(p *CompiledProblem, s, e int) bool {
+	hasInt := false
+	for k := s; k < e; k++ {
+		col := p.colIdx[k]
+		if p.varCat[col] == Continuous && math.IsInf(p.varLB[col], -1) && math.IsInf(p.varUB[col], 1) {
+			return false
+		}
+		if p.varCat[col] != Continuous && math.Abs(p.rowVal[k]) > cutCompareTol {
+			hasInt = true
+		}
+	}
+	return hasInt
 }
 
 func separateCMIRFromSparseRow(
@@ -2011,7 +2046,12 @@ func separateCMIRFromSparseRow(
 					validCut = false
 					break
 				}
-				if alpha != 0 || num < 0 {
+				// Rounding alpha down costs at most ulp*(u-l) on bounded columns. On a column
+				// unbounded in its shifted direction, lowering an exact coefficient lets the LP
+				// drift ~1/ulp along near-parallel rays, erasing the cut and destabilizing
+				// re-solves, so exact quotients stay exact there.
+				unboundedShift := (!comp && math.IsInf(u, 1)) || (comp && math.IsInf(l, -1))
+				if (alpha != 0 || num < 0) && !(unboundedShift && isExactQuotient(num, delta, alpha)) {
 					alpha = nextDown(alpha)
 					if math.IsInf(alpha, 0) || math.IsNaN(alpha) {
 						validCut = false
@@ -2853,11 +2893,19 @@ func finalizeSparseCut(
 
 	act := 0.0
 	subScaleErr := 0.0
+	integralCut := true
+	touchesUnbounded := false
 	for _, j := range kept {
 		if uint(j) >= uint(n) {
 			return cutPlane{}, false
 		}
 		v := acc[j]
+		if p.varCat[j] == Continuous || v != math.Trunc(v) || math.Abs(v) > 0x1p53 {
+			integralCut = false
+		}
+		if math.IsInf(varLB[j], -1) || math.IsInf(varUB[j], 1) {
+			touchesUnbounded = true
+		}
 		sv := math.Ldexp(v, -normExp)
 		if sv == 0 || math.IsNaN(sv) || math.IsInf(sv, 0) {
 			return cutPlane{}, false
@@ -2891,7 +2939,16 @@ func finalizeSparseCut(
 		}
 		rhsWithErr = nextUp(rhsWithErr)
 	}
-	scaledRHS := rhsWithErr + rhsSafetyMargin*scaledNorm
+	margin := rhsSafetyMargin * scaledNorm
+	if integralCut && touchesUnbounded && subScaleErr == 0 && rhs == math.Trunc(rhs) && math.Abs(rhs) <= 0x1p53 &&
+		math.Ldexp(rawRHS, normExp) == rhs {
+		// Integer coefficients on integer columns give an integral activity at every integer
+		// point, so a cushion below 1 cannot separate any integer point. Dual multipliers can
+		// amplify the cushion past the gap tolerance, and over unbounded integer domains
+		// branching cannot recover that loss, so such cuts keep full strength.
+		margin = 0
+	}
+	scaledRHS := rhsWithErr + margin
 	if math.IsNaN(scaledRHS) || math.IsInf(scaledRHS, 0) || math.IsNaN(act) || math.IsInf(act, 0) {
 		return cutPlane{}, false
 	}
