@@ -1856,5 +1856,383 @@ func verifyCertifiedResult(
 	if math.Float64bits(res.BestBound) != math.Float64bits(wantBoundF) {
 		return fmt.Errorf("%w: witness BestBound mismatch", ErrCertificationFailed)
 	}
+
+	// The checks above only show that the witness achieves optObjLimbs, which the same DP produced.
+	// Optimality needs an independent bound: recompute the optimum without the DP's shortcuts.
+	refOpt, err := referenceOptimumDyadic(prob, spec, numGroups, numItems, numPeriods, deadline, hasDeadline, done, ctxErr)
+	if err != nil {
+		return err
+	}
+	if limbsCmpUnsigned(refOpt, optObjLimbs) != 0 {
+		return fmt.Errorf("%w: independent reference optimum differs from the DP optimum", ErrCertificationFailed)
+	}
 	return nil
+}
+
+// refGroupEval certifies exact per-group optima for referenceOptimumDyadic. It mirrors Lean's
+// evalGroupOptChecked: a median-based candidate (m*, n*) is accepted only when the subgradient
+// conditions of checkUnroundedOpt, checkRoundedLeftOpt, or checkRoundedRightOpt hold, which
+// prove (m*, n*) globally optimal over m >= 0 and n >= nMin. Candidate generation may reuse any
+// heuristic because acceptance rests on the checks alone.
+type refGroupEval struct {
+	spec       dyadicSpec
+	numPeriods int
+	sorted     []uint64
+	idx        []int
+	tmp        []uint64
+	levelL     []uint64
+	levelR     []uint64
+	pLimbs     []uint64
+	pAlt       []uint64
+	diff       []uint64
+	mulTmp     []uint64
+	zero       []uint64
+	costAlt    []uint64
+	sc         *dyadicScratch
+}
+
+func newRefGroupEval(spec dyadicSpec, numPeriods int) *refGroupEval {
+	wS := spec.wSeries
+	return &refGroupEval{
+		spec:       spec,
+		numPeriods: numPeriods,
+		sorted:     make([]uint64, numPeriods*wS),
+		idx:        make([]int, numPeriods),
+		tmp:        make([]uint64, numPeriods*wS),
+		levelL:     make([]uint64, wS),
+		levelR:     make([]uint64, wS),
+		pLimbs:     make([]uint64, wS),
+		pAlt:       make([]uint64, wS),
+		diff:       make([]uint64, wS),
+		mulTmp:     make([]uint64, wS+1),
+		zero:       make([]uint64, wS),
+		costAlt:    make([]uint64, spec.wObj),
+		sc:         newDyadicScratch(spec, numPeriods),
+	}
+}
+
+// stepMultiple sets dst = Step * n on the series grid.
+func (e *refGroupEval) stepMultiple(dst []uint64, n int64) {
+	//nolint:gosec // G115: callers pass n >= 0.
+	limbsSetProdU64Scaled(dst, e.spec.mB, uint64(n), e.spec.shiftBToSeries)
+}
+
+// floorStep returns the largest n >= 0 with Step * n <= u for u >= 0.
+func (e *refGroupEval) floorStep(u []uint64) int64 {
+	uF, _, _ := limbsMagToFloat64(u, e.spec.eM)
+	n := max(int64(0), int64(math.Floor(uF/e.spec.step)))
+	e.stepMultiple(e.pLimbs, n)
+	for n > 0 && limbsCmpSigned(e.pLimbs, u) > 0 {
+		n--
+		e.stepMultiple(e.pLimbs, n)
+	}
+	for {
+		e.stepMultiple(e.pAlt, n+1)
+		if limbsCmpSigned(e.pAlt, u) > 0 {
+			return n
+		}
+		n++
+	}
+}
+
+// ceilStep returns the least n >= 0 with Step * n >= u for u >= 0.
+func (e *refGroupEval) ceilStep(u []uint64) int64 {
+	uF, _, _ := limbsMagToFloat64(u, e.spec.eM)
+	n := max(int64(0), int64(math.Ceil(uF/e.spec.step)))
+	e.stepMultiple(e.pLimbs, n)
+	for limbsCmpSigned(e.pLimbs, u) < 0 {
+		n++
+		e.stepMultiple(e.pLimbs, n)
+	}
+	for n > 0 {
+		e.stepMultiple(e.pAlt, n-1)
+		if limbsCmpSigned(e.pAlt, u) < 0 {
+			return n
+		}
+		n--
+	}
+	return n
+}
+
+// signSums returns Lean's sumSignLo (#{y < m} - #{y >= m}) and sumSignHi (#{y <= m} - #{y > m}).
+func (e *refGroupEval) signSums(m []uint64) (lo, hi int) {
+	wS := e.spec.wSeries
+	for t := range e.numPeriods {
+		switch c := limbsCmpSigned(e.sorted[t*wS:(t+1)*wS], m); {
+		case c < 0:
+			lo++
+			hi++
+		case c == 0:
+			lo--
+			hi++
+		default:
+			lo--
+			hi--
+		}
+	}
+	return lo, hi
+}
+
+// checkUnrounded is Lean's checkUnroundedOpt: m minimizes sum_t |y_t - m| over m >= 0.
+func (e *refGroupEval) checkUnrounded(m []uint64) bool {
+	if limbsCmpSigned(m, e.zero) < 0 {
+		return false
+	}
+	lo, hi := e.signSums(m)
+	return hi >= 0 && (limbsIsZero(m) || lo <= 0)
+}
+
+// checkRoundedRight is Lean's checkRoundedRightOpt: (m, n) beats every (m' >= 0, n' >= n).
+func (e *refGroupEval) checkRoundedRight(m []uint64, n int64) bool {
+	e.stepMultiple(e.pLimbs, n)
+	if limbsCmpSigned(m, e.zero) < 0 || limbsCmpSigned(m, e.pLimbs) > 0 {
+		return false
+	}
+	lo, hi := e.signSums(m)
+	w := e.spec.roundWeight
+	loOK := limbsIsZero(m) || float64(lo) <= w
+	if limbsCmpSigned(m, e.pLimbs) < 0 {
+		return w <= float64(hi) && loOK
+	}
+	return hi >= 0 && loOK
+}
+
+// checkRoundedLeft is Lean's checkRoundedLeftOpt: (m, n) beats every (m' >= 0, n' <= n).
+func (e *refGroupEval) checkRoundedLeft(m []uint64, n int64) bool {
+	e.stepMultiple(e.pLimbs, n)
+	if limbsCmpSigned(m, e.zero) < 0 || limbsCmpSigned(e.pLimbs, m) > 0 {
+		return false
+	}
+	lo, hi := e.signSums(m)
+	w := e.spec.roundWeight
+	if -w > float64(hi) {
+		return false
+	}
+	if limbsCmpSigned(e.pLimbs, m) < 0 {
+		return limbsIsZero(m) || float64(lo) <= -w
+	}
+	return limbsIsZero(m) || lo <= 0
+}
+
+// cost writes sum_t |y_t - m| (+ RoundWeight * |m - Step * n| when rounded) on the objective grid.
+func (e *refGroupEval) cost(m []uint64, n int64, out []uint64) {
+	wS := e.spec.wSeries
+	clear(out)
+	for t := range e.numPeriods {
+		limbsAbsDiffSigned(e.diff, e.sorted[t*wS:(t+1)*wS], m)
+		limbsAddShifted(out, e.diff, e.spec.shiftSeriesToObj)
+	}
+	if !e.spec.rounded {
+		return
+	}
+	e.stepMultiple(e.pLimbs, n)
+	if limbsCmpSigned(m, e.pLimbs) != 0 {
+		limbsAbsDiffSigned(e.diff, m, e.pLimbs)
+		limbsAddMulU64Shifted(out, e.diff, e.spec.mWr, e.spec.shiftWrProdToObj, e.mulTmp)
+	}
+}
+
+// levelForFixedN writes a candidate best level for a fixed step count n into dst.
+func (e *refGroupEval) levelForFixedN(n int64, dst []uint64) {
+	evalGroupDyadicForFixedN(e.sorted, e.numPeriods, e.spec, n, e.costAlt, dst, e.sc)
+}
+
+// optimum writes the certified exact optimum of one group with series y into out and reports
+// whether the subgradient checks accepted the candidate.
+func (e *refGroupEval) optimum(y, out []uint64) bool {
+	wS := e.spec.wSeries
+	numPeriods := e.numPeriods
+	copy(e.sorted, y[:numPeriods*wS])
+	sortDyadicSeries(e.sorted, numPeriods, wS, e.idx, e.tmp)
+	uLo := e.sorted[((numPeriods-1)/2)*wS : ((numPeriods-1)/2+1)*wS]
+	if limbsCmpSigned(uLo, e.zero) < 0 {
+		uLo = e.zero
+	}
+	uHi := e.sorted[(numPeriods/2)*wS : (numPeriods/2+1)*wS]
+	if limbsCmpSigned(uHi, e.zero) < 0 {
+		uHi = e.zero
+	}
+	if !e.spec.rounded {
+		copy(e.levelL, uLo)
+		if !e.checkUnrounded(e.levelL) {
+			return false
+		}
+		e.cost(e.levelL, 0, out)
+		return true
+	}
+	nMin := e.spec.nMin
+	nLo := max(nMin, e.ceilStep(uLo))
+	nHi := e.floorStep(uHi)
+	switch {
+	case nLo <= nHi:
+		e.stepMultiple(e.levelL, nLo)
+		if !e.checkUnrounded(e.levelL) {
+			return false
+		}
+		e.cost(e.levelL, nLo, out)
+		return true
+	case nHi < nMin:
+		e.levelForFixedN(nMin, e.levelR)
+		if !e.checkRoundedRight(e.levelR, nMin) {
+			return false
+		}
+		e.cost(e.levelR, nMin, out)
+		return true
+	default:
+		e.levelForFixedN(nHi, e.levelL)
+		e.levelForFixedN(nHi+1, e.levelR)
+		if !e.checkRoundedLeft(e.levelL, nHi) || !e.checkRoundedRight(e.levelR, nHi+1) {
+			return false
+		}
+		e.cost(e.levelL, nHi, out)
+		e.cost(e.levelR, nHi+1, e.costAlt)
+		if limbsCmpUnsigned(e.costAlt, out) < 0 {
+			copy(out, e.costAlt)
+		}
+		return true
+	}
+}
+
+// referenceOptimumDyadic recomputes the exact MAD optimum independently of certifyDP's
+// identical-baseline group collapse, designated-item pinning, and parent recovery. It mirrors
+// Lean's runSubsetDP: a plain per-group subset DP over all groups, admitting only subsets that
+// hold exactly one designated item, whose group costs are each certified optimal by refGroupEval.
+// It errors when an instance exceeds MaxDPItems items with more than one group, when a group
+// candidate fails its subgradient check, or when the budget expires.
+func referenceOptimumDyadic(
+	prob Problem,
+	spec dyadicSpec,
+	numGroups, numItems, numPeriods int,
+	deadline time.Time,
+	hasDeadline bool,
+	done <-chan struct{},
+	ctxErr func() error,
+) ([]uint64, error) {
+	if numGroups <= 0 || numPeriods <= 0 {
+		return nil, fmt.Errorf("%w: reference optimum needs groups and periods", ErrCertificationFailed)
+	}
+	wS, wO := spec.wSeries, spec.wObj
+	ev := newRefGroupEval(spec, numPeriods)
+	y := make([]uint64, numPeriods*wS)
+	tmp := make([]uint64, wS)
+	var ops uint64
+	errCheck := fmt.Errorf("%w: reference group optimum failed its subgradient check", ErrCertificationFailed)
+
+	buildSeries := func(g int, inGroup func(i int) bool) error {
+		for t := range numPeriods {
+			yt := y[t*wS : (t+1)*wS]
+			clear(yt)
+			if prob.Baselines != nil {
+				limbsSetFloatScaled(yt, prob.Baselines[g][t], spec.eM)
+			}
+			for i := range numItems {
+				if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
+					return err
+				}
+				if inGroup(i) {
+					limbsAddFloatScaled(yt, prob.Items[i][t], spec.eM, tmp)
+				}
+			}
+		}
+		return nil
+	}
+
+	if numGroups == 1 {
+		// The only valid assignment places every item, including the single designated item, in group 0.
+		out := make([]uint64, wO)
+		if err := buildSeries(0, func(int) bool { return true }); err != nil {
+			return nil, err
+		}
+		if !ev.optimum(y, out) {
+			return nil, errCheck
+		}
+		return out, nil
+	}
+	if numItems > MaxDPItems {
+		return nil, fmt.Errorf("%w: reference optimum supports at most %d items, got %d",
+			ErrCertificationFailed, MaxDPItems, numItems)
+	}
+
+	numMasks := 1 << uint(numItems)
+	fullMask := numMasks - 1
+	desigMask := 0
+	for _, it := range prob.DesignatedItems {
+		desigMask |= 1 << uint(it)
+	}
+	allowed := func(s int) bool {
+		return prob.DesignatedItems == nil || bits.OnesCount(uint(s&desigMask)) == 1
+	}
+
+	// Group cost tables depend only on the baseline row, so groups with equal rows share one table.
+	type costTable struct {
+		group int
+		vals  []uint64
+		ok    []bool
+	}
+	var tables []costTable
+	tableFor := func(g int) (costTable, error) {
+		for _, tb := range tables {
+			if prob.Baselines == nil || slices.Equal(prob.Baselines[tb.group], prob.Baselines[g]) {
+				return tb, nil
+			}
+		}
+		tb := costTable{group: g, vals: make([]uint64, numMasks*wO), ok: make([]bool, numMasks)}
+		for s := range numMasks {
+			if !allowed(s) {
+				continue
+			}
+			if err := buildSeries(g, func(i int) bool { return s&(1<<uint(i)) != 0 }); err != nil {
+				return costTable{}, err
+			}
+			if !ev.optimum(y, tb.vals[s*wO:(s+1)*wO]) {
+				return costTable{}, errCheck
+			}
+			tb.ok[s] = true
+		}
+		tables = append(tables, tb)
+		return tb, nil
+	}
+
+	dp := make([]uint64, numMasks*wO)
+	next := make([]uint64, numMasks*wO)
+	dpOK := make([]bool, numMasks)
+	nextOK := make([]bool, numMasks)
+	cand := make([]uint64, wO)
+	dpOK[0] = true
+	for g := range numGroups {
+		tb, err := tableFor(g)
+		if err != nil {
+			return nil, err
+		}
+		clear(nextOK)
+		for s := range numMasks {
+			if !tb.ok[s] {
+				continue
+			}
+			cS := tb.vals[s*wO : (s+1)*wO]
+			comp := fullMask ^ s
+			for prev := comp; ; prev = (prev - 1) & comp {
+				if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
+					return nil, err
+				}
+				if dpOK[prev] {
+					limbsAdd(cand, dp[prev*wO:(prev+1)*wO], cS)
+					m := prev | s
+					if !nextOK[m] || limbsCmpUnsigned(cand, next[m*wO:(m+1)*wO]) < 0 {
+						nextOK[m] = true
+						copy(next[m*wO:(m+1)*wO], cand)
+					}
+				}
+				if prev == 0 {
+					break
+				}
+			}
+		}
+		dp, next = next, dp
+		dpOK, nextOK = nextOK, dpOK
+	}
+	if !dpOK[fullMask] {
+		return nil, fmt.Errorf("%w: reference DP found no valid assignment", ErrCertificationFailed)
+	}
+	return slices.Clone(dp[fullMask*wO : (fullMask+1)*wO]), nil
 }

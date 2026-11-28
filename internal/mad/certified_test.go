@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -825,4 +826,229 @@ func TestCertifiedMADNegativeTimeLimitAndBudgetPaths(t *testing.T) {
 			t.Fatalf("G=1 certified ctx timeout overran budget: %v", time.Since(cStart))
 		}
 	})
+}
+
+func randomReferenceProblem(rng *rand.Rand) Problem {
+	numGroups := 1 + rng.IntN(3)
+	numItems := rng.IntN(7)
+	numPeriods := 1 + rng.IntN(4)
+	vals := []float64{-20, -7, -2.5, -0.5, 0, 0, 0.25, 0.1, 1, 3, 4.75, 12, 25, 40}
+	prob := Problem{Groups: numGroups}
+	prob.Items = make([][]float64, numItems)
+	for i := range prob.Items {
+		prob.Items[i] = make([]float64, numPeriods)
+		for t := range prob.Items[i] {
+			prob.Items[i][t] = vals[rng.IntN(len(vals))]
+		}
+	}
+	if numItems == 0 || rng.IntN(2) == 0 {
+		prob.Baselines = make([][]float64, numGroups)
+		for g := range prob.Baselines {
+			prob.Baselines[g] = make([]float64, numPeriods)
+			for t := range prob.Baselines[g] {
+				prob.Baselines[g][t] = vals[rng.IntN(len(vals))]
+			}
+		}
+		if numGroups > 1 && rng.IntN(3) == 0 {
+			copy(prob.Baselines[1], prob.Baselines[0])
+		}
+	}
+	if rng.IntN(3) > 0 {
+		steps := []float64{0.75, 2.5, 3, 5}
+		weights := []float64{0.5, 1, 2, 6}
+		prob.Step = steps[rng.IntN(len(steps))]
+		prob.RoundWeight = weights[rng.IntN(len(weights))]
+		prob.AllowZeroStep = rng.IntN(2) == 0
+	}
+	if numItems >= numGroups && rng.IntN(3) == 0 {
+		perm := rng.Perm(numItems)
+		prob.DesignatedItems = perm[:numGroups]
+	}
+	return prob
+}
+
+// bruteForceOptimumRat enumerates every valid assignment and returns the exact optimum, the
+// optimal assignment, and one valid assignment with a strictly larger objective (nil if none).
+func bruteForceOptimumRat(tb testing.TB, prob Problem, numGroups, numItems int) (opt *big.Rat, optAssign, worseAssign []int) {
+	tb.Helper()
+	assign := make([]int, numItems)
+	var worseObj *big.Rat
+	var rec func(i int)
+	rec = func(i int) {
+		if i == numItems {
+			if prob.DesignatedItems != nil {
+				seen := make([]bool, numGroups)
+				for _, it := range prob.DesignatedItems {
+					if seen[assign[it]] {
+						return
+					}
+					seen[assign[it]] = true
+				}
+			}
+			obj := bigRatEvalAssignment(tb, prob, assign)
+			switch {
+			case opt == nil || obj.Cmp(opt) < 0:
+				if opt != nil && (worseObj == nil || opt.Cmp(worseObj) > 0) {
+					worseObj, worseAssign = opt, optAssign
+				}
+				opt, optAssign = obj, slices.Clone(assign)
+			case obj.Cmp(opt) > 0 && worseObj == nil:
+				worseObj, worseAssign = obj, slices.Clone(assign)
+			}
+			return
+		}
+		for g := range numGroups {
+			assign[i] = g
+			rec(i + 1)
+		}
+	}
+	rec(0)
+	return opt, optAssign, worseAssign
+}
+
+func TestReferenceOptimumMatchesBruteForce(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewPCG(20261127, 7))
+	checked := 0
+	for iter := range 600 {
+		prob := randomReferenceProblem(rng)
+		numGroups, numItems, numPeriods, uMaxF, err := validateProblem(prob)
+		if err != nil {
+			continue
+		}
+		spec, err := buildDyadicSpec(prob, numGroups, numPeriods, uMaxF)
+		if err != nil {
+			t.Fatalf("iter %d: buildDyadicSpec: %v", iter, err)
+		}
+		ref, err := referenceOptimumDyadic(prob, spec, numGroups, numItems, numPeriods, time.Time{}, false, nil, nil)
+		if err != nil {
+			t.Fatalf("iter %d: referenceOptimumDyadic: %v (prob=%+v)", iter, err, prob)
+		}
+		want, _, _ := bruteForceOptimumRat(t, prob, numGroups, numItems)
+		if got := limbsToBigRat(ref, spec.eMin); got.Cmp(want) != 0 {
+			t.Fatalf("iter %d: reference optimum %s != brute force %s (prob=%+v)", iter, got.RatString(), want.RatString(), prob)
+		}
+		checked++
+	}
+	if checked < 500 {
+		t.Fatalf("only %d of 600 random problems were valid", checked)
+	}
+}
+
+// TestCertifiedVerifyRejectsSuboptimalSelfConsistentWitness locks the independent optimality
+// check: a witness whose recorded optimum equals its own exact objective passes every
+// self-consistency test, so only the reference DP can reveal that it is suboptimal.
+func TestCertifiedVerifyRejectsSuboptimalSelfConsistentWitness(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewPCG(20261127, 11))
+	rejected := 0
+	for iter := range 400 {
+		prob := randomReferenceProblem(rng)
+		numGroups, numItems, numPeriods, uMaxF, err := validateProblem(prob)
+		if err != nil || numItems == 0 {
+			continue
+		}
+		spec, err := buildDyadicSpec(prob, numGroups, numPeriods, uMaxF)
+		if err != nil {
+			t.Fatalf("iter %d: buildDyadicSpec: %v", iter, err)
+		}
+		_, optAssign, worseAssign := bruteForceOptimumRat(t, prob, numGroups, numItems)
+		witness := func(assign []int) ([]uint64, Result) {
+			obj, levels, steps, errEval := evalAssignmentDyadicBudget(prob, spec, numGroups, numItems, numPeriods, assign, nil, time.Time{}, false, nil, nil)
+			if errEval != nil {
+				t.Fatalf("iter %d: evalAssignmentDyadicBudget: %v", iter, errEval)
+			}
+			objF, _, _ := limbsMagToFloat64(obj, spec.eMin)
+			return obj, Result{
+				Assignment: assign,
+				Levels:     levels,
+				Steps:      steps,
+				Objective:  normZeroFloat64(objF),
+				BestBound:  normZeroFloat64(limbsMagToFloat64Floor(obj, spec.eMin)),
+				Status:     StatusOptimal,
+			}
+		}
+		optObj, optRes := witness(optAssign)
+		if err := verifyCertifiedResult(prob, spec, numGroups, numItems, numPeriods, optObj, optRes, nil, time.Time{}, false, nil, nil); err != nil {
+			t.Fatalf("iter %d: optimal witness rejected: %v (prob=%+v)", iter, err, prob)
+		}
+		if worseAssign == nil {
+			continue
+		}
+		worseObj, worseRes := witness(worseAssign)
+		err = verifyCertifiedResult(prob, spec, numGroups, numItems, numPeriods, worseObj, worseRes, nil, time.Time{}, false, nil, nil)
+		if !errors.Is(err, ErrCertificationFailed) {
+			t.Fatalf("iter %d: suboptimal self-consistent witness accepted: err=%v (prob=%+v)", iter, err, prob)
+		}
+		rejected++
+	}
+	if rejected < 100 {
+		t.Fatalf("only %d suboptimal witnesses exercised", rejected)
+	}
+}
+
+func TestReferenceGroupChecksRejectNonOptimalLevels(t *testing.T) {
+	t.Parallel()
+	series := func(spec dyadicSpec, vals ...float64) []uint64 {
+		y := make([]uint64, len(vals)*spec.wSeries)
+		for t, v := range vals {
+			limbsSetFloatScaled(y[t*spec.wSeries:(t+1)*spec.wSeries], v, spec.eM)
+		}
+		return y
+	}
+	level := func(spec dyadicSpec, v float64) []uint64 {
+		m := make([]uint64, spec.wSeries)
+		limbsSetFloatScaled(m, v, spec.eM)
+		return m
+	}
+
+	unrounded := Problem{Groups: 1, Items: [][]float64{{1, 4, 6}}}
+	specU, err := buildDyadicSpec(unrounded, 1, 3, 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := newRefGroupEval(specU, 3)
+	copy(ev.sorted, series(specU, 1, 4, 6))
+	if !ev.checkUnrounded(level(specU, 4)) {
+		t.Fatal("median level 4 rejected")
+	}
+	for _, bad := range []float64{0, 1, 5, 6} {
+		if ev.checkUnrounded(level(specU, bad)) {
+			t.Fatalf("non-optimal level %v accepted", bad)
+		}
+	}
+	out := make([]uint64, specU.wObj)
+	if !ev.optimum(series(specU, 6, 1, 4), out) {
+		t.Fatal("optimum failed on unsorted series")
+	}
+	if got := limbsToBigRat(out, specU.eMin); got.Cmp(big.NewRat(5, 1)) != 0 {
+		t.Fatalf("unrounded optimum %s, want 5", got.RatString())
+	}
+
+	// All values negative: the clamped level 0 is optimal.
+	copy(ev.sorted, series(specU, -3, -2, -1))
+	if !ev.checkUnrounded(level(specU, 0)) {
+		t.Fatal("boundary level 0 rejected for negative series")
+	}
+
+	rounded := Problem{Groups: 1, Items: [][]float64{{1, 4, 6}}, Step: 5, RoundWeight: 0.5}
+	specR, err := buildDyadicSpec(rounded, 1, 3, 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evR := newRefGroupEval(specR, 3)
+	copy(evR.sorted, series(specR, 1, 4, 6))
+	// With Step 5, the median 4 lies below 5 = Step*1; a small weight keeps m = 4 and pays 0.5*|4-5|.
+	if !evR.checkRoundedRight(level(specR, 4), 1) {
+		t.Fatal("level 4 with n=1 rejected on the right side")
+	}
+	if evR.checkRoundedRight(level(specR, 6), 1) {
+		t.Fatal("level above Step*n accepted by the right-side check")
+	}
+	if !evR.optimum(series(specR, 1, 4, 6), out) {
+		t.Fatal("rounded optimum failed")
+	}
+	if got := limbsToBigRat(out, specR.eMin); got.Cmp(big.NewRat(11, 2)) != 0 {
+		t.Fatalf("rounded optimum %s, want 11/2", got.RatString())
+	}
 }
