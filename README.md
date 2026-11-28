@@ -114,17 +114,17 @@ Every table below renders automatically from canonical JSON telemetry in `bench/
 Keep two corpus properties in mind when reading LP and MILP speedups against the Python `PuLP + cbc` subprocess baseline. First, 10 Tier 1 micro-models are dominated by Python's CBC subprocess startup cost. Second, 8 of the 31 synthetic families are planted-gap MAD models with a zero root LP gap by construction that close without branching. The bold `Tier 2+3 non-planted MILPs` row excludes both groups to isolate solver-dominated branching workloads, while Section 9 of [Benchmark Methodology and Corpus Results](docs/benchmarks.md#9-pure-go-vs-in-process-c-cbc-performance-analysis) compares pure-Go directly against in-process `BackendCBC`. Columns report cumulative end-to-end wall time (`JSON -> solution`) summed across all randomized trials in each subset alongside equal-family geometric-mean speedup (`Python / Go`).
 
 <!-- BEGIN GENERATED:README_CBC_HEADLINE -->
-Across the 14 solver-dominated Tier 2+3 non-planted MILP families, pure-Go `BackendGo` achieves a **12.00x** [7.13x-20.21x] equal-family geometric-mean total speedup against the Python `PuLP + cbc` subprocess baseline and **4.66x** [3.18x-6.82x] total (**4.88x** [3.23x-7.37x] solve) against in-process C++ `BackendCBC`; Python MPS serialization and process spawn account for the difference between those two ratios.
+Across the 14 solver-dominated Tier 2+3 non-planted MILP families, pure-Go `BackendGo` achieves a **12.89x** [7.48x-22.21x] equal-family geometric-mean total speedup against the Python `PuLP + cbc` subprocess baseline and **4.66x** [3.17x-6.86x] total (**4.88x** [3.22x-7.41x] solve) against in-process C++ `BackendCBC`; Python MPS serialization and process spawn account for the difference between those two ratios.
 <!-- END GENERATED:README_CBC_HEADLINE -->
 
 <!-- BEGIN GENERATED:README_MILP_SUMMARY_TABLE -->
 | Workload | Families (Trials) | Go Sum (ms) | Python Sum (ms) | Speedup (GeoMean [95% CI]) | Per-Instance Median [Min-Max] |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Tier 1: Micro-models (`N <= 26`, spawn-dominated) | 10 (110) | 9.5 | 1018.5 | **300.03x** [136.97x-657.22x] | 424.14x [29.24x-1193.50x] |
-| Tier 2: Medium MILPs (`30 <= N <= 84`) | 13 (143) | 526.1 | 4149.7 | **18.66x** [11.28x-30.88x] | 22.35x [1.28x-154.17x] |
-| Tier 3: Large MILPs (`145 <= N <= 4036`) | 8 (40) | 858.5 | 6022.4 | **9.78x** [4.57x-20.93x] | 9.59x [1.09x-58.73x] |
-| **Tier 2+3 non-planted MILPs (solver-dominated)** | 14 (130) | 1080.1 | 6550.5 | **12.00x** [7.13x-20.21x] | 12.67x [1.28x-154.17x] |
-| All 31 synthetic families | 31 (293) | 1394.1 | 11190.7 | **38.70x** [20.58x-72.77x] | 38.37x [1.09x-1193.50x] |
+| Tier 1: Micro-models (`N <= 26`, spawn-dominated) | 10 (110) | 9.5 | 1290.1 | **384.07x** [177.39x-831.58x] | 589.32x [42.86x-2652.05x] |
+| Tier 2: Medium MILPs (`30 <= N <= 84`) | 13 (143) | 570.6 | 4728.4 | **20.44x** [12.24x-34.15x] | 26.28x [1.40x-174.01x] |
+| Tier 3: Large MILPs (`145 <= N <= 4036`) | 8 (40) | 938.4 | 6565.6 | **9.67x** [4.55x-20.58x] | 9.70x [1.04x-64.02x] |
+| **Tier 2+3 non-planted MILPs (solver-dominated)** | 14 (130) | 1165.3 | 7291.7 | **12.89x** [7.48x-22.21x] | 12.98x [1.40x-174.01x] |
+| All 31 synthetic families | 31 (293) | 1518.4 | 12584.1 | **43.41x** [22.38x-84.18x] | 41.25x [1.04x-2652.05x] |
 <!-- END GENERATED:README_MILP_SUMMARY_TABLE -->
 
 Full provenance, per-family breakdowns across all 31 families, solver-core checkpoints, and pure-Go vs. in-process C++ CBC analysis live in [Benchmark Methodology and Corpus Results](docs/benchmarks.md).
@@ -136,17 +136,17 @@ The synthetic Mean Absolute Deviation (`MAD`) family assigns $I$ items across $G
 <!-- BEGIN GENERATED:README_MAD_SUMMARY_TABLE -->
 | Problem | $G \times I$ | Trials | Go (ms) | Python (ms) | Speedup |
 | :--- | :---: | ---: | ---: | ---: | ---: |
-| `t1_mad_g2_i4` | $2 \times 4$ | 11 | 0.10 | 8.54 | **86.3x** |
-| `t1_mad_rand_g2_i4` | $2 \times 4$ | 11 | 0.49 | 31.97 | **62.9x** |
-| `t2_mad_g2_i8` | $2 \times 8$ | 11 | 0.16 | 8.74 | **54.6x** |
-| `t2_mad_g3_i9` | $3 \times 9$ | 11 | 0.24 | 9.88 | **45.0x** |
-| `t2_mad_g4_i12` | $4 \times 12$ | 11 | 0.37 | 10.88 | **29.6x** |
-| `t2_mad_rand_g2_i8` | $2 \times 8$ | 11 | 3.00 | 44.33 | **9.2x** |
-| `t2_mad_rand_g3_i9` | $3 \times 9$ | 11 | 17.42 | 163.45 | **6.9x** |
-| `t3_mad_g5_i20` | $5 \times 20$ | 5 | 0.55 | 17.80 | **31.1x** |
-| `t3_mad_g6_i30` | $6 \times 30$ | 5 | 1.00 | 17.47 | **16.1x** |
-| `t3_mad_g10_i100` | $10 \times 100$ | 5 | 8.09 | 60.34 | **5.8x** |
-| `t3_mad_g4_i1000` | $4 \times 1000$ | 5 | 33.95 | 358.42 | **10.2x** |
+| `t1_mad_g2_i4` | $2 \times 4$ | 11 | 0.09 | 10.78 | **111.0x** |
+| `t1_mad_rand_g2_i4` | $2 \times 4$ | 11 | 0.51 | 38.71 | **69.6x** |
+| `t2_mad_g2_i8` | $2 \times 8$ | 11 | 0.18 | 11.42 | **63.8x** |
+| `t2_mad_g3_i9` | $3 \times 9$ | 11 | 0.29 | 11.46 | **39.5x** |
+| `t2_mad_g4_i12` | $4 \times 12$ | 11 | 0.40 | 13.48 | **33.9x** |
+| `t2_mad_rand_g2_i8` | $2 \times 8$ | 11 | 3.74 | 51.31 | **9.5x** |
+| `t2_mad_rand_g3_i9` | $3 \times 9$ | 11 | 19.12 | 180.49 | **6.9x** |
+| `t3_mad_g5_i20` | $5 \times 20$ | 5 | 0.65 | 18.85 | **28.9x** |
+| `t3_mad_g6_i30` | $6 \times 30$ | 5 | 1.20 | 20.24 | **17.2x** |
+| `t3_mad_g10_i100` | $10 \times 100$ | 5 | 9.43 | 64.86 | **5.7x** |
+| `t3_mad_g4_i1000` | $4 \times 1000$ | 5 | 37.82 | 393.97 | **9.9x** |
 <!-- END GENERATED:README_MAD_SUMMARY_TABLE -->
 
 **Note on SIMD**: Experimental `GOEXPERIMENT=simd` builds deliver little overall speedup on MAD and other sparse LP/MILP workloads because scalar matrix factorization dominates runtime. Full dispersion (`Mean ± SD`), prep/solve splits, checkpoint progression, and paired scalar-vs-SIMD benchmarks appear in [MAD Benchmarks](docs/benchmarks.md#3-mad-group-item-allocation-formulation) and [Default Build vs. `GOEXPERIMENT=simd`](docs/benchmarks.md#5-default-build-vs-goexperimentsimd).
@@ -158,11 +158,11 @@ Default `Model.Solve` automatically detects closed separable L1/MAD group-item a
 <!-- BEGIN GENERATED:README_MAD_SOLVER_SUMMARY_TABLE -->
 | Workload | Families (Trials) | Auto Med Sum (ms) | DP Med Sum (ms) | DFS Med Sum (ms) | MILP Go 250 ms (ms) | In-Process CBC 250 ms (ms) | Python PuLP+CBC 250 ms (ms) | Equal-Family `Python / Auto` [95% CI] |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| PMAD base (`G = 10, I = 2`) | 1 (11) | 0.0348 | 0.0091 | 0.0898 | 16.8 (8/11 opt) | 66.3 (11/11 opt) | 181.2 (11/11 opt) | **3375.2x** |
-| PMAD small & medium (`I <= 10`) | 6 (66) | 8.853 | 8.582 | 35.190 (2/6) | 1500.6 (9/66 opt) | 1163.1 (29/66 opt) | 1445.2 (23/66 opt) | **432.9x** [90.0x-2082.4x] |
-| PMAD large (`I = 12`) | 2 (10) | 59.382 | 58.862 | skip (>250k) | 500.4 (0/10 opt) | 509.3 (0/10 opt) | 549.5 (0/10 opt) | **9.8x** [0.1x-741.1x] |
-| Random-weight MAD controls (`I <= 12`) | 4 (44) | 0.444 | 0.379 | 26.677 | 255.7 (39/44 opt) | 368.5 (35/44 opt) | 501.1 (34/44 opt) | **1198.2x** [550.2x-2609.5x] |
-| **All 13 combinatorial MAD families** | 13 (131) | 68.714 | 67.832 | 61.956 (7/13) | 2273.4 (56/131 opt) | 2107.1 (75/131 opt) | 2677.0 (68/131 opt) | **387.4x** [114.2x-1313.8x] |
+| PMAD base (`G = 10, I = 2`) | 1 (11) | 0.0343 | 0.0099 | 0.0969 | 17.5 (8/11 opt) | 68.3 (11/11 opt) | 207.0 (11/11 opt) | **3980.1x** |
+| PMAD small & medium (`I <= 10`) | 6 (66) | 9.649 | 9.383 | 37.711 (2/6) | 1500.6 (9/66 opt) | 1177.9 (25/66 opt) | 1483.0 (23/66 opt) | **411.2x** [82.1x-2059.6x] |
+| PMAD large (`I = 12`) | 2 (10) | 68.262 | 66.463 | skip (>250k) | 500.3 (0/10 opt) | 508.8 (0/10 opt) | 555.0 (0/10 opt) | **8.8x** [0.1x-556.3x] |
+| Random-weight MAD controls (`I <= 12`) | 4 (44) | 0.483 | 0.408 | 28.270 | 273.1 (38/44 opt) | 385.1 (34/44 opt) | 525.7 (34/44 opt) | **1095.7x** [494.0x-2430.3x] |
+| **All 13 combinatorial MAD families** | 13 (131) | 78.428 | 76.265 | 66.078 (7/13) | 2291.6 (55/131 opt) | 2140.1 (70/131 opt) | 2770.7 (68/131 opt) | **366.2x** [105.1x-1275.9x] |
 <!-- END GENERATED:README_MAD_SOLVER_SUMMARY_TABLE -->
 
 Full per-family combinatorial and MILP breakdowns appear in [Combinatorial MAD Benchmarks](docs/benchmarks.md#11-combinatorial-group-item-allocation-benchmarks-modelsolve-vs-pure-branch-and-cut).
@@ -174,10 +174,10 @@ The `goblin/assign` corpus compares in-memory pure-Go execution directly against
 <!-- BEGIN GENERATED:README_ASSIGN_SUMMARY_TABLE -->
 | Workload | Families (Trials) | Go Sum (ms) | SciPy Sum (ms) | Speedup (GeoMean [95% CI]) | Per-Instance Median [Min-Max] |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Tier 1: Small (`N <= 32`) | 6 (66) | 0.234 | 0.309 | **1.30x** [1.11x-1.53x] | 1.27x [0.88x-2.15x] |
-| Tier 2: Medium (`64 <= N <= 256`) | 9 (99) | 9.356 | 31.886 | **2.80x** [1.74x-4.51x] | 2.53x [1.06x-15.26x] |
-| Tier 3: Large (`500 <= N <= 2000`) | 7 (35) | 220.553 | 926.492 | **2.68x** [1.71x-4.22x] | 2.37x [1.42x-5.67x] |
-| **All 22 synthetic LSAP families** | 22 (200) | 230.142 | 958.688 | **2.24x** [1.73x-2.90x] | 1.87x [0.88x-15.26x] |
+| Tier 1: Small (`N <= 32`) | 6 (66) | 0.237 | 0.332 | **1.46x** [1.20x-1.78x] | 1.48x [0.76x-3.46x] |
+| Tier 2: Medium (`64 <= N <= 256`) | 9 (99) | 9.745 | 35.033 | **2.99x** [1.89x-4.73x] | 2.61x [1.09x-16.94x] |
+| Tier 3: Large (`500 <= N <= 2000`) | 7 (35) | 246.241 | 1023.063 | **2.77x** [1.80x-4.27x] | 2.47x [1.43x-5.91x] |
+| **All 22 synthetic LSAP families** | 22 (200) | 256.223 | 1058.428 | **2.40x** [1.88x-3.06x] | 2.06x [0.76x-16.94x] |
 <!-- END GENERATED:README_ASSIGN_SUMMARY_TABLE -->
 
 Unlike sparse MILPs, dense assignment matrices benefit substantially from AVX2 and AVX-512 vectorization under `GOEXPERIMENT=simd`. Per-family results, square vs. rectangular splits, and scalar-vs-SIMD tables live in [Linear Sum Assignment Benchmarks](docs/benchmarks.md#71-aggregate-lsap-workload-summary) and [LSAP SIMD Analysis](docs/benchmarks.md#73-lsap-scalar-vs-goexperimentsimd).
