@@ -1,6 +1,7 @@
 package goblin
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"math"
@@ -24,9 +25,51 @@ type viprBoundRef struct {
 }
 
 type viprLinCon struct {
-	Coeffs []ratPayload `json:"coeffs"`
-	Sense  string       `json:"sense"`
-	RHS    ratPayload   `json:"rhs"`
+	Coeffs testCoeffs `json:"coeffs"`
+	Sense  string     `json:"sense"`
+	RHS    ratPayload `json:"rhs"`
+}
+
+// testCoeffs is a base-row coefficient vector in either certificate form: Dense, one payload per
+// column, or the sparse nonzero Terms that the Go encoder writes.
+type testCoeffs struct {
+	Dense []ratPayload
+	Terms []testSparseTerm
+}
+
+type testSparseTerm struct {
+	Col   int        `json:"col"`
+	Coeff ratPayload `json:"coeff"`
+}
+
+func denseTestCoeffs(xs ...ratPayload) testCoeffs { return testCoeffs{Dense: xs} }
+
+func (c testCoeffs) MarshalJSON() ([]byte, error) {
+	if c.Dense != nil {
+		return json.Marshal(c.Dense)
+	}
+	terms := c.Terms
+	if terms == nil {
+		terms = []testSparseTerm{}
+	}
+	return json.Marshal(struct {
+		Terms []testSparseTerm `json:"terms"`
+	}{terms})
+}
+
+func (c *testCoeffs) UnmarshalJSON(b []byte) error {
+	if t := bytes.TrimSpace(b); len(t) > 0 && t[0] == '[' {
+		*c = testCoeffs{}
+		return json.Unmarshal(t, &c.Dense)
+	}
+	var sparse struct {
+		Terms []testSparseTerm `json:"terms"`
+	}
+	if err := json.Unmarshal(b, &sparse); err != nil {
+		return err
+	}
+	*c = testCoeffs{Terms: sparse.Terms}
+	return nil
 }
 
 type viprStep struct {
@@ -267,7 +310,7 @@ func (d *ratCompiledData) buildVIPRBase(mode string) viprCert {
 			coeffs[col] = bigRatToPayload(d.rowVals[i][k])
 		}
 		rows[i] = viprLinCon{
-			Coeffs: coeffs,
+			Coeffs: denseTestCoeffs(coeffs...),
 			Sense:  senseStr(d.rowSense[i]),
 			RHS:    bigRatToPayload(d.rowRHS[i]),
 		}
@@ -1092,7 +1135,7 @@ func TestFormalTrack4(t *testing.T) {
 			IsInt:    []bool{true},
 			LB:       []*ratPayload{&zeroPay},
 			UB:       []*ratPayload{optRatPtr(4, 1)},
-			BaseRows: []viprLinCon{{Coeffs: []ratPayload{onePay}, Sense: ">=", RHS: int64ToPayload(2)}},
+			BaseRows: []viprLinCon{{Coeffs: denseTestCoeffs(onePay), Sense: ">=", RHS: int64ToPayload(2)}},
 			Mode:     "infeasible",
 			Steps: []viprStep{
 				{Rule: "assume", Col: optIntPtr(0), Sense: "<=", Bound: optInt64Ptr(1)},
@@ -1113,7 +1156,7 @@ func TestFormalTrack4(t *testing.T) {
 			IsInt:    []bool{true},
 			LB:       []*ratPayload{&zeroPay},
 			UB:       []*ratPayload{optRatPtr(2, 1)},
-			BaseRows: []viprLinCon{{Coeffs: []ratPayload{onePay}, Sense: ">=", RHS: zeroPay}},
+			BaseRows: []viprLinCon{{Coeffs: denseTestCoeffs(onePay), Sense: ">=", RHS: zeroPay}},
 			Mode:     "infeasible",
 			Steps: []viprStep{
 				{Rule: "assume", Col: optIntPtr(0), Sense: "<=", Bound: optInt64Ptr(0)},
@@ -1134,7 +1177,7 @@ func TestFormalTrack4(t *testing.T) {
 			IsInt:     []bool{true, false},
 			LB:        []*ratPayload{&zeroPay, &zeroPay},
 			UB:        []*ratPayload{&onePay, &onePay},
-			BaseRows:  []viprLinCon{{Coeffs: []ratPayload{onePay, onePay}, Sense: "<=", RHS: ratPayload{Num: "3", Den: "2"}}},
+			BaseRows:  []viprLinCon{{Coeffs: denseTestCoeffs(onePay, onePay), Sense: "<=", RHS: ratPayload{Num: "3", Den: "2"}}},
 			Mode:      "optimal",
 			Incumbent: []ratPayload{zeroPay, zeroPay},
 			Steps: []viprStep{
@@ -1152,7 +1195,7 @@ func TestFormalTrack4(t *testing.T) {
 			IsInt:     []bool{true},
 			LB:        []*ratPayload{&zeroPay},
 			UB:        []*ratPayload{optRatPtr(2, 1)},
-			BaseRows:  []viprLinCon{{Coeffs: []ratPayload{onePay}, Sense: ">=", RHS: onePay}},
+			BaseRows:  []viprLinCon{{Coeffs: denseTestCoeffs(onePay), Sense: ">=", RHS: onePay}},
 			Mode:      "optimal",
 			Incumbent: []ratPayload{zeroPay},
 			Steps:     []viprStep{{Rule: "safeDual", Refs: optRefs([]viprLinRef{{ID: 0, Mult: onePay}})}},
@@ -1185,7 +1228,7 @@ func TestFormalTrack4(t *testing.T) {
 			IsInt:     []bool{true},
 			LB:        []*ratPayload{&zeroPay},
 			UB:        []*ratPayload{optRatPtr(3, 1)},
-			BaseRows:  []viprLinCon{{Coeffs: []ratPayload{onePay}, Sense: "<=", RHS: int64ToPayload(2)}},
+			BaseRows:  []viprLinCon{{Coeffs: denseTestCoeffs(onePay), Sense: "<=", RHS: int64ToPayload(2)}},
 			Mode:      "optimal",
 			Incumbent: []ratPayload{zeroPay},
 			Steps:     []viprStep{{Rule: "safeDual", Refs: optRefs([]viprLinRef{{ID: 0, Mult: onePay}})}},
@@ -1202,7 +1245,7 @@ func TestFormalTrack4(t *testing.T) {
 			IsInt:     []bool{true},
 			LB:        []*ratPayload{&zeroPay},
 			UB:        []*ratPayload{optRatPtr(3, 1)},
-			BaseRows:  []viprLinCon{{Coeffs: []ratPayload{twoPay}, Sense: ">=", RHS: int64ToPayload(3)}},
+			BaseRows:  []viprLinCon{{Coeffs: denseTestCoeffs(twoPay), Sense: ">=", RHS: int64ToPayload(3)}},
 			Mode:      "optimal",
 			Incumbent: []ratPayload{twoPay},
 			Steps:     []viprStep{{Rule: "safeDual", Refs: optRefs([]viprLinRef{{ID: 0, Mult: onePay}})}},
@@ -1363,12 +1406,17 @@ func TestFormalTrack4(t *testing.T) {
 
 		badCoeff := certMix
 		badCoeff.BaseRows = slices.Clone(certMix.BaseRows)
-		badCoeff.BaseRows[1].Coeffs = slices.Clone(certMix.BaseRows[1].Coeffs)
+		badCoeff.BaseRows[1].Coeffs.Terms = slices.Clone(certMix.BaseRows[1].Coeffs.Terms)
 		compCoeff, errCC := float64ToPayload(pMix.rowVal[pMix.rowPtr[1]])
 		if errCC != nil {
 			t.Fatalf("encode compiled rowVal: %v", errCC)
 		}
-		badCoeff.BaseRows[1].Coeffs[0] = compCoeff
+		compCol := pMix.colIdx[pMix.rowPtr[1]]
+		termIdx := slices.IndexFunc(badCoeff.BaseRows[1].Coeffs.Terms, func(tm testSparseTerm) bool { return tm.Col == compCol })
+		if termIdx < 0 {
+			t.Fatalf("baseRows[1] has no term for column %d: %+v", compCol, badCoeff.BaseRows[1].Coeffs)
+		}
+		badCoeff.BaseRows[1].Coeffs.Terms[termIdx].Coeff = compCoeff
 		rawBadCoeff, err := json.Marshal(badCoeff)
 		if err != nil {
 			t.Fatalf("marshal badCoeff: %v", err)

@@ -1,6 +1,7 @@
 package goblin
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -2676,11 +2677,74 @@ func decodeVIPRLinCon(n int, raw viprRawJSON) (certLinCon, bool) {
 	if !lc.HasCoeffs {
 		coeffsRaw = raw
 	}
-	_, terms, okV := decodeVIPRVec(n, coeffsRaw)
+	terms, okV := decodeVIPRVecTerms(n, coeffsRaw)
 	if !okV {
 		return certLinCon{}, false
 	}
 	return certLinCon{terms: terms, sense: sense, rhs: rhs}, true
+}
+
+// decodeVIPRVecTerms decodes a coefficient vector of length n, dense or sparse, into its nonzero
+// terms in increasing column order, as decodeVIPRVec does, without building the n-entry dense
+// vector. Sparse terms on the same column add up, and exact addition does not depend on the order
+// of the terms, so sorting by column and merging gives the same terms as summing into a dense
+// vector.
+func decodeVIPRVecTerms(n int, raw viprRawJSON) ([]certRatTerm, bool) {
+	if n < 0 || n > maxVIPRVerifyVars {
+		return nil, false
+	}
+	t, okT := trimVIPRJSON(raw)
+	if !okT || len(t) == 0 {
+		return nil, false
+	}
+	switch t[0] {
+	case '[':
+		elems, okA := viprUnmarshalRawArray(t)
+		if !okA || len(elems) != n {
+			return nil, false
+		}
+		var terms []certRatTerm
+		for j, el := range elems {
+			r, okR := parseVIPRRatValue(el)
+			if !okR {
+				return nil, false
+			}
+			if r.Sign() != 0 {
+				terms = append(terms, certRatTerm{col: j, val: r})
+			}
+		}
+		return terms, true
+	case '{':
+		sp, okS := unmarshalCertSparseVecJSON(t)
+		if !okS {
+			return nil, false
+		}
+		raw := make([]certRatTerm, 0, len(sp.Terms))
+		for _, tm := range sp.Terms {
+			if tm.Col == nil || *tm.Col < 0 || *tm.Col >= n {
+				return nil, false
+			}
+			r, okR := parseVIPRRatValue(tm.Coeff)
+			if !okR {
+				return nil, false
+			}
+			raw = append(raw, certRatTerm{col: *tm.Col, val: r})
+		}
+		slices.SortStableFunc(raw, func(a, b certRatTerm) int { return cmp.Compare(a.col, b.col) })
+		var terms []certRatTerm
+		for k := 0; k < len(raw); {
+			col := raw[k].col
+			sum := new(big.Rat).Set(raw[k].val)
+			for k++; k < len(raw) && raw[k].col == col; k++ {
+				sum.Add(sum, raw[k].val)
+			}
+			if sum.Sign() != 0 {
+				terms = append(terms, certRatTerm{col: col, val: sum})
+			}
+		}
+		return terms, true
+	}
+	return nil, false
 }
 
 func buildCertVIPRInstance(p *CompiledProblem) (*certVIPRInstance, bool) {

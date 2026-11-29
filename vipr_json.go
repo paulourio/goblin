@@ -1145,6 +1145,26 @@ func appendVIPRRatPayload(dst []byte, r viprRatPayload) []byte {
 	return append(dst, '}')
 }
 
+// appendVIPRCoeffs writes a base-row coefficient vector: the dense array when Dense is set, and
+// otherwise the sparse {"terms": [{"col": j, "coeff": a}, ...]} object.
+func appendVIPRCoeffs(dst []byte, c viprCoeffsJSON) []byte {
+	if c.Dense != nil {
+		return appendVIPRRatSlice(dst, c.Dense)
+	}
+	dst = append(dst, `{"terms":[`...)
+	for k, t := range c.Terms {
+		if k > 0 {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, `{"col":`...)
+		dst = strconv.AppendInt(dst, int64(t.Col), 10)
+		dst = append(dst, `,"coeff":`...)
+		dst = appendVIPRRatPayload(dst, t.Coeff)
+		dst = append(dst, '}')
+	}
+	return append(dst, ']', '}')
+}
+
 func appendVIPRRatSlice(dst []byte, xs []viprRatPayload) []byte {
 	dst = append(dst, '[')
 	for i, x := range xs {
@@ -1203,7 +1223,7 @@ func appendVIPRBaseRows(dst []byte, rows []viprLinConJSON, pl *viprPoller) ([]by
 			dst = append(dst, ',')
 		}
 		dst = append(dst, `{"coeffs":`...)
-		dst = appendVIPRRatSlice(dst, r.Coeffs)
+		dst = appendVIPRCoeffs(dst, r.Coeffs)
 		dst = append(dst, `,"sense":`...)
 		dst = appendVIPRQuoted(dst, r.Sense)
 		dst = append(dst, `,"rhs":`...)

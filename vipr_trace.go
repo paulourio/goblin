@@ -57,9 +57,24 @@ type viprBoundRefJSON struct {
 }
 
 type viprLinConJSON struct {
-	Coeffs []viprRatPayload `json:"coeffs"`
-	Sense  string           `json:"sense"`
-	RHS    viprRatPayload   `json:"rhs"`
+	Coeffs viprCoeffsJSON `json:"coeffs"`
+	Sense  string         `json:"sense"`
+	RHS    viprRatPayload `json:"rhs"`
+}
+
+// viprCoeffsJSON is the coefficient vector of a base row. Base rows are written sparse: Terms
+// lists the nonzero coefficients in increasing column order and encodes as {"terms": [...]},
+// which decodeVIPRVec and Lean's decodeRatVec read as the same vector as the dense array. Dense,
+// one payload per column, is the array form that certificates built by hand in tests may use; a
+// vector with Dense set encodes as that array.
+type viprCoeffsJSON struct {
+	Dense []viprRatPayload
+	Terms []viprSparseTermJSON
+}
+
+type viprSparseTermJSON struct {
+	Col   int            `json:"col"`
+	Coeff viprRatPayload `json:"coeff"`
 }
 
 type viprOrbitWitnessJSON struct {
@@ -554,20 +569,19 @@ func (rp *viprRatProblem) buildBaseCertStop(mode viprMode, stop func() bool) (vi
 		}
 	}
 	rows := make([]viprLinConJSON, rp.m)
-	zeroPay := viprInt64Payload(0)
 	for i := range rp.m {
 		if stop != nil && stop() {
 			return viprCertJSON{}, false
 		}
-		coeffs := make([]viprRatPayload, rp.n)
-		for j := range rp.n {
-			coeffs[j] = zeroPay
-		}
+		terms := make([]viprSparseTermJSON, 0, len(rp.rowCols[i]))
 		for k, col := range rp.rowCols[i] {
-			coeffs[col] = viprBigRatToPayload(rp.rowVals[i][k])
+			if rp.rowVals[i][k].Sign() == 0 {
+				continue
+			}
+			terms = append(terms, viprSparseTermJSON{Col: col, Coeff: viprBigRatToPayload(rp.rowVals[i][k])})
 		}
 		rows[i] = viprLinConJSON{
-			Coeffs: coeffs,
+			Coeffs: viprCoeffsJSON{Terms: terms},
 			Sense:  senseStr(rp.rowSense[i]),
 			RHS:    viprBigRatToPayload(rp.rowRHS[i]),
 		}
