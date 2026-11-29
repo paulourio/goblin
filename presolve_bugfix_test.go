@@ -441,3 +441,27 @@ func TestPresolveTinyRowPositiveFeasibleControls(t *testing.T) {
 		assertSolveFeasibleParity(t, m, 7.5, 1e-6)
 	})
 }
+
+// TestLPPresolveSubstitutionResidualKeepsFeasibleLP pins the fallback for an LP that the LP
+// presolve makes infeasible. Every row below is the same row scaled by 27/7 in float64, so
+// x = (5, 0) satisfies all four exactly. Fixing x0 = 5 from r0 leaves the residual
+// 19.285714285714285 - 3.8571428571428572*5 = -1.3e-15 in the other rows, and the reduced LP,
+// 3.857*x1 <= -1.3e-15 with x1 >= 0, is infeasible in exact arithmetic.
+func TestLPPresolveSubstitutionResidualKeepsFeasibleLP(t *testing.T) {
+	const a, rhs = 3.8571428571428572, 19.285714285714285
+	m := gb.NewModel("lp_presolve_residual", gb.Minimize)
+	x0 := m.AddContVar("x0", 1, 9)
+	x1 := m.AddContVar("x1", 0, 8)
+	m.AddConstraint("r0", gb.NewExpr(x0.T(a)).Eq(rhs))
+	m.AddConstraint("r1", gb.NewExpr(x0.T(a), x1.T(a)).Le(rhs))
+	m.AddConstraint("r2", gb.NewExpr(x0.T(a), x1.T(a)).Ge(rhs))
+	m.AddConstraint("r3", gb.NewExpr(x0.T(a), x1.T(-a)).Ge(rhs))
+	m.SetObjective(gb.NewExpr(x0.T(9.0/14), x1.T(9.0/14)))
+	res, err := gb.SolveCompiled(t.Context(), m.Compile(), gb.WithPureGo())
+	if err != nil || res.Status != gb.StatusOptimal {
+		t.Fatalf("status=%v err=%v, want Optimal", res.Status, err)
+	}
+	if math.Abs(res.Values[0]-5) > 1e-9 || math.Abs(res.Values[1]) > 1e-9 {
+		t.Fatalf("x=%v, want (5, 0)", res.Values)
+	}
+}

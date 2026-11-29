@@ -633,7 +633,11 @@ func solveCompensatedEngineCore(ctx context.Context, p *CompiledProblem, opt Opt
 	if workProb != baseProb {
 		needFallback := false
 		if usedLPPresolve {
-			if res.Status == StatusUnbounded || res.Status == StatusNumericalError {
+			// Substituting a fixed column in float64 can leave a rounding residual in a bound,
+			// such as 3.857*x1 <= -1.3e-15 with x1 >= 0, that makes the reduced LP infeasible
+			// in exact arithmetic while the original LP is feasible, so infeasibility is retried
+			// on the original LP like the other verdicts presolve can corrupt.
+			if res.Status == StatusUnbounded || res.Status == StatusNumericalError || res.Status == StatusInfeasible {
 				needFallback = true
 			} else if res.Status == StatusOptimal && (len(res.Values) != p.numVars || !postsolveLP(p, &lpPre, &res)) {
 				needFallback = true
