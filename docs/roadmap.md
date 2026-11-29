@@ -14,7 +14,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
-| R14 | P3 | Certify LPs whose float vertex breaks a row within tolerance | Certified mode |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 | R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
 | R19 | P3 | Split LP presolve by reduction rule | Code structure |
@@ -135,21 +134,6 @@ Every speed claim in `docs/benchmarks.md` comes from synthetic families of at mo
 
 - **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry. The suite changes `cmd/goblin-bench`, so land it with R18 at the next telemetry refresh.
 - **Done when**: the benchmark guide reports public-instance timings with per-instance spread.
-
-### R14. Tolerance-Infeasible LP Vertices in Certified Mode
-
-The `FuzzGeneralLPAndMILPCBC` input `763849b3a6cb8f85` from the fuzz soak of 28 November 2026 decodes to an LP that fails closed with `ErrCertificationFailed`:
-
-```text
-minimize    -47.4375 (x0 + x1) + 144.5625 (x2 + x3 + x4)
-subject to  1e-8 x0 + x1 <= 0
-            0 <= xj <= 10
-```
-
-The row and the bounds force $x_0 = x_1 = 0$, so the exact optimum is 0. The float solve accepts $x_0 = 10$, which breaks the row by $10^{-7}$, and default mode returns $-474.375$. The exact polish in `buildCertifiedLPOptimalWitness` (`certified.go`) finds the exact optimum, but the witness builder discards it because its objective lies more than $10^{-4}$ from the float objective.
-
-- **Next step**: drop that comparison, since `verifyCertifiedLP` re-checks the polished witness over the rationals.
-- **Done when**: the LP certifies `StatusOptimal` at 0.
 
 ### R15. Proved Checkers on Request
 

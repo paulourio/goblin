@@ -2541,3 +2541,35 @@ func TestCertifiedIncumbentTieBelowFloatResolution(t *testing.T) {
 		})
 	}
 }
+
+// TestCertifiedLPReplacesToleranceInfeasibleVertex guards the polished LP witness. The
+// FuzzGeneralLPAndMILPCBC input 763849b3a6cb8f85 decodes to this LP. Its float vertex x0 = 10
+// breaks 1e-8 x0 + x1 <= 0 by 1e-7, inside tolerance, and scores -474.375; the row and the bounds
+// force x0 = x1 = 0, so the exact optimum is 0. The witness builder used to discard the exactly
+// optimal polished basis because its objective lay far from the float one, and failed closed.
+func TestCertifiedLPReplacesToleranceInfeasibleVertex(t *testing.T) {
+	m := NewModel("tol_infeasible_vertex", Minimize)
+	xs := make([]Var, 5)
+	for j := range xs {
+		xs[j] = m.AddContVar("", 0, 10)
+	}
+	m.SetObjective(NewExpr(xs[0].T(-47.4375), xs[1].T(-47.4375), xs[2].T(144.5625), xs[3].T(144.5625), xs[4].T(144.5625)))
+	m.AddConstraint("r0", NewExpr(xs[0].T(1e-08), xs[1].T(1)).Le(0))
+	p := m.Compile()
+
+	for _, pre := range []bool{true, false} {
+		var wit CertifiedWitness
+		res, err := SolveCompiled(t.Context(), p, WithPureGo(), WithPresolve(pre), WithCertifiedWitness(&wit))
+		if err != nil {
+			t.Fatalf("presolve=%v: SolveCompiled: status=%v err=%v", pre, res.Status, err)
+		}
+		if res.Status != StatusOptimal || res.Objective != 0 || wit.Objective == nil || wit.Objective.Sign() != 0 {
+			t.Fatalf("presolve=%v: status=%v objective=%v exact=%v, want Optimal at 0", pre, res.Status, res.Objective, wit.Objective)
+		}
+		for j, v := range res.Values {
+			if v != 0 {
+				t.Fatalf("presolve=%v: x%d = %v, want 0", pre, j, v)
+			}
+		}
+	}
+}

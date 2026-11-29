@@ -1510,11 +1510,11 @@ func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Opti
 	if lpRes.Status != StatusOptimal {
 		return nil
 	}
+	// The polished solution is exactly optimal, so it replaces the float answer even when the two
+	// objectives differ: a float vertex can break a row within tolerance and look better than the
+	// exact optimum, as 1e-8 x0 + x1 <= 0 at x0 = 10 does. verifyCertifiedLP re-checks the witness.
 	if sol, okSol := exactPolishBasisSolutionStop(stop, lp); okSol {
 		solObjF := exactRatToFloat(sol.ObjectiveUser)
-		if math.Abs(res.Objective-solObjF) > 1e-4*max(1.0, math.Abs(solObjF)) {
-			return nil
-		}
 		for j, r := range sol.Primal {
 			res.Values[j] = exactRatToFloat(r)
 		}
