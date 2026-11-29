@@ -49,14 +49,14 @@ In the first model, subtracting the third row from the first gives $2 x_2 = -2$,
 
 ### R6. Certification Speed Within `WithTimeLimit`
 
-Since `90dc3be`, a certified solve returns `StatusTimeLimit` with the trivial bound when certification cannot finish before `WithTimeLimit` expires. A search that runs until the limit therefore never yields a certified bound. On `t3_mad_g4_i1000`, the search proves the optimum in about 0.4 s, yet an unlimited certified solve takes 14.9 s, nearly all of it marshaling, decoding, and checking one dense certificate; reusing the retry check's verdict already removed a second check of about 11 s. Two costs dominate:
+Since `90dc3be`, a certified solve returns `StatusTimeLimit` with the trivial bound when certification cannot finish before `WithTimeLimit` expires. A search that runs until the limit therefore never yields a certified bound. On `t3_mad_g4_i1000`, the search proves the optimum in about 0.4 s, yet an unlimited certified solve takes 8.2 s, nearly all of it marshaling, decoding, and checking one dense certificate. Reusing the retry check's verdict removed a second check of about 11 s, and scanning each JSON value once without a string or map per key cut decoding by about 7 s. Two costs remain:
 
-- **Dense base rows**: the encoder, `appendVIPRBaseRows`, writes all n coefficients of every row for both the original and the presolved instance, so certificate size and check time grow with rows times columns. The instance has about 4,000 columns. Sparse rows change the JSON that `vipr-check` parses, so the Go encoder and decoder, the Lean parser, and the Go-versus-Lean cross-check tests change together.
-- **Decoder overhead**: the JSON scanner validates nested values again at each enclosing level, and the decoder allocates a dense slice for every sparse row.
+- **Dense base rows**: the encoder, `appendVIPRBaseRows`, writes all n coefficients of every row for both the original and the presolved instance, so certificate size and check time grow with rows times columns. The instance has about 4,000 columns, and parsing the zero coefficients takes about a third of the solve. Both `decodeRatVec` in `Track4.lean` and `decodeVIPRVec` in `certified.go` already accept a sparse `{"terms": [...]}` vector, so the change lies in the Go encoder and in the tests that read or edit dense `coeffs`.
+- **Dense decoding of sparse rows**: `decodeVIPRVec` allocates n rationals for every sparse row, although `decodeVIPRLinCon` keeps only the nonzero terms.
 
 With these costs cut, reserve part of `WithTimeLimit` for certification, so the search stops early enough for the certificate of the open tree to verify before the deadline.
 
-- **Next step**: profile the remaining check, land the two cost cuts one at a time, each with an AB/BA run on `t3_mad_g4_i1000` and on a small B&B family, then add the time reserve.
+- **Next step**: write sparse base rows and decode sparse rows into terms directly, with an AB/BA run on `t3_mad_g4_i1000` and on a small B&B family, then add the time reserve.
 - **Done when**: a certified `t3_mad_g4_i1000` solve with a 10 s limit returns a certified finite bound.
 
 ### R11. One Derivation per Cut Family

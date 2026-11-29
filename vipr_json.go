@@ -1,6 +1,7 @@
 package goblin
 
 import (
+	"bytes"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -183,6 +184,38 @@ func scanVIPRJSONString(b []byte, pos int) (string, int, bool) {
 	return sb.String(), end, true
 }
 
+// scanVIPRJSONStringBytes scans the JSON string at pos under the rules of scanVIPRJSONString and
+// returns its decoded contents. A string without escapes decodes to its raw bytes, which are
+// returned without allocating; an escaped string falls back to scanVIPRJSONString, so both accept
+// the same inputs and decode them to the same bytes.
+func scanVIPRJSONStringBytes(b []byte, pos int) ([]byte, int, bool) {
+	if pos >= len(b) || b[pos] != '"' {
+		return nil, 0, false
+	}
+	for i := pos + 1; i < len(b); i++ {
+		c := b[i]
+		if c == '"' {
+			return b[pos+1 : i], i + 1, true
+		}
+		if c < 0x20 {
+			return nil, 0, false
+		}
+		if c == '\\' {
+			str, next, ok := scanVIPRJSONString(b, pos)
+			if !ok {
+				return nil, 0, false
+			}
+			return []byte(str), next, true
+		}
+	}
+	return nil, 0, false
+}
+
+// viprSmallObjectKeys is how many keys an object may hold before the duplicate-key check moves
+// from a linear scan of the keys seen so far to a map. Certificate objects such as {num, den}
+// rationals hold two to ten keys, and the map with a string per key dominated decoding time.
+const viprSmallObjectKeys = 16
+
 func scanVIPRJSONNumber(b []byte, pos int) (int, bool) {
 	i := pos
 	if i < len(b) && b[i] == '-' {
@@ -293,7 +326,7 @@ func scanVIPRJSONValuePoll(b []byte, pos, depth int, pl *viprPoller) (int, bool)
 	}
 	switch b[pos] {
 	case '"':
-		_, next, ok := scanVIPRJSONString(b, pos)
+		_, next, ok := scanVIPRJSONStringBytes(b, pos)
 		return next, ok
 	case '{':
 		i := skipVIPRJSONWS(b, pos+1)
@@ -303,16 +336,35 @@ func scanVIPRJSONValuePoll(b []byte, pos, depth int, pl *viprPoller) (int, bool)
 		if b[i] == '}' {
 			return i + 1, true
 		}
-		seen := make(map[string]struct{})
+		var smallKeys [viprSmallObjectKeys][]byte
+		keys := smallKeys[:0]
+		var seen map[string]struct{}
 		for {
-			key, next, ok := scanVIPRJSONString(b, i)
+			key, next, ok := scanVIPRJSONStringBytes(b, i)
 			if !ok {
 				return 0, false
 			}
-			if _, dup := seen[key]; dup {
-				return 0, false
+			if seen != nil {
+				if _, dup := seen[string(key)]; dup {
+					return 0, false
+				}
+				seen[string(key)] = struct{}{}
+			} else {
+				for _, k := range keys {
+					if bytes.Equal(k, key) {
+						return 0, false
+					}
+				}
+				if len(keys) < viprSmallObjectKeys {
+					keys = append(keys, key)
+				} else {
+					seen = make(map[string]struct{}, 2*viprSmallObjectKeys)
+					for _, k := range keys {
+						seen[string(k)] = struct{}{}
+					}
+					seen[string(key)] = struct{}{}
+				}
 			}
-			seen[key] = struct{}{}
 			i = skipVIPRJSONWS(b, next)
 			if i >= len(b) || b[i] != ':' {
 				return 0, false
@@ -466,17 +518,31 @@ func viprUnmarshalRawArray(raw viprRawJSON) ([]viprRawJSON, bool) {
 	return viprUnmarshalRawArrayPoll(raw, nil)
 }
 
+// openVIPRJSONComposite checks that raw is valid UTF-8 and starts, after whitespace, with open, and
+// returns the offset just past it. The decoders below then scan each member once at depth 1 and
+// require only whitespace after the closing bracket, which accepts exactly the inputs that
+// trimVIPRJSONPoll followed by the member scan accepted, without scanning every byte twice at each
+// nesting level.
+func openVIPRJSONComposite(raw viprRawJSON, open byte) (int, bool) {
+	if !utf8.Valid(raw) {
+		return 0, false
+	}
+	i := skipVIPRJSONWS(raw, 0)
+	if i >= len(raw) || raw[i] != open {
+		return 0, false
+	}
+	return i + 1, true
+}
+
 func viprUnmarshalRawArrayPoll(raw viprRawJSON, pl *viprPoller) ([]viprRawJSON, bool) {
-	t, ok := trimVIPRJSONPoll(raw, pl)
+	t := raw
+	i, ok := openVIPRJSONComposite(t, '[')
 	if !ok {
 		return nil, false
 	}
-	if len(t) == 0 || t[0] != '[' {
-		return nil, false
-	}
-	i := skipVIPRJSONWS(t, 1)
+	i = skipVIPRJSONWS(t, i)
 	if i < len(t) && t[i] == ']' {
-		return []viprRawJSON{}, true
+		return []viprRawJSON{}, skipVIPRJSONWS(t, i+1) == len(t)
 	}
 	var elems []viprRawJSON
 	for {
@@ -491,6 +557,9 @@ func viprUnmarshalRawArrayPoll(raw viprRawJSON, pl *viprPoller) ([]viprRawJSON, 
 			return nil, false
 		}
 		if t[i] == ']' {
+			if skipVIPRJSONWS(t, i+1) != len(t) {
+				return nil, false
+			}
 			return elems, true
 		}
 		if t[i] != ',' {
@@ -520,25 +589,85 @@ func viprScanObject(raw viprRawJSON, onField func(key string, val viprRawJSON) b
 	return viprScanObjectPoll(raw, nil, onField)
 }
 
+// viprJSONKeyString returns key as a string, sharing one constant for each key that certificates
+// repeat millions of times, such as the num and den of every rational, so decoding a dense row
+// does not allocate a string per key; other keys are copied.
+func viprJSONKeyString(key []byte) string {
+	switch string(key) {
+	case "num":
+		return "num"
+	case "den":
+		return "den"
+	case "coeffs":
+		return "coeffs"
+	case "sense":
+		return "sense"
+	case "rhs":
+		return "rhs"
+	case "terms":
+		return "terms"
+	case "col":
+		return "col"
+	case "coeff":
+		return "coeff"
+	case "val":
+		return "val"
+	case "rule":
+		return "rule"
+	case "refs":
+		return "refs"
+	case "ref":
+		return "ref"
+	case "mult":
+		return "mult"
+	case "con":
+		return "con"
+	case "id":
+		return "id"
+	}
+	return string(key)
+}
+
 func viprScanObjectPoll(raw viprRawJSON, pl *viprPoller, onField func(key string, val viprRawJSON) bool) bool {
-	t, ok := trimVIPRJSONPoll(raw, pl)
-	if !ok || len(t) == 0 || t[0] != '{' {
+	t := raw
+	i, ok := openVIPRJSONComposite(t, '{')
+	if !ok {
 		return false
 	}
-	i := skipVIPRJSONWS(t, 1)
+	i = skipVIPRJSONWS(t, i)
 	if i < len(t) && t[i] == '}' {
-		return true
+		return skipVIPRJSONWS(t, i+1) == len(t)
 	}
-	seen := make(map[string]struct{})
+	var smallKeys [viprSmallObjectKeys][]byte
+	keys := smallKeys[:0]
+	var seen map[string]struct{}
 	for {
-		key, next, okK := scanVIPRJSONString(t, i)
+		keyBytes, next, okK := scanVIPRJSONStringBytes(t, i)
 		if !okK {
 			return false
 		}
-		if _, dup := seen[key]; dup {
-			return false
+		if seen != nil {
+			if _, dup := seen[string(keyBytes)]; dup {
+				return false
+			}
+			seen[string(keyBytes)] = struct{}{}
+		} else {
+			for _, k := range keys {
+				if bytes.Equal(k, keyBytes) {
+					return false
+				}
+			}
+			if len(keys) < viprSmallObjectKeys {
+				keys = append(keys, keyBytes)
+			} else {
+				seen = make(map[string]struct{}, 2*viprSmallObjectKeys)
+				for _, k := range keys {
+					seen[string(k)] = struct{}{}
+				}
+				seen[string(keyBytes)] = struct{}{}
+			}
 		}
-		seen[key] = struct{}{}
+		key := viprJSONKeyString(keyBytes)
 		i = skipVIPRJSONWS(t, next)
 		if i >= len(t) || t[i] != ':' {
 			return false
@@ -556,7 +685,7 @@ func viprScanObjectPoll(raw viprRawJSON, pl *viprPoller, onField func(key string
 			return false
 		}
 		if t[i] == '}' {
-			return true
+			return skipVIPRJSONWS(t, i+1) == len(t)
 		}
 		if t[i] != ',' {
 			return false
