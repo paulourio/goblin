@@ -644,13 +644,13 @@ def helperWithString : String := "-- theorem notAComment"
 	if inv.LeanGoblinFiles != 17 || inv.LeanAppsFiles != 9 || inv.LeanTotalFiles != 26 {
 		t.Fatalf("unexpected Lean file counts: goblin=%d apps=%d total=%d", inv.LeanGoblinFiles, inv.LeanAppsFiles, inv.LeanTotalFiles)
 	}
-	if inv.LeanGoblinLOC != 53334 || inv.LeanAppsLOC != 3027 || inv.LeanTotalLOC != 56361 {
+	if inv.LeanGoblinLOC != 53453 || inv.LeanAppsLOC != 3027 || inv.LeanTotalLOC != 56480 {
 		t.Fatalf("unexpected Lean LOC: goblin=%d apps=%d total=%d", inv.LeanGoblinLOC, inv.LeanAppsLOC, inv.LeanTotalLOC)
 	}
-	if inv.LeanGoblinAuthored != 1382 || inv.LeanGoblinPublic != 630 || inv.LeanGoblinPrivate != 752 || inv.LeanAppsAuthored != 2 || inv.LeanTotalAuthored != 1384 {
+	if inv.LeanGoblinAuthored != 1389 || inv.LeanGoblinPublic != 634 || inv.LeanGoblinPrivate != 755 || inv.LeanAppsAuthored != 2 || inv.LeanTotalAuthored != 1391 {
 		t.Fatalf("unexpected authored theorem counts: %+v", inv)
 	}
-	if inv.LeanGoblinKernel != 6014 || inv.LeanAppsKernel != 44 || inv.LeanTotalKernel != 6058 || inv.AxiomLocks != 230 {
+	if inv.LeanGoblinKernel != 6021 || inv.LeanAppsKernel != 44 || inv.LeanTotalKernel != 6065 || inv.AxiomLocks != 233 {
 		t.Fatalf("unexpected kernel/lock counts: kernel=(%d+%d=%d) locks=%d",
 			inv.LeanGoblinKernel, inv.LeanAppsKernel, inv.LeanTotalKernel, inv.AxiomLocks)
 	}

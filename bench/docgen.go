@@ -2643,7 +2643,7 @@ var leanKernelTheoremCounts = map[string]int{
 	"GoblinFormal.Common.Basic": 98,
 	"GoblinFormal.Common.Json":  188,
 	"GoblinFormal.Track1":       110,
-	"GoblinFormal.Track1B":      171,
+	"GoblinFormal.Track1B":      178,
 	"GoblinFormal.Track2A":      314,
 	"GoblinFormal.Track2B":      97,
 	"GoblinFormal.Track2C":      334,

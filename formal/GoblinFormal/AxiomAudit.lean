@@ -164,6 +164,18 @@ import GoblinFormal.Track5E
 #guard_msgs in
 #print axioms GoblinFormal.Track1B.mad_milp_epigraph_sound
 
+/-- info: 'GoblinFormal.Track1B.groupObjRounded_le_at_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.groupObjRounded_le_at_step
+
+/-- info: 'GoblinFormal.Track1B.directStepMADObj_le_totalMADObj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.directStepMADObj_le_totalMADObj
+
+/-- info: 'GoblinFormal.Track1B.direct_step_optimal_of_checkMADOptimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track1B.direct_step_optimal_of_checkMADOptimal
+
 /-- info: 'GoblinFormal.Track1.safe_objective_within_tol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms GoblinFormal.Track1.safe_objective_within_tol

@@ -1899,7 +1899,7 @@ theorem checkMADOptimal_sound (inst : MADInstance) (cert : MADCert inst) (obj : 
 /-! ### 6. Lower Bound on the Algebraic MILP Epigraph Formulation (`mad_detect.go`) -/
 
 /-- Algebraic MILP epigraph feasibility for the standard L1/MAD formulation detected by
-    `mad_detect.go`; the direct-step formulation (`m_g = B n_g`, no `r_g`) has no model here. -/
+    `mad_detect.go`; section 7 covers the direct-step formulation (`m_g = B n_g`, no `r_g`). -/
 structure MADMILPFeasible (inst : MADInstance)
     (assign : Fin inst.numItems → Fin inst.numGroups)
     (x : Fin inst.numGroups → Fin inst.numItems → Rat)
@@ -1991,5 +1991,112 @@ theorem mad_milp_epigraph_sound (inst : MADInstance) (cert : MADCert inst) (obj 
         rw [Rat.sub_eq_add_neg, Rat.sub_eq_add_neg, Rat.neg_add, Rat.neg_neg, Rat.add_comm]
       rwa [heq] at hneg
     · exact hfeas.r_pos hrnd g
+
+/-! ### 7. Direct-Step Models (`m_g = B n_g`, no `r_g`) -/
+
+/-- Direct-step MAD objective `∑_g ∑_t |y_t(g) - B n_g|`: the levels are substituted by
+    `m_g = B n_g` and the rounding penalty is dropped. -/
+def directStepMADObj (inst : MADInstance)
+    (assign : Fin inst.numItems → Fin inst.numGroups)
+    (steps : Fin inst.numGroups → Int) : Rat :=
+  finSum inst.numGroups (fun g =>
+    groupObjUnrounded inst.numPeriods (groupSeries inst g (fun i => assign i == g))
+      (inst.step * (steps g : Rat)))
+
+private theorem rat_abs_add_le (a b : Rat) : (a + b).abs ≤ a.abs + b.abs := by
+  apply rat_abs_le_iff.mpr
+  constructor
+  · rw [Rat.neg_add]
+    exact rat_add_le_add (rat_neg_abs_le a) (rat_neg_abs_le b)
+  · exact rat_add_le_add (rat_le_abs a) (rat_le_abs b)
+
+private theorem rat_abs_sub_le_sub_add (y m p : Rat) :
+    (y - p).abs ≤ (y - m).abs + (m - p).abs := by
+  have h : y - p = (y - m) + (m - p) := by
+    rw [Rat.sub_eq_add_neg, Rat.sub_eq_add_neg, Rat.sub_eq_add_neg, Rat.add_assoc,
+      ← Rat.add_assoc (-m) m (-p), Rat.neg_add_cancel, Rat.zero_add]
+  rw [h]
+  exact rat_abs_add_le _ _
+
+private theorem rat_abs_sub_self (a : Rat) : (a - a).abs = 0 := by
+  rw [Rat.sub_self, Rat.abs_of_nonneg Rat.le_refl]
+
+/-- For a fixed step count `n`, a rounding weight `w_r ≥ T` makes the level `m = B n` minimize
+    the rounded group objective: moving the level by `d` lowers `∑_t |y_t - m|` by at most `T|d|`
+    and raises the penalty by `w_r |d|`. -/
+theorem groupObjRounded_le_at_step {T : Nat} (y : Fin T → Rat) (step wr m : Rat) (n : Int)
+    (hw : (T : Rat) ≤ wr) :
+    groupObjRounded T y step wr (step * (n : Rat)) n ≤ groupObjRounded T y step wr m n := by
+  unfold groupObjRounded
+  rw [rat_abs_sub_self, Rat.mul_zero, Rat.add_zero]
+  have hsum : finSum T (fun t => (y t - step * (n : Rat)).abs) ≤
+      finSum T (fun t => (y t - m).abs + (m - step * (n : Rat)).abs) :=
+    finSum_le_finSum (fun t => rat_abs_sub_le_sub_add (y t) m (step * (n : Rat)))
+  rw [finSum_add, finSum_const] at hsum
+  apply Rat.le_trans hsum
+  exact rat_add_le_add Rat.le_refl (Rat.mul_le_mul_of_nonneg_right hw Rat.abs_nonneg)
+
+/-- On the step lattice `m_g = B n_g`, the rounded MAD objective equals the direct-step one. -/
+theorem totalMADObj_at_steps (inst : MADInstance) (hr : inst.rounded = true)
+    (assign : Fin inst.numItems → Fin inst.numGroups) (steps : Fin inst.numGroups → Int) :
+    totalMADObj inst assign (fun g => inst.step * (steps g : Rat)) steps =
+      directStepMADObj inst assign steps := by
+  unfold totalMADObj directStepMADObj
+  apply finSum_congr
+  intro g
+  unfold groupObj
+  rw [hr]
+  simp only [↓reduceIte]
+  unfold groupObjRounded groupObjUnrounded
+  rw [rat_abs_sub_self, Rat.mul_zero, Rat.add_zero]
+
+/-- With `w_r ≥ T`, every rounded MAD point is no better than its direct-step point. -/
+theorem directStepMADObj_le_totalMADObj (inst : MADInstance) (hr : inst.rounded = true)
+    (hw : (inst.numPeriods : Rat) ≤ inst.roundWeight)
+    (assign : Fin inst.numItems → Fin inst.numGroups)
+    (levels : Fin inst.numGroups → Rat) (steps : Fin inst.numGroups → Int) :
+    directStepMADObj inst assign steps ≤ totalMADObj inst assign levels steps := by
+  rw [← totalMADObj_at_steps inst hr]
+  unfold totalMADObj
+  apply finSum_le_finSum
+  intro g
+  unfold groupObj
+  rw [hr]
+  simp only [↓reduceIte]
+  exact groupObjRounded_le_at_step _ _ _ _ _ hw
+
+/-- Direct-step soundness of `checkMADOptimal`. Encode a direct-step model as a rounded instance
+    with `B ≥ 0`, `nMin ≥ 0`, and `w_r ≥ T`. If the checker accepts a certificate, then the
+    certificate's assignment and step counts are an optimal direct-step solution: their
+    direct-step objective is `obj`, and `obj` is at most the direct-step objective of every valid
+    assignment and step vector. -/
+theorem direct_step_optimal_of_checkMADOptimal (inst : MADInstance) (cert : MADCert inst)
+    (obj : Rat) (hok : checkMADOptimal inst cert = .ok obj) (hr : inst.rounded = true)
+    (hstep : 0 ≤ inst.step) (hnMin : 0 ≤ inst.nMin)
+    (hw : (inst.numPeriods : Rat) ≤ inst.roundWeight) :
+    ValidMADAssignment inst cert.assign ∧
+    (∀ g, inst.nMin ≤ cert.steps g) ∧
+    directStepMADObj inst cert.assign cert.steps = obj ∧
+    ∀ (assign' : Fin inst.numItems → Fin inst.numGroups) (steps' : Fin inst.numGroups → Int),
+      ValidMADAssignment inst assign' →
+      (∀ g, inst.nMin ≤ steps' g) →
+      obj ≤ directStepMADObj inst assign' steps' := by
+  rcases checkMADOptimal_sound inst cert obj hok with ⟨hA, hLS, hTot, _, _, hopt⟩
+  have hlower : ∀ (assign' : Fin inst.numItems → Fin inst.numGroups)
+      (steps' : Fin inst.numGroups → Int),
+      ValidMADAssignment inst assign' → (∀ g, inst.nMin ≤ steps' g) →
+      obj ≤ directStepMADObj inst assign' steps' := by
+    intro assign' steps' hA' hS'
+    rw [← totalMADObj_at_steps inst hr]
+    apply hopt assign' _ steps' hA'
+    refine ⟨fun g => ?_, fun _ => hS'⟩
+    have hn : (0 : Int) ≤ steps' g := Int.le_trans hnMin (hS' g)
+    exact Rat.mul_nonneg hstep (by exact_mod_cast hn)
+  have hsteps : ∀ g, inst.nMin ≤ cert.steps g := hLS.2 hr
+  refine ⟨hA, hsteps, ?_, hlower⟩
+  apply Rat.le_antisymm
+  · rw [← hTot]
+    exact directStepMADObj_le_totalMADObj inst hr hw cert.assign cert.levels cert.steps
+  · exact hlower cert.assign cert.steps hA hsteps
 
 end GoblinFormal.Track1B

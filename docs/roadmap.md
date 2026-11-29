@@ -9,7 +9,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
-| R16 | P2 | Cover certified direct-step MAD results in Track 1B | Formal verification |
 | R17 | P2 | Bound default `WithCBC` searches and report the node count the limit uses | CBC backend |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
@@ -92,13 +91,6 @@ The default and certified cut pipelines overlap in two families. Cover cuts exis
 
 - **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
 - **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
-
-### R16. Direct-Step Coverage in Track 1B
-
-Certified mode accepts direct-step MAD models, which substitute $m_g = B n_g$ and drop $r_g$. The function `reconstructExactMADPrimalRat` (`certified.go:4688`) treats them like rounded models whose penalty weight is at least the number of periods $T$. That weight forces every level onto a multiple of the step, so both forms share their optimum, but no Lean statement says so. The Lean `MADInstance` has no direct-step case, and no Track 1B or MAD fuzz test mentions direct-step models, so only Go code checks certified direct-step results. The theorem `mad_milp_epigraph_sound` also proves one inequality only: every feasible point of the standard epigraph MILP has objective at least the certified optimum.
-
-- **Next step**: export direct-step models to `mad-check` encoded as rounded models with weight $T$, prove in Lean that a weight of at least $T$ pins each level to a multiple of the step, and add direct-step models to `formal_track1b_test.go`. Prove the reverse MILP inequality only if the docs need to claim equivalence.
-- **Done when**: certified direct-step results pass through `mad-check` in the Track 1B tests, backed by the Lean lemma.
 
 ### R17. CBC Node Limit and Node Counts
 

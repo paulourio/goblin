@@ -1,6 +1,7 @@
 package goblin_test
 
 import (
+	"fmt"
 	"math"
 	"math/big"
 	"os"
@@ -97,6 +98,16 @@ func TestFormalTrack1B_MADCheck(t *testing.T) {
 				},
 			},
 			{
+				name: "direct_step_wr_eq_T",
+				prob: mad.Problem{
+					Groups:      2,
+					Baselines:   [][]float64{{1, 4, 9, 2}, {3, 3, 8, 0}},
+					Items:       [][]float64{{2, 1, 0, 3}, {0, 2, 5, 1}, {1, 1, 1, 1}},
+					Step:        1.5,
+					RoundWeight: 4,
+				},
+			},
+			{
 				name: "designated_bijective_no_baselines",
 				prob: mad.Problem{
 					Groups:          3,
@@ -159,7 +170,13 @@ func TestFormalTrack1B_MADCheck(t *testing.T) {
 						cwAuto.Objective.RatString(), cwAuto.BestBound.RatString(), leanMADObj.RatString())
 				}
 
-				// 3. Cross-check against pure Branch-and-Cut + VIPRTrace verified by Lean vipr-check.
+				// 3. A weight of at least T makes bench.BuildMADModel emit the direct-step form, whose
+				// certified solution must pass mad-check on its own.
+				if tc.prob.Step > 0 && tc.prob.RoundWeight >= float64(madPeriods(tc.prob)) {
+					checkDirectStepThroughMADCheck(t, tc.name, tc.prob, p, resAuto, leanMADObj)
+				}
+
+				// 4. Cross-check against pure Branch-and-Cut + VIPRTrace verified by Lean vipr-check.
 				if tc.name == "ten_pow_14_tie_stress" {
 					// 1e14 conditioning exercises exact dyadic MAD precision beyond float64 LP tolerances.
 					return
@@ -275,4 +292,47 @@ func TestFormalTrack1B_MADCheck(t *testing.T) {
 			})
 		}
 	})
+}
+
+func madPeriods(prob mad.Problem) int {
+	if prob.Baselines != nil {
+		return len(prob.Baselines[0])
+	}
+	return len(prob.Items[0])
+}
+
+// checkDirectStepThroughMADCheck sends the certified solution of a direct-step MILP, which
+// substitutes m_g = B n_g and has no r_g columns, to mad-check as a rounded instance with the same
+// weight. The Lean theorem direct_step_optimal_of_checkMADOptimal makes an accepted certificate an
+// optimal direct-step solution whenever the weight is at least the number of periods.
+func checkDirectStepThroughMADCheck(t *testing.T, tag string, prob mad.Problem, p *gb.CompiledProblem, res gb.Result, want *big.Rat) {
+	t.Helper()
+	groups := prob.Groups
+	if prob.Baselines != nil {
+		groups = len(prob.Baselines)
+	}
+	direct := mad.Result{Assignment: make([]int, len(prob.Items)), Steps: make([]int64, groups), BestBound: 0}
+	stepCols := 0
+	for j := range p.NumVars() {
+		name := p.VarName(j)
+		var g, i int
+		if strings.HasPrefix(name, "m_") || strings.HasPrefix(name, "r_") {
+			t.Fatalf("[%s] model has column %s, want the direct-step form", tag, name)
+		}
+		if _, err := fmt.Sscanf(name, "x_%d_%d", &g, &i); err == nil {
+			if math.Round(res.Values[j]) == 1 {
+				direct.Assignment[i] = g
+			}
+		} else if _, err := fmt.Sscanf(name, "n_%d", &g); err == nil {
+			direct.Steps[g] = int64(math.Round(res.Values[j]))
+			stepCols++
+		}
+	}
+	if stepCols != groups {
+		t.Fatalf("[%s] found %d step columns, want %d", tag, stepCols, groups)
+	}
+	got := verifyFormalMADResult(t, tag+"/direct_step_mad_check", prob, direct, "optimal")
+	if got.Cmp(want) != 0 {
+		t.Fatalf("[%s] direct-step mad-check optimum %s != mad-check optimum %s", tag, got.RatString(), want.RatString())
+	}
 }
