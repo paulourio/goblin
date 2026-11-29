@@ -2533,3 +2533,61 @@ func verifySerializedLPPayloadMatchesProblem(p *CompiledProblem, payload []byte)
 func VerifySerializedLPPayloadMatchesProblemForTest(p *CompiledProblem, payload []byte) error {
 	return verifySerializedLPPayloadMatchesProblem(p, payload)
 }
+
+// FloatLPForTest returns p unchanged when its exact data equal its float64 data, and otherwise a
+// copy of p without the exact record. Default mode solves the float64 data, which differ from the
+// exact data when folding an expression constant into a right-hand side or summing duplicate
+// terms rounds, so an exact check of a default-mode result must read the copy.
+func FloatLPForTest(p *CompiledProblem) *CompiledProblem {
+	if p == nil || p.exactOrig == nil || exactDataEqualFloat(p) {
+		return p
+	}
+	cp := *p
+	cp.exactOrig = nil
+	cp.lazy = nil
+	return &cp
+}
+
+// exactDataEqualFloat reports whether every right-hand side, row coefficient, bound, and
+// objective coefficient of p has the exact value of its float64 counterpart.
+func exactDataEqualFloat(p *CompiledProblem) bool {
+	eq := func(r *big.Rat, f float64) bool {
+		fr, ok := exactRatFromFloat(f)
+		return ok && r != nil && r.Cmp(fr) == 0
+	}
+	for i := range p.numConstraints {
+		rhs, ok := exactRowRHSRat(p, i)
+		if !ok || !eq(rhs, p.rowRHS[i]) {
+			return false
+		}
+		cols, vals, ok := exactCanonicalRowTermsRat(p, i)
+		st, en := p.rowPtr[i], p.rowPtr[i+1]
+		if !ok || len(cols) != en-st {
+			return false
+		}
+		for k, c := range cols {
+			if c != p.colIdx[st+k] || !eq(vals[k], p.rowVal[st+k]) {
+				return false
+			}
+		}
+	}
+	for j := range p.numVars {
+		hasLB, lb, okLB := exactVarLBRat(p, j)
+		hasUB, ub, okUB := exactVarUBRat(p, j)
+		if !okLB || !okUB || hasLB == math.IsInf(p.varLB[j], -1) || hasUB == math.IsInf(p.varUB[j], 1) ||
+			(hasLB && !eq(lb, p.varLB[j])) || (hasUB && !eq(ub, p.varUB[j])) {
+			return false
+		}
+	}
+	obj, ok := exactMinObjVecRat(p)
+	if !ok {
+		return false
+	}
+	for j := range p.numVars {
+		if !eq(obj[j], p.objMin[j]) {
+			return false
+		}
+	}
+	c, ok := exactObjConstMinRat(p)
+	return ok && eq(c, p.objConstMinVal)
+}

@@ -1269,6 +1269,9 @@ func checkFormalLPResult(
 	if p == nil {
 		return fmt.Errorf("[%s] nil CompiledProblem", label)
 	}
+	// An LPSolver solves the float64 data, so check its result against them even where folding
+	// the model's constants rounded and the exact model is a different LP.
+	p = gb.FloatLPForTest(p)
 	if res.Status == gb.StatusNumericalError {
 		return certifySubTolLPNumericalError(tb, label, p, res.Iterations, len(res.Primal))
 	}
@@ -1394,6 +1397,8 @@ func checkFormalPresolvedLPResult(
 	if p == nil {
 		return fmt.Errorf("[%s] nil CompiledProblem", label)
 	}
+	// Default mode presolves and solves the float64 data; see checkFormalLPResult.
+	p = gb.FloatLPForTest(p)
 	if resPre.Status == gb.StatusNumericalError {
 		return certifySubTolLPNumericalError(tb, label, p, resPre.Iterations, len(resPre.Values))
 	}
