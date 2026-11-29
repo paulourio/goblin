@@ -1000,7 +1000,8 @@ func assertGeneralCBCDiffEquivalence(t *testing.T, tag string, p *gb.CompiledPro
 	if cbcOK {
 		if resGo.Status == gb.StatusOptimal && resCBC.Status == gb.StatusOptimal {
 			tol := 1e-5 * max(1.0, max(math.Abs(resGo.Objective), math.Abs(resCBC.Objective)))
-			if math.Abs(resGo.Objective-resCBC.Objective) > tol {
+			if math.Abs(resGo.Objective-resCBC.Objective) > tol &&
+				!goOptimumIsCertified(t, p, resGo, tol) && !optimumGapIsToleranceArtifact(p, resGo, resCBC) {
 				t.Fatalf("[%s] optimal objective mismatch: go=%.10g vs cbc=%.10g (tol=%.2e)",
 					tag, resGo.Objective, resCBC.Objective, tol)
 			}
@@ -1052,6 +1053,20 @@ func assertGeneralCBCDiffEquivalence(t *testing.T, tag string, p *gb.CompiledPro
 		if resGo.Status != resCBC.Status {
 			if p.IsMIP() && resGo.Status == gb.StatusOptimal && !isExactRatMIPFeasible(p, resGo.Values) {
 				return
+			}
+			// CBC reports some feasible MIPs with free integer columns as infeasible. A Go optimum
+			// that reaches this point satisfies the model in exact rational arithmetic, which
+			// disproves the CBC verdict; a Go unbounded verdict must survive the certified engine.
+			if p.IsMIP() && resCBC.Status == gb.StatusInfeasible {
+				if resGo.Status == gb.StatusOptimal {
+					return
+				}
+				if resGo.Status == gb.StatusUnbounded {
+					certRes, certErr := gb.SolveCompiled(t.Context(), p, gb.WithPureGo(), gb.WithCertified(true), gb.WithTimeLimit(2*time.Second))
+					if certErr == nil && certRes.Status == gb.StatusUnbounded {
+						return
+					}
+				}
 			}
 			t.Fatalf("[%s] standard-scaled CBC parity status mismatch: go=%v (obj=%.10g) vs cbc=%v (obj=%.10g)",
 				tag, resGo.Status, resGo.Objective, resCBC.Status, resCBC.Objective)
@@ -1372,4 +1387,32 @@ func FuzzCBCLPSolverIncremental(f *testing.F) {
 			}
 		}
 	})
+}
+
+// goOptimumIsCertified reports whether the Go optimum is provably right, so a CBC disagreement
+// is a CBC error: the certified engine, which checks an exact rational witness and dual bound,
+// proves the same objective optimal. CBC stops short of that optimum on some models, and on
+// others it beats it through a row violated within its feasibility tolerance. The float Go point
+// itself need not pass an exact check, since a continuous column in an equality row often takes
+// a rational value that float64 cannot represent.
+func goOptimumIsCertified(t *testing.T, p *gb.CompiledProblem, resGo gb.Result, tol float64) bool {
+	t.Helper()
+	if !p.IsMIP() {
+		return false
+	}
+	certRes, certErr := gb.SolveCompiled(t.Context(), p, gb.WithPureGo(), gb.WithCertified(true), gb.WithTimeLimit(2*time.Second))
+	return certErr == nil && certRes.Status == gb.StatusOptimal && math.Abs(certRes.Objective-resGo.Objective) <= tol
+}
+
+// optimumGapIsToleranceArtifact reports whether two optimal objectives differ only because the
+// solver with the better objective used a point that satisfies the model within its feasibility
+// tolerance but not exactly, while the other solver's point satisfies it exactly. The general
+// generator builds rows such as 1e-8*x0 + x1 <= 0 with x0 in [0, 10]: x0 = 10 misses the row by
+// 1e-7, inside the tolerance, and moves the objective far from the exact optimum.
+func optimumGapIsToleranceArtifact(p *gb.CompiledProblem, resGo, resCBC gb.Result) bool {
+	better, worse := resGo, resCBC
+	if (p.Sense() == gb.Minimize) == (resCBC.Objective < resGo.Objective) {
+		better, worse = resCBC, resGo
+	}
+	return !isExactRatMIPFeasible(p, better.Values) && isExactRatMIPFeasible(p, worse.Values)
 }
