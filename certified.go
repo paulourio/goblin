@@ -329,51 +329,57 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 			mipWit = &lpCertWitness{unbounded: certUnb, hasUnbounded: okUnb}
 		}
 
+		var verdict *certMIPVerdict
 		if execOpt.EnablePresolve && !stop.canceled() &&
-			res.Status != StatusTimeLimit && res.Status != StatusNodeLimit && res.Status != StatusIterationLimit &&
-			retryWithoutPresolve(verifyCertifiedMIP(stop, p, trace, mipWit, res, opt, true)) {
-			noPreOpt := execOpt
-			noPreOpt.EnablePresolve = false
-			canRetry := true
-			if noPreOpt.MaxIter > 0 {
-				if rem := noPreOpt.MaxIter - res.Iterations; rem > 0 {
-					noPreOpt.MaxIter = rem
-				} else {
-					canRetry = false
-				}
-			}
-			if noPreOpt.MaxNodes > 0 {
-				if remNodes := noPreOpt.MaxNodes - res.Nodes; remNodes > 0 {
-					noPreOpt.MaxNodes = remNodes
-				} else {
-					canRetry = false
-				}
-			}
-			if canRetry {
-				prevNodes, prevIters := res.Nodes, res.Iterations
-				trace.reset(p)
-				mipWit = nil
-				res = solveCompensatedEngine(ctx, p, noPreOpt, opt.Backend, start, deadline, done)
-				if ctx != nil {
-					if err := ctx.Err(); err != nil {
-						return Result{}, err
+			res.Status != StatusTimeLimit && res.Status != StatusNodeLimit && res.Status != StatusIterationLimit {
+			cw, errV := verifyCertifiedMIPDetail(stop, p, trace, mipWit, res, opt, true)
+			verdict = &certMIPVerdict{cw: cw, err: errV}
+			if retryWithoutPresolve(errV) {
+				noPreOpt := execOpt
+				noPreOpt.EnablePresolve = false
+				canRetry := true
+				if noPreOpt.MaxIter > 0 {
+					if rem := noPreOpt.MaxIter - res.Iterations; rem > 0 {
+						noPreOpt.MaxIter = rem
+					} else {
+						canRetry = false
 					}
 				}
-				res.Nodes += prevNodes
-				res.Iterations += prevIters
-				switch res.Status {
-				case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
-					polishMIPResultFromTrace(stop, p, trace, &res)
-				case StatusInfeasible:
-					scrubNonFiniteRootBounds(&res)
-				case StatusUnbounded:
-					scrubNonFiniteRootBounds(&res)
-					certUnb, okUnb := extractUnboundedCertificateStop(stop, p, nil, res.Values)
-					mipWit = &lpCertWitness{unbounded: certUnb, hasUnbounded: okUnb}
+				if noPreOpt.MaxNodes > 0 {
+					if remNodes := noPreOpt.MaxNodes - res.Nodes; remNodes > 0 {
+						noPreOpt.MaxNodes = remNodes
+					} else {
+						canRetry = false
+					}
+				}
+				if canRetry {
+					// The retry changes the trace and the result, so finalize checks them again.
+					verdict = nil
+					prevNodes, prevIters := res.Nodes, res.Iterations
+					trace.reset(p)
+					mipWit = nil
+					res = solveCompensatedEngine(ctx, p, noPreOpt, opt.Backend, start, deadline, done)
+					if ctx != nil {
+						if err := ctx.Err(); err != nil {
+							return Result{}, err
+						}
+					}
+					res.Nodes += prevNodes
+					res.Iterations += prevIters
+					switch res.Status {
+					case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
+						polishMIPResultFromTrace(stop, p, trace, &res)
+					case StatusInfeasible:
+						scrubNonFiniteRootBounds(&res)
+					case StatusUnbounded:
+						scrubNonFiniteRootBounds(&res)
+						certUnb, okUnb := extractUnboundedCertificateStop(stop, p, nil, res.Values)
+						mipWit = &lpCertWitness{unbounded: certUnb, hasUnbounded: okUnb}
+					}
 				}
 			}
 		}
-		return finalizeCertifiedSolve(ctx, p, opt, trace, mipWit, res, start)
+		return finalizeCertifiedSolveWith(ctx, p, opt, trace, mipWit, res, start, verdict)
 	}
 
 	var res Result
@@ -425,6 +431,13 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 	return finalizeCertifiedSolve(ctx, p, opt, trace, lpWit, res, start)
 }
 
+// certMIPVerdict holds a finished check of a certified MILP result, so finalizeCertifiedSolveWith
+// can skip a second check of the same trace and result.
+type certMIPVerdict struct {
+	cw  CertifiedWitness
+	err error
+}
+
 func finalizeCertifiedSolve(
 	ctx context.Context,
 	p *CompiledProblem,
@@ -434,6 +447,24 @@ func finalizeCertifiedSolve(
 	res Result,
 	start time.Time,
 ) (Result, error) {
+	return finalizeCertifiedSolveWith(ctx, p, opt, trace, wit, res, start, nil)
+}
+
+// finalizeCertifiedSolveWith checks a certified result and builds what the caller receives. A
+// non-nil verdict is the check that solveCertified already ran on exactly this trace and result,
+// and replaces the MILP check here. The check is deterministic, so the second run could only
+// repeat the verdict: about 11 s on t3_mad_g4_i1000. A fault-injection hook voids the verdict,
+// since it may change the trace or the result first.
+func finalizeCertifiedSolveWith(
+	ctx context.Context,
+	p *CompiledProblem,
+	opt Options,
+	trace *VIPRTrace,
+	wit *lpCertWitness,
+	res Result,
+	start time.Time,
+	verdict *certMIPVerdict,
+) (Result, error) {
 	backend := res.Backend
 	if ctx != nil {
 		if err := ctx.Err(); err != nil {
@@ -441,12 +472,19 @@ func finalizeCertifiedSolve(
 		}
 		if fn, ok := ctx.Value(goblinCertFaultKey{}).(goblinCertFaultFunc); ok && fn != nil {
 			fn(p, trace, wit, &res)
+			verdict = nil
 		}
 	}
 
 	stop := certifiedSolveStop(ctx, opt, start)
 	if p.isMIP {
-		cw, err := verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, true)
+		var cw CertifiedWitness
+		var err error
+		if verdict != nil {
+			cw, err = verdict.cw, verdict.err
+		} else {
+			cw, err = verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, true)
+		}
 		if errors.Is(err, errCertStopped) {
 			return certifiedStoppedResult(ctx, p, opt, res, backend, start)
 		}
