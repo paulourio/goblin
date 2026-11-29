@@ -14,6 +14,10 @@ const (
 	defaultExactPolishMaxBits     = 4096
 	exactNumericalFallbackMaxRows = 64
 	exactNumericalFallbackMaxVars = 128
+	// exactAnchorMaxNodes caps the branch-and-bound search for a feasible anchor point when the
+	// exactStop sets no node budget. A search that finds no point within the cap returns no
+	// anchor, so it never runs to the deadline on a model whose feasibility it cannot settle.
+	exactAnchorMaxNodes = 50_000
 )
 
 // ExactLPSolution holds an exact rational basic primal-dual solution over Q.
@@ -3673,6 +3677,7 @@ func findExactMIPFeasibleAnchorWithRay(stop exactStop, p *CompiledProblem, rayMI
 	opt.EnablePresolve = false
 	opt.Workers = 1
 	opt.AbsGapTol = math.Inf(1)
+	opt.MaxNodes = exactAnchorMaxNodes
 	if stop.maxMIPNodes > 0 {
 		opt.MaxNodes = stop.maxMIPNodes
 	}

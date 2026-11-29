@@ -298,9 +298,6 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 		}
 		execOpt.Workers = 1
 		if opt.Backend == BackendCBC {
-			if opt.defaultMaxNodesUsed {
-				execOpt.MaxNodes = 0
-			}
 			if opt.defaultCutPassesUsed {
 				execOpt.MaxCutPasses = 30
 			}

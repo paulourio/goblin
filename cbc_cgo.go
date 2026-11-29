@@ -280,7 +280,7 @@ func remainingCBCMIPBudget(opt Options, usedNodes, usedIters int) (remOpt Option
 		}
 		remOpt.MaxIter = rem
 	}
-	if !opt.defaultMaxNodesUsed && opt.MaxNodes > 0 {
+	if opt.MaxNodes > 0 {
 		remNodes := opt.MaxNodes - usedNodes
 		if remNodes <= 0 {
 			return remOpt, StatusNodeLimit
@@ -779,7 +779,7 @@ func solveCBCMIP(ctx context.Context, p *CompiledProblem, cbc *cbcMatrixData, op
 		cutPasses = cbcDefaultCutPasses
 	}
 	maxNodes := opt.MaxNodes
-	if opt.defaultMaxNodesUsed || maxNodes <= 0 {
+	if maxNodes <= 0 {
 		maxNodes = -1
 	}
 

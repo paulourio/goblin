@@ -9,7 +9,7 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
-| R17 | P2 | Bound default `WithCBC` searches and report the node count the limit uses | CBC backend |
+| R17 | P2 | Report the CBC node count that its node limit applies to | CBC backend |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
@@ -60,7 +60,7 @@ The second model:
 x0 and x2 free integers, x1 <= 4 integer
 ```
 
-In the first model, subtracting the third row from the first gives $2 x_2 = -2$, so $x_2 = -1$, and the third row then reads $2(x_1 - x_0) = 5$. In the second model, the first row gives $x_2 = 1 - x_1$, which turns the second row into $3(x_1 - x_0) = 4$. Each row alone passes the single-row GCD test in `hasInfeasibleIntegerEqRow` (`bab.go`), and branch-and-bound cannot exhaust the unbounded integer domain. Default mode stops at the node limit without an incumbent; certified mode with a 5 s limit stops at `TimeLimit`. Standalone CBC calls the first model unbounded because its LP relaxation is unbounded. The guard in `solveCBCMIP` (`cbc_cgo.go`) re-solves the relaxation and a zero-objective copy before it accepts that verdict, so `WithCBC` stops at a node or time limit instead, and the test fails once the guard is disabled. The random generator lives outside the repository, so the other three limit exits cannot be reproduced from the tree.
+In the first model, subtracting the third row from the first gives $2 x_2 = -2$, so $x_2 = -1$, and the third row then reads $2(x_1 - x_0) = 5$. In the second model, the first row gives $x_2 = 1 - x_1$, which turns the second row into $3(x_1 - x_0) = 4$. Each row alone passes the single-row GCD test in `hasInfeasibleIntegerEqRow` (`bab.go`), and branch-and-bound cannot exhaust the unbounded integer domain. Under a node limit the Go engine stops at that limit without an incumbent, and with default options it searches until the caller's time limit; certified mode with a 5 s limit stops at `TimeLimit`. Standalone CBC calls the first model unbounded because its LP relaxation is unbounded. The guard in `solveCBCMIP` (`cbc_cgo.go`) re-solves the relaxation and a zero-objective copy before it accepts that verdict, so `WithCBC` stops at a node or time limit instead, and the test fails once the guard is disabled. The random generator lives outside the repository, so the other three limit exits cannot be reproduced from the tree.
 
 - **Next step**: commit the free-integer generator as a differential test, so every limit exit reproduces from the tree. Then compute a Hermite normal form of the equality rows over integer columns during presolve and declare the model infeasible when the system has no integer solution. Extend Track 2A with a soundness proof for this multi-row test, and in certified mode emit the argument as Chvátal-Gomory steps that `vipr-check` replays.
 - **Done when**: both models return `StatusInfeasible` in default and certified mode.
@@ -92,12 +92,12 @@ The default and certified cut pipelines overlap in two families. Cover cuts exis
 - **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
 - **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
 
-### R17. CBC Node Limit and Node Counts
+### R17. CBC Node Counts at Node-Limit Exits
 
-With untouched defaults, the CBC backend searches without a node limit. The provenance notes in `docs/benchmarks.md` say so, while the option reference in `docs/modeling-and-formats.md` gives `DefaultOptions().MaxNodes = 50000` with no backend exception and the `WithCBC` godoc stays silent. Neither R5 model returns under `WithCBC()` with default options: both were still searching when a 30 s context deadline cancelled them. At node-limit exits, `Result.Nodes` under `WithCBC` also stays far below the limit. Limits of 500, 2,000, 10,000, and 50,000 nodes report 133, 258, 925, and 4,259 nodes on both R5 models, while the Go engine reports the limit itself.
+At node-limit exits, `Result.Nodes` under `WithCBC` stays far below the limit. Limits of 500, 2,000, 10,000, and 50,000 nodes report 133, 258, 925, and 4,259 nodes on both R5 models, while the Go engine reports the limit itself. The checkpoint telemetry shows the same gap: CBC stops `t3_mkp_200` at its 5,000-node cap after reporting at most 682 nodes.
 
-- **Next step**: state the CBC default in the `WithCBC` godoc and the option reference, or apply the 50,000-node default to CBC once the corpus shows that no family needs more nodes. Then trace which CBC node counter the C bridge reports and which counter the limit applies to, and report the limited one.
-- **Done when**: the API docs state the CBC node default, and `Result.Nodes` at a CBC node-limit exit reaches the limit.
+- **Next step**: trace which CBC node counter the C bridge reports and which counter the limit applies to, and report the limited one.
+- **Done when**: `Result.Nodes` at a CBC node-limit exit reaches the limit.
 
 ## P3: Cleanups
 

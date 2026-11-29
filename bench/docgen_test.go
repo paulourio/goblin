@@ -654,7 +654,7 @@ def helperWithString : String := "-- theorem notAComment"
 		t.Fatalf("unexpected kernel/lock counts: kernel=(%d+%d=%d) locks=%d",
 			inv.LeanGoblinKernel, inv.LeanAppsKernel, inv.LeanTotalKernel, inv.AxiomLocks)
 	}
-	if len(inv.ProdCertFiles) != 6 || inv.ProdCertLOC != 21306 {
+	if len(inv.ProdCertFiles) != 6 || inv.ProdCertLOC != 21308 {
 		t.Fatalf("unexpected prod cert files=%d loc=%d", len(inv.ProdCertFiles), inv.ProdCertLOC)
 	}
 	if len(inv.FormalTestFiles) != 22 || inv.TotalGoTestFiles != 32 {

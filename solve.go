@@ -55,9 +55,9 @@ func (b Backend) String() string {
 // Callers may configure Solve / SolveCompiled via functional constructors (such as
 // WithBackend, WithCBC, WithSIMD, WithTimeLimit) or pass a bulk struct in a single call.
 type Options struct {
-	// MaxNodes limits the number of explored branch-and-bound nodes, including any root
-	// sub-MIP nodes (default 50000; 0 = unlimited). Exceeding it returns StatusNodeLimit
-	// with a valid global bound.
+	// MaxNodes caps the branch-and-bound nodes the search visits, counting the nodes of the
+	// root sub-MIP heuristic (0, the default, sets no cap). Reaching it returns
+	// StatusNodeLimit with a valid global bound. WithMaxNodes explains how to size it.
 	MaxNodes int
 	// MaxCutPasses limits the number of root cut rounds (0 disables cutting).
 	MaxCutPasses int
@@ -98,7 +98,6 @@ type Options struct {
 
 	hasCutoff            bool
 	isSubMIP             bool
-	defaultMaxNodesUsed  bool
 	defaultCutPassesUsed bool
 	relGapTolSet         bool
 	absGapTolSet         bool
@@ -108,7 +107,6 @@ type Options struct {
 }
 
 const (
-	defaultMaxNodes        = 50000
 	defaultMaxCutPasses    = 12
 	defaultRelGapTol       = 1e-6
 	defaultAbsGapTol       = 1e-6
@@ -116,9 +114,9 @@ const (
 )
 
 // DefaultOptions returns the default solver settings (pure-Go backend, presolve, cuts,
-// and heuristics enabled, with MaxNodes = 50000 and MaxCutPasses = 12 on BackendGo;
-// pass WithMaxNodes(0) for an unlimited tree). Untouched BackendCBC defaults map MaxNodes
-// to unlimited and MaxCutPasses to 30 unless explicitly overridden.
+// and heuristics enabled, with no node, iteration, or time limit and MaxCutPasses = 12 on
+// BackendGo). Untouched BackendCBC defaults map MaxCutPasses to 30 unless explicitly
+// overridden.
 func DefaultOptions() Options {
 	return Options{
 		Backend:                   BackendGo,
@@ -126,11 +124,9 @@ func DefaultOptions() Options {
 		EnableCuts:                true,
 		EnableHeuristics:          true,
 		EnableCombinatorialSearch: true,
-		MaxNodes:                  defaultMaxNodes,
 		MaxCutPasses:              defaultMaxCutPasses,
 		RelGapTol:                 defaultRelGapTol,
 		AbsGapTol:                 defaultAbsGapTol,
-		defaultMaxNodesUsed:       true,
 		defaultCutPassesUsed:      true,
 	}
 }
@@ -187,7 +183,6 @@ func applyRootOptionsSlow(opts []Option) Options {
 func WithOptions(o Options) Option {
 	return func(cfg *Options) {
 		*cfg = o
-		cfg.defaultMaxNodesUsed = false
 		cfg.defaultCutPassesUsed = false
 		if o.RelGapTol != defaultRelGapTol {
 			cfg.relGapTolSet = true
@@ -248,12 +243,30 @@ func WithCombinatorialSearch(enabled bool) Option {
 	return func(cfg *Options) { cfg.EnableCombinatorialSearch = enabled }
 }
 
-// WithMaxNodes sets the maximum number of branch-and-bound nodes (0 = unlimited).
+// WithMaxNodes caps the branch-and-bound nodes the search visits (0, the default, sets no
+// cap). A node counts once its LP relaxation is solved; nodes pruned by bound when the
+// search selects them, and nodes still waiting in the queue, do not count. The cap also
+// covers the nodes of the root sub-MIP heuristic. Reaching it returns StatusNodeLimit
+// with the best incumbent and a valid global BestBound.
+//
+// A good cap depends on the model, because the cost of a node varies by orders of
+// magnitude. Each visited node re-solves an LP warm-started from its parent, so a model
+// with a few variables visits hundreds of thousands of nodes per second, while one with
+// thousands of variables may visit only a few. WithTimeLimit bounds wall time directly;
+// WithMaxNodes bounds effort identically on every machine, so repeated runs reproduce the
+// same search.
+//
+// Memory follows the open queue in plain solves, which keep only the bound changes of each
+// open node; a fast search that opens nodes faster than it closes them grows by a few
+// hundred bytes per node and can fill gigabytes within minutes. Under WithCertified(true)
+// or WithVIPRTrace, the certificate keeps the exact derivation of every visited node until
+// the final check, so memory grows with each node visited and costs far more per node; give
+// those solves a node or time limit. To size the cap for a model, solve it once under
+// WithTimeLimit, divide Result.Nodes by Result.SolveTime for its node rate, record the peak
+// memory of the process, and scale both to the budget. The section "Choosing a Node Limit"
+// in docs/modeling-and-formats.md lists measured rates and memory peaks.
 func WithMaxNodes(n int) Option {
-	return func(cfg *Options) {
-		cfg.MaxNodes = n
-		cfg.defaultMaxNodesUsed = false
-	}
+	return func(cfg *Options) { cfg.MaxNodes = n }
 }
 
 // WithMaxCutPasses sets the maximum number of root cutting-plane rounds (0 disables cutting).

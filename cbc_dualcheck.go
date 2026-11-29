@@ -134,9 +134,6 @@ func fallbackCBCMIPToGo(
 	cNodes, cIters, cCuts int,
 ) Result {
 	goOpt := opt
-	if opt.defaultMaxNodesUsed {
-		goOpt.MaxNodes = 0
-	}
 	if opt.defaultCutPassesUsed {
 		goOpt.MaxCutPasses = defaultMaxCutPasses
 	}

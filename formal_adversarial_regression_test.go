@@ -181,15 +181,19 @@ func TestFormalAdversarialBug2DynamicOrbitRounding(t *testing.T) {
 		}
 	}
 
+	// The search on these models may never close because x ranges over [0, 2^53], so each
+	// config keeps the 50,000-node cap that the solver applied by default when this
+	// regression was written.
+	const nodeCap = 50000
 	configs := []struct {
 		name string
 		opts []Option
 	}{
-		{"default", nil},
-		{"no_presolve", []Option{WithPresolve(false)}},
-		{"no_cuts", []Option{WithCuts(false)}},
-		{"no_heur", []Option{WithHeuristics(false)}},
-		{"workers2", []Option{WithWorkers(2)}},
+		{"default", []Option{WithMaxNodes(nodeCap)}},
+		{"no_presolve", []Option{WithMaxNodes(nodeCap), WithPresolve(false)}},
+		{"no_cuts", []Option{WithMaxNodes(nodeCap), WithCuts(false)}},
+		{"no_heur", []Option{WithMaxNodes(nodeCap), WithHeuristics(false)}},
+		{"workers2", []Option{WithMaxNodes(nodeCap), WithWorkers(2)}},
 	}
 	for _, tc := range configs {
 		res, err := SolveCompiled(t.Context(), p, tc.opts...)
@@ -1086,7 +1090,9 @@ func TestFormalAdversarialBug12MeyerSubTolCliffAndPresolveGCD(t *testing.T) {
 		p := m.Compile()
 
 		for _, preOn := range []bool{false, true} {
-			res, err := SolveCompiled(t.Context(), p, WithPresolve(preOn))
+			// Without presolve the search cannot prove this model infeasible, so keep the
+			// 50,000-node cap that the solver applied by default when this regression was written.
+			res, err := SolveCompiled(t.Context(), p, WithPresolve(preOn), WithMaxNodes(50000))
 			if err != nil {
 				t.Fatalf("two_ineq pre=%v err: %v", preOn, err)
 			}

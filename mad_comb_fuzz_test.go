@@ -585,12 +585,15 @@ func FuzzMADCombinatorialVsMILP(f *testing.F) {
 			t.Fatalf("[%s/model_cert] status=%v cw.Objective=%v", tag, modelCertRes.Status, cw.Objective)
 		}
 
-		// Pure Branch-and-Cut with combinatorial search disabled.
+		// Pure Branch-and-Cut with combinatorial search disabled. Zero gap tolerances keep some
+		// generated models searching past 50,000 nodes, so the solve keeps the 50,000-node cap that
+		// the solver applied by default when this harness was written.
 		milpGoRes, milpGoErr := gb.SolveCompiled(ctx, p,
 			gb.WithPureGo(),
 			gb.WithCombinatorialSearch(false),
 			gb.WithRelGapTol(0),
 			gb.WithAbsGapTol(0),
+			gb.WithMaxNodes(50000),
 		)
 		verifyMADFuzzModelResult(t, tag+"/milp_go", p, certRes, milpGoRes, milpGoErr)
 
