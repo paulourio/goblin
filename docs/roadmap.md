@@ -9,7 +9,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
 | R17 | P2 | Report the CBC node count that its node limit applies to | CBC backend |
-| R23 | P2 | Solve equality systems whose unique solution reaches $10^{13}$ | Numerics |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
@@ -84,24 +83,6 @@ At node-limit exits, `Result.Nodes` under `WithCBC` stays far below the limit. L
 
 - **Next step**: trace which CBC node counter the C bridge reports and which counter the limit applies to, and report the limited one.
 - **Done when**: `Result.Nodes` at a CBC node-limit exit reaches the limit.
-
-### R23. Equality Systems With Large Unique Solutions
-
-The `FuzzGeneralLPAndMILPCBC` input `a632df66227e0aa4` from the same soak decodes to four equality rows over two free integer and two free continuous columns:
-
-```text
-minimize    240.9375 (x0 + x1 + x2 + x3) + 1.5
-subject to  -268.0546875 (x0 + x1) + 1e8 x3 = 49999463.890625
-            -268.0546875 (x1 + x2) + 1e8 x3 = 49999463.890625
-            1.5 x2 - 2 x3 = 5e7
-            -2 x0 + 1.5 x3 = 5e7
-            x0 <= 0
-```
-
-The rows fix one point: $x_0 = x_2 = x_3 = -10^8$ and $x_1 \approx -3.73 \times 10^{13}$, a feasible point with objective $-822404413075455773121/91496$, about $-8.99 \times 10^{15}$. Both default and certified mode return `StatusNumericalError`, and certified mode adds `ErrCertificationFailed`.
-
-- **Next step**: find which step gives up, whether the LP solve at the root or a later feasibility check, and decide whether an exact solve of square equality systems belongs in presolve or in the certified fallback.
-- **Done when**: certified mode returns `StatusOptimal` at the exact objective, and default mode returns `StatusOptimal` or keeps `StatusNumericalError` for a stated reason.
 
 ## P3: Cleanups
 

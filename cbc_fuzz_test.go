@@ -990,7 +990,7 @@ func assertGeneralCBCDiffEquivalence(t *testing.T, tag string, p *gb.CompiledPro
 	}
 
 	stdScaled := isStandardScaledProblem(p)
-	if resGo.Status == gb.StatusUndefined || (stdScaled && resGo.Status == gb.StatusNumericalError) {
+	if resGo.Status == gb.StatusUndefined || (stdScaled && resGo.Status == gb.StatusNumericalError && !numericalErrorIsUnrepresentable(t.Context(), p)) {
 		t.Fatalf("[%s] unexpected pure-Go failure status %v (stdScaled=%v)", tag, resGo.Status, stdScaled)
 	}
 	verifyMILPInvariants(t, tag+"/go", p, resGo)

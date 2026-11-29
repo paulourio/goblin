@@ -1823,6 +1823,28 @@ func exactMIPIncumbentRat(ctx context.Context, p *gb.CompiledProblem, x []float6
 	return sol.ObjectiveMin, true
 }
 
+// numericalErrorIsUnrepresentable reports whether a default-mode NumericalError is the honest
+// answer: certified mode proves an exact optimum, yet the float64 rounding of that optimum breaks
+// a row by more than the 1e-6 absolute tolerance that default-mode incumbents must meet. The
+// general generator builds equality systems such as FuzzGeneralLPAndMILPCBC input
+// a632df66227e0aa4, whose unique solution multiplies a non-dyadic value near -3.73e13 by 268.
+func numericalErrorIsUnrepresentable(ctx context.Context, p *gb.CompiledProblem) bool {
+	var wit gb.CertifiedWitness
+	res, err := gb.SolveCompiled(ctx, p, gb.WithPureGo(), gb.WithCertifiedWitness(&wit), gb.WithTimeLimit(2*time.Second))
+	if err != nil || res.Status != gb.StatusOptimal || len(res.Values) != p.NumVars() {
+		return false
+	}
+	for i := range p.NumConstraints() {
+		act := 0.0
+		p.ForEachRowTerm(i, func(col int, val float64) { act += val * res.Values[col] })
+		lb, ub := p.RowBounds(i)
+		if math.IsNaN(act) || act < lb-1e-6 || act > ub+1e-6 {
+			return true
+		}
+	}
+	return false
+}
+
 func checkMILPInvariantsErr(label string, p *gb.CompiledProblem, res gb.Result) error {
 	if p == nil {
 		return fmt.Errorf("[%s] nil CompiledProblem", label)
@@ -1840,6 +1862,9 @@ func checkMILPInvariantsErr(label string, p *gb.CompiledProblem, res gb.Result) 
 							label, bV, rV, iV)
 					}
 				}
+				return nil
+			}
+			if numericalErrorIsUnrepresentable(context.Background(), p) {
 				return nil
 			}
 		}

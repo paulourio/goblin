@@ -2040,6 +2040,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			rootNodeMin = max(rootNodeMin, leafMin)
 			if cand, ok := b.polishIncumbent(leafRes.Primal); ok {
 				b.acceptPolishedIncumbent(cand, b.evalSearchMin(cand))
+			} else {
+				b.acceptExactLeafIncumbent(leafRes.Primal, leafMin)
 			}
 			if prune, inf := b.shouldPruneNode(rootVN, &rootNodeMin, b.opts.RelGapTol); prune || inf {
 				if prune && b.bestPrimal != nil {
@@ -2424,6 +2426,9 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 						lastIncumbentNode = b.nodesExplored
 						heurMisses = 0
 					}
+				} else if b.acceptExactLeafIncumbent(leafRes.Primal, leafMin) {
+					lastIncumbentNode = b.nodesExplored
+					heurMisses = 0
 				}
 				if prune, inf := b.shouldPruneNode(node.viprNode, &nodeMin, pruneRelTol); prune || inf {
 					if prune {
@@ -3610,6 +3615,29 @@ func (b *babEngine) beatsIncumbentFloat(candMin float64) bool {
 		return false
 	}
 	return candMin-b.bestObjMin <= viprIncumbentTieRelTol*max(1.0, math.Abs(b.bestObjMin))
+}
+
+// acceptExactLeafIncumbent offers a fixed-integer leaf solution that polishIncumbent rejected
+// because its float64 rounding breaks a row beyond tolerance. That happens when the leaf has an
+// exact rational solution that no float64 point approximates closely enough, as when large terms
+// multiply a non-dyadic continuous value. Under a VIPR recorder certifyIncumbent re-solves the
+// continuous columns exactly, so the float row screens of isValidIncumbentWith would only reject
+// a point that the exact check accepts. Without a recorder the leaf offers nothing.
+func (b *babEngine) acceptExactLeafIncumbent(leafPrimal []float64, leafMin float64) bool {
+	if b.vipr == nil || len(leafPrimal) < b.p.numVars || isNonFinite(leafMin) || !b.beatsIncumbentFloat(leafMin) {
+		return false
+	}
+	cand := slices.Clone(leafPrimal[:b.p.numVars])
+	if violatesExactIntRows(b.p, b.exactIntRows, cand) {
+		return false
+	}
+	exactMin, ok := b.vipr.certifyIncumbent(cand, b.bestPrimal, b.searchShift, b.bestObjMin)
+	if !ok {
+		return false
+	}
+	b.bestObjMin = exactMin
+	b.bestPrimal = cand
+	return true
 }
 
 func (b *babEngine) acceptIncumbent(cand []float64, candMin float64) bool {

@@ -2573,3 +2573,49 @@ func TestCertifiedLPReplacesToleranceInfeasibleVertex(t *testing.T) {
 		}
 	}
 }
+
+// TestCertifiedLargeUniqueEqualitySolution guards the exact fixed-leaf incumbent. The
+// FuzzGeneralLPAndMILPCBC input a632df66227e0aa4 decodes to four equality rows whose unique
+// solution has x0 = x2 = x3 = -1e8 and a non-dyadic x1 near -3.73e13. No float64 point meets r0
+// within the absolute row tolerance, so default mode keeps NumericalError, while certified mode
+// re-solves the fixed leaf exactly and certifies the exact optimum.
+func TestCertifiedLargeUniqueEqualitySolution(t *testing.T) {
+	m := NewModel("large_unique_equality", Minimize)
+	x0 := m.AddIntVar("x0", math.Inf(-1), math.Inf(1))
+	x1 := m.AddContVar("x1", math.Inf(-1), math.Inf(1))
+	x2 := m.AddIntVar("x2", math.Inf(-1), math.Inf(1))
+	x3 := m.AddContVar("x3", math.Inf(-1), math.Inf(1))
+	m.SetObjective(NewExpr(x0.T(240.9375), x1.T(240.9375), x2.T(240.9375), x3.T(240.9375)).AddConstant(1.5))
+	m.AddConstraint("r0", NewExpr(x0.T(-268.0546875), x1.T(-268.0546875), x3.T(1e8)).Eq(4.9999463890625e+07))
+	m.AddConstraint("r1", NewExpr(x1.T(-268.0546875), x2.T(-268.0546875), x3.T(1e8)).Eq(4.9999463890625e+07))
+	m.AddConstraint("r2", NewExpr(x2.T(1.5), x3.T(-2)).Eq(5e7))
+	m.AddConstraint("r3", NewExpr(x0.T(-2), x3.T(1.5)).Eq(5e7))
+	m.AddConstraint("r4", NewExpr(x0.T(1)).Le(0))
+	p := m.Compile()
+
+	want, _ := new(big.Rat).SetString("-822404413075455773121/91496")
+	for _, tc := range []struct {
+		name string
+		opts []Option
+	}{
+		{"certified", nil},
+		{"certified_no_presolve", []Option{WithPresolve(false)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var wit CertifiedWitness
+			opts := append([]Option{WithPureGo(), WithTimeLimit(5 * time.Second), WithCertifiedWitness(&wit)}, tc.opts...)
+			res, err := SolveCompiled(t.Context(), p, opts...)
+			if err != nil {
+				t.Fatalf("SolveCompiled: status=%v err=%v", res.Status, err)
+			}
+			if res.Status != StatusOptimal || wit.Objective == nil || wit.Objective.Cmp(want) != 0 {
+				t.Fatalf("status=%v exact objective=%v, want Optimal at %v", res.Status, wit.Objective, want.RatString())
+			}
+		})
+	}
+
+	res, err := SolveCompiled(t.Context(), p, WithPureGo(), WithTimeLimit(5*time.Second))
+	if err != nil || res.Status != StatusNumericalError {
+		t.Fatalf("default solve = %v err=%v, want NumericalError", res.Status, err)
+	}
+}
