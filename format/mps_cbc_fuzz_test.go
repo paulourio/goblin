@@ -397,8 +397,13 @@ func FuzzWriteMPSCBCParity(f *testing.F) {
 		if resGo.Status == gb.StatusOptimal {
 			tol := 1e-5 * max(1.0, math.Abs(resGo.Objective), math.Abs(resCBC.Objective))
 			if math.Abs(resGo.Objective-resCBC.Objective) > tol {
-				t.Fatalf("PureGo vs CBC objective mismatch: go=%g cbc=%g tol=%g",
-					resGo.Objective, resCBC.Objective, tol)
+				// CBC returns suboptimal points on some round-tripped MIPs. Accept the Go
+				// optimum only when the certified engine proves the same objective optimal.
+				certRes, certErr := gb.SolveCompiled(ctx, p2, gb.WithPureGo(), gb.WithCertified(true), gb.WithTimeLimit(2*time.Second))
+				if certErr != nil || certRes.Status != gb.StatusOptimal || math.Abs(certRes.Objective-resGo.Objective) > tol {
+					t.Fatalf("PureGo vs CBC objective mismatch: go=%g cbc=%g tol=%g certified=%v (obj=%g, err=%v)",
+						resGo.Objective, resCBC.Objective, tol, certRes.Status, certRes.Objective, certErr)
+				}
 			}
 		}
 	})
