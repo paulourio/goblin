@@ -131,6 +131,7 @@ type LPSolver struct {
 	lastDualPhase1Used    bool
 	lastPrimalFallback    bool
 	lastPerturbed         bool
+	lastExactPhase1       bool
 	lastDualIters         int
 	lastPrimalIters       int
 	extraCSCDirty         bool
@@ -2345,6 +2346,15 @@ func (s *LPSolver) Solve() LPResult {
 	status, iters, pFresh, dFresh := s.solveTwoPhasePrimalWithLimit(remIter)
 	totalIter += iters
 	s.lastPrimalIters += iters
+	if s.lastExactPhase1 && (status == StatusOptimal || status == StatusNumericalError) {
+		// Phase 1 ended on an exact verdict, so a float retry would face the same rounding:
+		// only an exact solve from phase 2's basis may report this LP's optimum.
+		if res, ok := s.tryExactNumericalFallback(&totalIter); ok {
+			return res
+		}
+		s.dualValid = false
+		return LPResult{Status: StatusNumericalError, Iterations: totalIter}
+	}
 	if status == StatusOptimal {
 		s.dualValid = true
 		if res, ok := s.finalizeOptimalResult(totalIter, pFresh, dFresh); ok {
@@ -5478,33 +5488,33 @@ func (s *LPSolver) updateDevexWeights(enterVar, leaveVar int, gammaExact, invPiv
 	}
 }
 
-// slackRoundingMaxViol bounds the violations that slackWithinRowRounding examines, so rows with a
-// genuine infeasibility never pay for the magnitude scan.
-const slackRoundingMaxViol = 1e-6
+// phase1ExactStallIters is how many phase-1 iterations may pass without reducing the summed
+// infeasibility before basisExactlyFeasible decides whether the basis is already feasible;
+// phase1MaxExactChecks bounds how often one solve asks, doubling the patience after each miss.
+const (
+	phase1ExactStallIters = 64
+	phase1MaxExactChecks  = 3
+)
 
-// slackWithinRowRounding reports whether bVar is the slack of an original row and its value
-// violates the row's bounds by no more than the rounding error of evaluating the row,
-// 4 (k + 1) eps times the sum of |a_ij x_j| over the row's k terms. Phase 1 cannot remove such a
-// violation: duplicate rows whose activity is large relative to the tolerance trade the same
-// few-ulp residual back and forth on every pivot.
-func (s *LPSolver) slackWithinRowRounding(bVar int, val, lb, ub float64) bool {
-	p := s.mat
-	n := p.numVars
-	row := bVar - n
-	if bVar < n || row >= p.numConstraints {
+// basisExactlyFeasible reports whether the current basis is primal feasible over the rationals.
+// float64 rounding can leave a basic variable a few units in the last place outside its bounds
+// on every pivot: two identical rows give their slacks the same exact value, yet the float
+// residual of whichever slack is basic stays negative, and phase 1 trades it between them until
+// the iteration limit. Only the exact basic solution can tell that rounding from a genuine
+// violation, since a violation hidden by cancellation looks the same in float64. The check
+// solves the basis exactly, so it runs only on LPs within the exact fallback's size limits.
+func (s *LPSolver) basisExactlyFeasible() bool {
+	p := s.prob
+	if p == nil || s.TotalRows() > exactNumericalFallbackMaxRows || p.numVars > exactNumericalFallbackMaxVars {
 		return false
 	}
-	viol := max(lb-val, val-ub)
-	if !(viol > 0) || viol > slackRoundingMaxViol {
+	stop := exactStop{deadline: s.Deadline, done: s.Done}
+	snap, ok := buildExactSolverSnapshot(stop, s)
+	if !ok {
 		return false
 	}
-	mag := 0.0
-	x := s.ws.x
-	st, en := p.rowPtr[row], p.rowPtr[row+1]
-	for k := st; k < en; k++ {
-		mag += math.Abs(p.rowVal[k] * x[p.colIdx[k]])
-	}
-	return viol <= 4*float64(en-st+1)*0x1p-52*mag
+	_, ok = snap.extractExactPrimal(stop)
+	return ok
 }
 
 func phase1VarCost(val, lb, ub, tol float64) float64 {
@@ -5630,6 +5640,14 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 		return false, true
 	}
 
+	// Phase 1 asks basisExactlyFeasible after a stall. When the answer ends phase 1, float64
+	// cannot tell this LP's feasible points from near misses, so phase 2's residuals cannot
+	// confirm its optimum either: lastExactPhase1 tells the caller to settle an Optimal or
+	// NumericalError verdict exactly. When phase 2 cannot take a step from such a basis, phase 1
+	// resumes there without the check, as it ran before the check existed.
+	phase1StallLimit := phase1ExactStallIters
+	exactChecks := 0
+	s.lastExactPhase1 = false
 	for {
 		if !s.disableDevex {
 			s.resetDevexFramework(false)
@@ -5640,6 +5658,8 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 		needRestart := false
 		dualsValid := false
 		dualsFresh := false
+		phase1Best := math.Inf(1)
+		phase1Stall := 0
 		for totalIter < maxIter {
 			if (totalIter&15 == 0) && s.timeExpired() {
 				return StatusTimeLimit, totalIter, false, false
@@ -5661,10 +5681,12 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 			basicLB := ws.basicLB[:m]
 			basicUB := ws.basicUB[:m]
 			basicTol := ws.basicTol[:m]
+			sumInf := 0.0
 			for i := range m {
-				if c := phase1VarCost(ws.xb[i], basicLB[i], basicUB[i], basicTol[i]); c != 0 && !s.slackWithinRowRounding(ws.basis[i], ws.xb[i], basicLB[i], basicUB[i]) {
+				if c := phase1VarCost(ws.xb[i], basicLB[i], basicUB[i], basicTol[i]); c != 0 {
 					ws.workCost[ws.basis[i]] = c
 					anyInfeasible = true
+					sumInf += max(basicLB[i]-ws.xb[i], ws.xb[i]-basicUB[i])
 				}
 			}
 
@@ -5682,6 +5704,18 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 					continue
 				}
 				break
+			}
+			if sumInf < phase1Best*(1-0x1p-30) {
+				phase1Best = sumInf
+				phase1Stall = 0
+			} else if phase1Stall++; phase1Stall >= phase1StallLimit && exactChecks < phase1MaxExactChecks {
+				exactChecks++
+				phase1Stall = 0
+				phase1StallLimit *= 2
+				if s.basisExactlyFeasible() {
+					s.lastExactPhase1 = true
+					break
+				}
 			}
 
 			if !dualsValid {
@@ -5822,7 +5856,7 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 						break
 					}
 				}
-				if primalDrift {
+				if primalDrift && !s.lastExactPhase1 {
 					if tryCleanCrash() {
 						needRestart = true
 						break
@@ -5850,6 +5884,12 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 				continue
 			}
 			if stepStatus == StatusNumericalError {
+				if s.lastExactPhase1 {
+					s.lastExactPhase1 = false
+					exactChecks = phase1MaxExactChecks
+					needRestart = true
+					break
+				}
 				if tryCleanCrash() {
 					needRestart = true
 					break
@@ -8031,8 +8071,12 @@ func (s *LPSolver) solvePrimalObjective(costMin []float64, maxIter int) (LPResul
 
 	st, iters, primalFresh, _ := s.solveTwoPhasePrimalWithLimit(maxIter)
 	if st == StatusOptimal {
-		if res, ok := s.buildFastPrimalResult(iters, primalFresh); ok {
-			return res, iters
+		// An optimum that phase 1 reached through basisExactlyFeasible needs the exact check
+		// that heuristic mode skips, so such a projection reports no point.
+		if !s.lastExactPhase1 {
+			if res, ok := s.buildFastPrimalResult(iters, primalFresh); ok {
+				return res, iters
+			}
 		}
 		return LPResult{Status: StatusNumericalError, Iterations: iters}, iters
 	}

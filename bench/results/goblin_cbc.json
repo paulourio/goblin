@@ -35,15 +35,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.011387,
+    "t_parse_ms": 0.010154,
     "t_build_ms": 0,
-    "t_compile_ms": 0.002477,
-    "t_mps_write_ms": 0.004061,
-    "t_solve_ms": 1.159552,
-    "t_total_ms": 1.173636,
-    "t_total_mean_ms": 1.1661164545454545,
-    "t_total_sd_ms": 0.07307788842784613,
-    "root_lp_time_ms": 0.049986,
+    "t_compile_ms": 0.002299,
+    "t_mps_write_ms": 0.003836,
+    "t_solve_ms": 1.053719,
+    "t_total_ms": 1.066108,
+    "t_total_mean_ms": 1.0597662727272725,
+    "t_total_sd_ms": 0.06656314744825537,
+    "root_lp_time_ms": 0.044922,
     "root_lp_iters": 2,
     "root_lp_obj": 1075,
     "root_lp_status": "Optimal",
@@ -54,7 +54,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.734595
+      "time_ms": 0.68093
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -63,7 +63,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.934183
+      "time_ms": 0.883268
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -72,7 +72,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.087839
+      "time_ms": 1.005149
     },
     "cp7_full": {
       "status": "Optimal",
@@ -81,41 +81,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.159552
+      "time_ms": 1.053719
     },
     "t_solve_trials_ms": [
-      0.947257,
-      1.197713,
-      1.139002,
-      1.159552,
-      1.20561,
-      1.209402,
-      1.131636,
-      1.204416,
-      1.147295,
-      1.146334,
-      1.18324
+      0.865024,
+      1.051704,
+      1.041293,
+      1.053719,
+      1.0926,
+      1.122428,
+      1.027975,
+      1.083792,
+      1.074711,
+      1.054818,
+      1.05193
     ],
     "t_total_trials_ms": [
-      0.963603,
-      1.211024,
-      1.153092,
-      1.173636,
-      1.219278,
-      1.222761,
-      1.145461,
-      1.218783,
-      1.16302,
-      1.16089,
-      1.195733
+      0.87591,
+      1.064837,
+      1.053753,
+      1.066108,
+      1.105149,
+      1.135563,
+      1.040779,
+      1.097709,
+      1.08646,
+      1.06843,
+      1.062731
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_infeasible_mip": {
     "id": "t1_infeasible_mip",
@@ -153,15 +153,15 @@
       "Infeasible",
       "Infeasible"
     ],
-    "t_parse_ms": 0.005428,
+    "t_parse_ms": 0.007275,
     "t_build_ms": 0,
-    "t_compile_ms": 0.001169,
-    "t_mps_write_ms": 0.001561,
-    "t_solve_ms": 0.304574,
-    "t_total_ms": 0.312143,
-    "t_total_mean_ms": 0.3135104545454545,
-    "t_total_sd_ms": 0.00815423906153893,
-    "root_lp_time_ms": 0.032507,
+    "t_compile_ms": 0.001194,
+    "t_mps_write_ms": 0.001512,
+    "t_solve_ms": 0.293192,
+    "t_total_ms": 0.30063,
+    "t_total_mean_ms": 0.3014371818181818,
+    "t_total_sd_ms": 0.009728568957644096,
+    "root_lp_time_ms": 0.030509,
     "root_lp_iters": 0,
     "root_lp_obj": 1.5,
     "root_lp_status": "Optimal",
@@ -172,7 +172,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.461668
+      "time_ms": 0.411
     },
     "cp5_presolve": {
       "status": "Infeasible",
@@ -181,7 +181,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.319922
+      "time_ms": 0.31158
     },
     "cp6_cuts": {
       "status": "Infeasible",
@@ -190,7 +190,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.315896
+      "time_ms": 0.307179
     },
     "cp7_full": {
       "status": "Infeasible",
@@ -199,41 +199,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.304574
+      "time_ms": 0.293192
     },
     "t_solve_trials_ms": [
-      0.321953,
-      0.303131,
-      0.312026,
-      0.311208,
-      0.296405,
-      0.303915,
-      0.30868,
-      0.304574,
-      0.296252,
-      0.312433,
-      0.301997
+      0.297427,
+      0.299999,
+      0.310154,
+      0.293273,
+      0.301995,
+      0.284721,
+      0.28022,
+      0.293192,
+      0.28111,
+      0.288453,
+      0.287633
     ],
     "t_total_trials_ms": [
-      0.32898,
-      0.311252,
-      0.317773,
-      0.321575,
-      0.302718,
-      0.310806,
-      0.313774,
-      0.312143,
-      0.302161,
-      0.320146,
-      0.307287
+      0.30531,
+      0.311999,
+      0.317225,
+      0.303306,
+      0.312779,
+      0.293299,
+      0.286939,
+      0.30063,
+      0.290731,
+      0.29816,
+      0.295431
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_knapsack_12": {
     "id": "t1_knapsack_12",
@@ -271,15 +271,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.016596,
+    "t_parse_ms": 0.014476,
     "t_build_ms": 0,
-    "t_compile_ms": 0.004122,
-    "t_mps_write_ms": 0.007697,
-    "t_solve_ms": 2.371242,
-    "t_total_ms": 2.392454,
-    "t_total_mean_ms": 2.4152472727272727,
-    "t_total_sd_ms": 0.6644609516874699,
-    "root_lp_time_ms": 0.070584,
+    "t_compile_ms": 0.003658,
+    "t_mps_write_ms": 0.006051,
+    "t_solve_ms": 2.076519,
+    "t_total_ms": 2.093323,
+    "t_total_mean_ms": 2.137999818181818,
+    "t_total_sd_ms": 0.5647761327848085,
+    "root_lp_time_ms": 0.061266,
     "root_lp_iters": 5,
     "root_lp_obj": 578.6452877655678,
     "root_lp_status": "Optimal",
@@ -290,7 +290,7 @@
       "nodes": 14,
       "iterations": 35,
       "cuts_added": 0,
-      "time_ms": 1.012284
+      "time_ms": 0.937409
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -299,7 +299,7 @@
       "nodes": 14,
       "iterations": 35,
       "cuts_added": 0,
-      "time_ms": 1.273399
+      "time_ms": 1.16211
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -308,7 +308,7 @@
       "nodes": 0,
       "iterations": 23,
       "cuts_added": 62,
-      "time_ms": 1.571714
+      "time_ms": 1.398591
     },
     "cp7_full": {
       "status": "Optimal",
@@ -317,41 +317,41 @@
       "nodes": 0,
       "iterations": 27,
       "cuts_added": 64,
-      "time_ms": 2.371242
+      "time_ms": 2.076519
     },
     "t_solve_trials_ms": [
-      2.90222,
-      1.896524,
-      2.424514,
-      2.878962,
-      3.338599,
-      2.371242,
-      1.875527,
-      2.202325,
-      2.040559,
-      3.263799,
-      1.12652
+      2.627177,
+      1.715633,
+      2.076519,
+      2.502628,
+      2.940167,
+      2.131158,
+      1.69968,
+      1.936865,
+      1.863365,
+      2.792842,
+      1.017518
     ],
     "t_total_trials_ms": [
-      2.923294,
-      1.916626,
-      2.444468,
-      2.912065,
-      3.361002,
-      2.392454,
-      1.895981,
-      2.220776,
-      2.061217,
-      3.282132,
-      1.157705
+      2.654302,
+      1.734935,
+      2.093323,
+      2.51925,
+      2.959126,
+      2.152014,
+      1.722294,
+      1.956764,
+      1.880576,
+      2.809914,
+      1.0355
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_mad_g2_i4": {
     "id": "t1_mad_g2_i4",
@@ -389,15 +389,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.028681,
+    "t_parse_ms": 0.03103,
     "t_build_ms": 0,
-    "t_compile_ms": 0.005814,
-    "t_mps_write_ms": 0.012938,
-    "t_solve_ms": 1.137494,
-    "t_total_ms": 1.171823,
-    "t_total_mean_ms": 1.1702286363636363,
-    "t_total_sd_ms": 0.016008840253264614,
-    "root_lp_time_ms": 0.146768,
+    "t_compile_ms": 0.006652,
+    "t_mps_write_ms": 0.012033,
+    "t_solve_ms": 1.046648,
+    "t_total_ms": 1.084478,
+    "t_total_mean_ms": 1.0865161818181817,
+    "t_total_sd_ms": 0.00932099298163217,
+    "root_lp_time_ms": 0.134999,
     "root_lp_iters": 19,
     "root_lp_obj": 2399.9999999999973,
     "root_lp_status": "Optimal",
@@ -408,7 +408,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.035718
+      "time_ms": 0.972193
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -417,7 +417,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.069688
+      "time_ms": 0.97441
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -426,7 +426,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.135142
+      "time_ms": 0.969456
     },
     "cp7_full": {
       "status": "Optimal",
@@ -435,41 +435,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.137494
+      "time_ms": 1.046648
     },
     "t_solve_trials_ms": [
-      1.154912,
-      1.12947,
-      1.157728,
-      1.144748,
-      1.137494,
-      1.110927,
-      1.112473,
-      1.123727,
-      1.127995,
-      1.141284,
-      1.144843
+      1.04556,
+      1.058688,
+      1.042358,
+      1.030505,
+      1.061324,
+      1.040168,
+      1.046903,
+      1.064879,
+      1.038863,
+      1.046648,
+      1.055844
     ],
     "t_total_trials_ms": [
-      1.190029,
-      1.16363,
-      1.195343,
-      1.181971,
-      1.171823,
-      1.146014,
-      1.150401,
-      1.154481,
-      1.164701,
-      1.17553,
-      1.178592
+      1.084478,
+      1.097467,
+      1.07855,
+      1.074918,
+      1.101095,
+      1.076935,
+      1.086868,
+      1.098401,
+      1.078679,
+      1.082737,
+      1.09155
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_mad_rand_g2_i4": {
     "id": "t1_mad_rand_g2_i4",
@@ -507,15 +507,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.037436,
+    "t_parse_ms": 0.031776,
     "t_build_ms": 0,
-    "t_compile_ms": 0.007371,
-    "t_mps_write_ms": 0.017029,
-    "t_solve_ms": 7.616626,
-    "t_total_ms": 7.678751,
-    "t_total_mean_ms": 7.3130594545454555,
-    "t_total_sd_ms": 2.3038738293107706,
-    "root_lp_time_ms": 0.148416,
+    "t_compile_ms": 0.007035,
+    "t_mps_write_ms": 0.012538,
+    "t_solve_ms": 6.808694,
+    "t_total_ms": 6.845331,
+    "t_total_mean_ms": 6.645376818181817,
+    "t_total_sd_ms": 2.137163264072346,
+    "root_lp_time_ms": 0.149929,
     "root_lp_iters": 18,
     "root_lp_obj": 4257,
     "root_lp_status": "Optimal",
@@ -526,7 +526,7 @@
       "nodes": 20,
       "iterations": 95,
       "cuts_added": 0,
-      "time_ms": 2.664404
+      "time_ms": 2.490461
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -535,7 +535,7 @@
       "nodes": 20,
       "iterations": 95,
       "cuts_added": 0,
-      "time_ms": 2.683554
+      "time_ms": 2.491864
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -544,7 +544,7 @@
       "nodes": 20,
       "iterations": 95,
       "cuts_added": 0,
-      "time_ms": 2.655949
+      "time_ms": 2.464608
     },
     "cp7_full": {
       "status": "Optimal",
@@ -553,41 +553,41 @@
       "nodes": 14,
       "iterations": 44,
       "cuts_added": 0,
-      "time_ms": 7.616626
+      "time_ms": 6.808694
     },
     "t_solve_trials_ms": [
-      8.36998,
-      7.616626,
-      4.225947,
-      3.340319,
-      7.023822,
-      8.127481,
-      10.581498,
-      8.223066,
-      5.916564,
-      5.966204,
-      10.558524
+      7.144382,
+      6.808694,
+      3.827981,
+      2.983882,
+      6.445252,
+      7.378196,
+      9.809183,
+      7.617689,
+      5.40336,
+      5.496221,
+      9.744082
     ],
     "t_total_trials_ms": [
-      8.416273,
-      7.678751,
-      4.274284,
-      3.380803,
-      7.059719,
-      8.169982,
-      10.627378,
-      8.26984,
-      5.963126,
-      6.004493,
-      10.599005
+      7.188516,
+      6.845331,
+      3.864974,
+      3.026016,
+      6.481485,
+      7.415904,
+      9.85437,
+      7.656606,
+      5.440737,
+      5.535654,
+      9.789552
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_mip_float_obj": {
     "id": "t1_mip_float_obj",
@@ -625,15 +625,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.011801,
+    "t_parse_ms": 0.011503,
     "t_build_ms": 0,
-    "t_compile_ms": 0.002402,
-    "t_mps_write_ms": 0.004226,
-    "t_solve_ms": 0.953584,
-    "t_total_ms": 0.967008,
-    "t_total_mean_ms": 0.8791312727272728,
-    "t_total_sd_ms": 0.18008933932306542,
-    "root_lp_time_ms": 0.042186,
+    "t_compile_ms": 0.002314,
+    "t_mps_write_ms": 0.004114,
+    "t_solve_ms": 0.92766,
+    "t_total_ms": 0.93944,
+    "t_total_mean_ms": 0.8414483636363635,
+    "t_total_sd_ms": 0.16900276354857205,
+    "root_lp_time_ms": 0.040227,
     "root_lp_iters": 1,
     "root_lp_obj": 58.9,
     "root_lp_status": "Optimal",
@@ -644,7 +644,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.726026
+      "time_ms": 0.677605
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -653,7 +653,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.990361
+      "time_ms": 0.918272
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -662,7 +662,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.018141
+      "time_ms": 0.949296
     },
     "cp7_full": {
       "status": "Optimal",
@@ -671,41 +671,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.953584
+      "time_ms": 0.92766
     },
     "t_solve_trials_ms": [
-      1.014975,
-      1.079487,
-      1.064901,
-      0.708102,
-      0.953584,
-      0.693191,
-      0.968652,
-      1.015261,
-      0.71015,
-      0.634168,
-      0.66821
+      0.952658,
+      1.03104,
+      0.982599,
+      0.662644,
+      0.958059,
+      0.674158,
+      0.92766,
+      0.978454,
+      0.680846,
+      0.611804,
+      0.634236
     ],
     "t_total_trials_ms": [
-      1.033333,
-      1.095196,
-      1.082983,
-      0.722996,
-      0.967008,
-      0.707347,
-      0.980764,
-      1.030102,
-      0.72266,
-      0.647448,
-      0.680607
+      0.967554,
+      1.044345,
+      0.999516,
+      0.683977,
+      0.970789,
+      0.688002,
+      0.93944,
+      0.994614,
+      0.6924,
+      0.629127,
+      0.646168
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_std_lp": {
     "id": "t1_std_lp",
@@ -743,15 +743,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.004059,
+    "t_parse_ms": 0.003951,
     "t_build_ms": 0,
-    "t_compile_ms": 0.000702,
-    "t_mps_write_ms": 0.001466,
-    "t_solve_ms": 0.047065,
-    "t_total_ms": 0.054159,
-    "t_total_mean_ms": 0.05275736363636363,
-    "t_total_sd_ms": 0.008788610382452135,
-    "root_lp_time_ms": 0.044396,
+    "t_compile_ms": 0.000636,
+    "t_mps_write_ms": 0.001268,
+    "t_solve_ms": 0.043629,
+    "t_total_ms": 0.04819,
+    "t_total_mean_ms": 0.04842327272727273,
+    "t_total_sd_ms": 0.008823044702265869,
+    "root_lp_time_ms": 0.039897,
     "root_lp_iters": 1,
     "root_lp_obj": 54,
     "root_lp_status": "Optimal",
@@ -762,7 +762,7 @@
       "nodes": 0,
       "iterations": 1,
       "cuts_added": 0,
-      "time_ms": 0.040779
+      "time_ms": 0.037318
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -771,7 +771,7 @@
       "nodes": 0,
       "iterations": 1,
       "cuts_added": 0,
-      "time_ms": 0.045215
+      "time_ms": 0.039181
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -780,7 +780,7 @@
       "nodes": 0,
       "iterations": 1,
       "cuts_added": 0,
-      "time_ms": 0.043323
+      "time_ms": 0.038268
     },
     "cp7_full": {
       "status": "Optimal",
@@ -789,41 +789,41 @@
       "nodes": 0,
       "iterations": 1,
       "cuts_added": 0,
-      "time_ms": 0.047065
+      "time_ms": 0.043629
     },
     "t_solve_trials_ms": [
-      0.058412,
-      0.055591,
-      0.050523,
-      0.046394,
-      0.046479,
-      0.053455,
-      0.047065,
-      0.05001,
-      0.046059,
-      0.037421,
-      0.029753
+      0.057065,
+      0.052778,
+      0.045584,
+      0.043629,
+      0.04423,
+      0.047618,
+      0.041894,
+      0.042105,
+      0.041298,
+      0.031601,
+      0.028348
     ],
     "t_total_trials_ms": [
-      0.065298,
-      0.062339,
-      0.055843,
-      0.051171,
-      0.054159,
-      0.057577,
-      0.052411,
-      0.054529,
-      0.051463,
-      0.041767,
-      0.033774
+      0.063279,
+      0.059947,
+      0.050872,
+      0.04819,
+      0.049908,
+      0.051779,
+      0.047065,
+      0.046376,
+      0.046286,
+      0.036188,
+      0.032766
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_std_lp_max": {
     "id": "t1_std_lp_max",
@@ -861,15 +861,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.004038,
+    "t_parse_ms": 0.003633,
     "t_build_ms": 0,
-    "t_compile_ms": 0.000647,
-    "t_mps_write_ms": 0.001268,
-    "t_solve_ms": 0.03219,
-    "t_total_ms": 0.036054,
-    "t_total_mean_ms": 0.04446463636363636,
-    "t_total_sd_ms": 0.014562325578510645,
-    "root_lp_time_ms": 0.032232,
+    "t_compile_ms": 0.000609,
+    "t_mps_write_ms": 0.001225,
+    "t_solve_ms": 0.029242,
+    "t_total_ms": 0.03425,
+    "t_total_mean_ms": 0.03879136363636364,
+    "t_total_sd_ms": 0.008614813326738163,
+    "root_lp_time_ms": 0.030938,
     "root_lp_iters": 0,
     "root_lp_obj": 80,
     "root_lp_status": "Optimal",
@@ -880,7 +880,7 @@
       "nodes": 0,
       "iterations": 1,
       "cuts_added": 0,
-      "time_ms": 0.042768
+      "time_ms": 0.035219
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -889,7 +889,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.042983
+      "time_ms": 0.039723
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -898,7 +898,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.040886
+      "time_ms": 0.040906
     },
     "cp7_full": {
       "status": "Optimal",
@@ -907,41 +907,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.03219
+      "time_ms": 0.029242
     },
     "t_solve_trials_ms": [
-      0.02954,
-      0.054787,
-      0.049805,
-      0.049249,
-      0.033442,
-      0.031422,
-      0.03219,
-      0.048075,
-      0.028664,
-      0.028852,
-      0.027634
+      0.026543,
+      0.047256,
+      0.042686,
+      0.046201,
+      0.029242,
+      0.029242,
+      0.02768,
+      0.041338,
+      0.032525,
+      0.027691,
+      0.026496
     ],
     "t_total_trials_ms": [
-      0.033487,
-      0.079773,
-      0.05568,
-      0.054039,
-      0.038542,
-      0.035753,
-      0.036054,
-      0.052094,
-      0.035455,
-      0.034723,
-      0.033511
+      0.030436,
+      0.051733,
+      0.04891,
+      0.050784,
+      0.033743,
+      0.03425,
+      0.031896,
+      0.045388,
+      0.037141,
+      0.0326,
+      0.029824
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_std_mip": {
     "id": "t1_std_mip",
@@ -979,15 +979,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.011188,
+    "t_parse_ms": 0.01011,
     "t_build_ms": 0,
-    "t_compile_ms": 0.00244,
-    "t_mps_write_ms": 0.004218,
-    "t_solve_ms": 0.983178,
-    "t_total_ms": 0.996762,
-    "t_total_mean_ms": 0.8928782727272725,
-    "t_total_sd_ms": 0.18082665523151775,
-    "root_lp_time_ms": 0.043532,
+    "t_compile_ms": 0.002337,
+    "t_mps_write_ms": 0.004066,
+    "t_solve_ms": 0.93663,
+    "t_total_ms": 0.948773,
+    "t_total_mean_ms": 0.8368127272727274,
+    "t_total_sd_ms": 0.16163390427697458,
+    "root_lp_time_ms": 0.039601,
     "root_lp_iters": 1,
     "root_lp_obj": 58,
     "root_lp_status": "Optimal",
@@ -998,7 +998,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.687728
+      "time_ms": 0.67005
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1007,7 +1007,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.984552
+      "time_ms": 0.912347
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1016,7 +1016,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.990487
+      "time_ms": 0.934286
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1025,41 +1025,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 0.983178
+      "time_ms": 0.93663
     },
     "t_solve_trials_ms": [
-      1.041579,
-      1.102723,
-      1.018712,
-      0.735518,
-      0.983178,
-      0.703654,
-      0.994414,
-      1.044358,
-      0.733557,
-      0.636239,
-      0.667249
+      0.948842,
+      1.014035,
+      0.975264,
+      0.683703,
+      0.93663,
+      0.679443,
+      0.942401,
+      0.953862,
+      0.690174,
+      0.642937,
+      0.599015
     ],
     "t_total_trials_ms": [
-      1.055866,
-      1.116605,
-      1.03355,
-      0.748758,
-      0.996762,
-      0.717089,
-      1.016626,
-      1.058558,
-      0.747689,
-      0.649538,
-      0.68062
+      0.961693,
+      1.025996,
+      0.988089,
+      0.696361,
+      0.948773,
+      0.691938,
+      0.957893,
+      0.966204,
+      0.703187,
+      0.653731,
+      0.611075
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t1_whiskas": {
     "id": "t1_whiskas",
@@ -1097,15 +1097,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.006638,
+    "t_parse_ms": 0.006391,
     "t_build_ms": 0,
-    "t_compile_ms": 0.001356,
-    "t_mps_write_ms": 0.002995,
-    "t_solve_ms": 0.063335,
-    "t_total_ms": 0.071048,
-    "t_total_mean_ms": 0.07262763636363635,
-    "t_total_sd_ms": 0.007594947521513591,
-    "root_lp_time_ms": 0.055529,
+    "t_compile_ms": 0.001118,
+    "t_mps_write_ms": 0.002804,
+    "t_solve_ms": 0.05806,
+    "t_total_ms": 0.06496,
+    "t_total_mean_ms": 0.06498009090909092,
+    "t_total_sd_ms": 0.00459488483978751,
+    "root_lp_time_ms": 0.049506,
     "root_lp_iters": 2,
     "root_lp_obj": 0.5199999999999999,
     "root_lp_status": "Optimal",
@@ -1116,7 +1116,7 @@
       "nodes": 0,
       "iterations": 2,
       "cuts_added": 0,
-      "time_ms": 0.047283
+      "time_ms": 0.039441
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1125,7 +1125,7 @@
       "nodes": 0,
       "iterations": 2,
       "cuts_added": 0,
-      "time_ms": 0.064855
+      "time_ms": 0.055582
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1134,7 +1134,7 @@
       "nodes": 0,
       "iterations": 2,
       "cuts_added": 0,
-      "time_ms": 0.060448
+      "time_ms": 0.052925
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1143,41 +1143,41 @@
       "nodes": 0,
       "iterations": 2,
       "cuts_added": 0,
-      "time_ms": 0.063335
+      "time_ms": 0.05806
     },
     "t_solve_trials_ms": [
-      0.064646,
-      0.072998,
-      0.073994,
-      0.066984,
-      0.06293,
-      0.067744,
-      0.063335,
-      0.060525,
-      0.060639,
-      0.055568,
-      0.054916
+      0.060376,
+      0.059255,
+      0.060768,
+      0.05506,
+      0.054268,
+      0.05806,
+      0.050981,
+      0.057149,
+      0.064474,
+      0.051981,
+      0.059118
     ],
     "t_total_trials_ms": [
-      0.075208,
-      0.084827,
-      0.084856,
-      0.074658,
-      0.071048,
-      0.076583,
-      0.070465,
-      0.067644,
-      0.06851,
-      0.062738,
-      0.062367
+      0.068615,
+      0.068541,
+      0.068825,
+      0.061624,
+      0.06203,
+      0.06496,
+      0.057818,
+      0.063816,
+      0.072798,
+      0.059144,
+      0.06661
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_binpack_44": {
     "id": "t2_binpack_44",
@@ -1215,15 +1215,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.042533,
+    "t_parse_ms": 0.024045,
     "t_build_ms": 0,
-    "t_compile_ms": 0.006777,
-    "t_mps_write_ms": 0.016407,
-    "t_solve_ms": 6.500033,
-    "t_total_ms": 6.541822,
-    "t_total_mean_ms": 7.059892909090909,
-    "t_total_sd_ms": 2.3064062099509903,
-    "root_lp_time_ms": 0.104374,
+    "t_compile_ms": 0.004611,
+    "t_mps_write_ms": 0.010936,
+    "t_solve_ms": 5.801468,
+    "t_total_ms": 5.828045,
+    "t_total_mean_ms": 6.381634181818182,
+    "t_total_sd_ms": 2.1180420489282463,
+    "root_lp_time_ms": 0.09333,
     "root_lp_iters": 23,
     "root_lp_obj": 29.2978,
     "root_lp_status": "Optimal",
@@ -1234,7 +1234,7 @@
       "nodes": 104,
       "iterations": 304,
       "cuts_added": 0,
-      "time_ms": 5.762949
+      "time_ms": 5.267344
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1243,7 +1243,7 @@
       "nodes": 104,
       "iterations": 304,
       "cuts_added": 0,
-      "time_ms": 6.184532
+      "time_ms": 5.531362
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1252,7 +1252,7 @@
       "nodes": 0,
       "iterations": 10,
       "cuts_added": 18,
-      "time_ms": 1.764951
+      "time_ms": 1.581365
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1261,41 +1261,41 @@
       "nodes": 0,
       "iterations": 8,
       "cuts_added": 18,
-      "time_ms": 6.500033
+      "time_ms": 5.801468
     },
     "t_solve_trials_ms": [
-      5.141138,
-      8.220216,
-      5.070382,
-      5.742062,
-      5.389632,
-      6.500033,
-      5.40415,
-      9.140407,
-      6.671168,
-      12.715051,
-      7.129102
+      4.649755,
+      7.478735,
+      4.559166,
+      5.292165,
+      4.928352,
+      5.801468,
+      4.829976,
+      8.177485,
+      6.0515,
+      11.662593,
+      6.445642
     ],
     "t_total_trials_ms": [
-      5.177882,
-      8.261305,
-      5.112741,
-      5.789253,
-      5.4434,
-      6.541822,
-      5.457537,
-      9.19387,
-      6.723702,
-      12.775939,
-      7.181371
+      4.677721,
+      7.507864,
+      4.585673,
+      5.324885,
+      4.958383,
+      5.828045,
+      4.857456,
+      8.204916,
+      6.080444,
+      11.698424,
+      6.474165
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_cflp_36": {
     "id": "t2_cflp_36",
@@ -1333,15 +1333,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.025962,
+    "t_parse_ms": 0.022735,
     "t_build_ms": 0,
-    "t_compile_ms": 0.005057,
-    "t_mps_write_ms": 0.012902,
-    "t_solve_ms": 2.045288,
-    "t_total_ms": 2.089661,
-    "t_total_mean_ms": 2.839254090909091,
-    "t_total_sd_ms": 1.9701221277449505,
-    "root_lp_time_ms": 0.079212,
+    "t_compile_ms": 0.005192,
+    "t_mps_write_ms": 0.011194,
+    "t_solve_ms": 1.783196,
+    "t_total_ms": 1.810634,
+    "t_total_mean_ms": 2.616186545454545,
+    "t_total_sd_ms": 1.8094159347468652,
+    "root_lp_time_ms": 0.077388,
     "root_lp_iters": 17,
     "root_lp_obj": 781.9660000000001,
     "root_lp_status": "Optimal",
@@ -1352,7 +1352,7 @@
       "nodes": 4,
       "iterations": 19,
       "cuts_added": 0,
-      "time_ms": 1.005121
+      "time_ms": 0.951201
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1361,7 +1361,7 @@
       "nodes": 4,
       "iterations": 19,
       "cuts_added": 0,
-      "time_ms": 1.259828
+      "time_ms": 1.183459
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1370,7 +1370,7 @@
       "nodes": 0,
       "iterations": 7,
       "cuts_added": 5,
-      "time_ms": 4.135397
+      "time_ms": 3.923967
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1379,41 +1379,41 @@
       "nodes": 0,
       "iterations": 6,
       "cuts_added": 2,
-      "time_ms": 2.045288
+      "time_ms": 1.783196
     },
     "t_solve_trials_ms": [
-      1.508211,
-      4.445301,
-      7.928999,
-      2.045288,
-      2.249459,
-      2.848565,
-      1.738058,
-      1.732032,
-      1.08997,
-      1.621036,
-      3.656646
+      1.383896,
+      4.212708,
+      7.225635,
+      1.783196,
+      2.055801,
+      2.6023,
+      1.583603,
+      1.632603,
+      1.023727,
+      1.534866,
+      3.418683
     ],
     "t_total_trials_ms": [
-      1.544945,
-      4.479849,
-      7.958005,
-      2.089661,
-      2.283338,
-      2.885452,
-      1.76849,
-      1.762681,
-      1.120556,
-      1.655707,
-      3.683111
+      1.414637,
+      4.247214,
+      7.258523,
+      1.810634,
+      2.081684,
+      2.628173,
+      1.611611,
+      1.659557,
+      1.060026,
+      1.560055,
+      3.445938
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_cflp_49": {
     "id": "t2_cflp_49",
@@ -1451,15 +1451,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.030566,
+    "t_parse_ms": 0.026986,
     "t_build_ms": 0,
-    "t_compile_ms": 0.005964,
-    "t_mps_write_ms": 0.0146,
-    "t_solve_ms": 2.689052,
-    "t_total_ms": 2.749065,
-    "t_total_mean_ms": 3.3240278181818184,
-    "t_total_sd_ms": 2.0294215620513554,
-    "root_lp_time_ms": 0.099248,
+    "t_compile_ms": 0.005232,
+    "t_mps_write_ms": 0.014323,
+    "t_solve_ms": 2.47929,
+    "t_total_ms": 2.509644,
+    "t_total_mean_ms": 3.1507127272727273,
+    "t_total_sd_ms": 1.877720924529686,
+    "root_lp_time_ms": 0.093475,
     "root_lp_iters": 17,
     "root_lp_obj": 827.297,
     "root_lp_status": "Optimal",
@@ -1470,7 +1470,7 @@
       "nodes": 6,
       "iterations": 15,
       "cuts_added": 0,
-      "time_ms": 1.100236
+      "time_ms": 1.050475
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1479,7 +1479,7 @@
       "nodes": 6,
       "iterations": 15,
       "cuts_added": 0,
-      "time_ms": 1.508616
+      "time_ms": 1.345811
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1488,7 +1488,7 @@
       "nodes": 8,
       "iterations": 164,
       "cuts_added": 176,
-      "time_ms": 3.453276
+      "time_ms": 3.196324
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1497,41 +1497,41 @@
       "nodes": 0,
       "iterations": 23,
       "cuts_added": 74,
-      "time_ms": 2.689052
+      "time_ms": 2.47929
     },
     "t_solve_trials_ms": [
-      2.714783,
-      3.823367,
-      2.419213,
-      9.283404,
-      2.689052,
-      2.710167,
-      2.563118,
-      2.495812,
-      2.247153,
-      2.387706,
-      2.80081
+      2.691833,
+      3.680205,
+      2.275322,
+      8.644239,
+      2.379953,
+      2.501011,
+      2.439391,
+      2.47929,
+      2.20803,
+      2.257524,
+      2.715313
     ],
     "t_total_trials_ms": [
-      2.757473,
-      3.856676,
-      2.462471,
-      9.314993,
-      2.749065,
-      2.751508,
-      2.600069,
-      2.537402,
-      2.281079,
-      2.419926,
-      2.833644
+      2.728434,
+      3.711016,
+      2.317948,
+      8.679505,
+      2.418181,
+      2.534698,
+      2.475986,
+      2.509644,
+      2.248197,
+      2.287626,
+      2.746605
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_gap_45": {
     "id": "t2_gap_45",
@@ -1569,15 +1569,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.034148,
+    "t_parse_ms": 0.027667,
     "t_build_ms": 0,
-    "t_compile_ms": 0.005892,
-    "t_mps_write_ms": 0.016712,
-    "t_solve_ms": 6.923347,
-    "t_total_ms": 6.966694,
-    "t_total_mean_ms": 9.776908363636364,
-    "t_total_sd_ms": 8.62337165209595,
-    "root_lp_time_ms": 0.090938,
+    "t_compile_ms": 0.00515,
+    "t_mps_write_ms": 0.012357,
+    "t_solve_ms": 6.3347,
+    "t_total_ms": 6.370819,
+    "t_total_mean_ms": 8.929955636363637,
+    "t_total_sd_ms": 7.747456586203518,
+    "root_lp_time_ms": 0.086196,
     "root_lp_iters": 22,
     "root_lp_obj": 178.04479999999998,
     "root_lp_status": "Optimal",
@@ -1588,7 +1588,7 @@
       "nodes": 16,
       "iterations": 60,
       "cuts_added": 0,
-      "time_ms": 4.092257
+      "time_ms": 3.769602
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1597,7 +1597,7 @@
       "nodes": 16,
       "iterations": 60,
       "cuts_added": 0,
-      "time_ms": 4.416414
+      "time_ms": 4.021274
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1606,7 +1606,7 @@
       "nodes": 0,
       "iterations": 16,
       "cuts_added": 35,
-      "time_ms": 2.372943
+      "time_ms": 2.254556
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1615,41 +1615,41 @@
       "nodes": 0,
       "iterations": 3,
       "cuts_added": 16,
-      "time_ms": 6.923347
+      "time_ms": 6.3347
     },
     "t_solve_trials_ms": [
-      3.851804,
-      3.1863,
-      7.746638,
-      7.066956,
-      5.605318,
-      4.674251,
-      13.425143,
-      14.865367,
-      33.270361,
-      6.479672,
-      6.923347
+      3.662928,
+      3.032343,
+      7.456292,
+      6.566917,
+      5.132064,
+      4.263043,
+      12.117386,
+      13.435682,
+      30.06877,
+      5.768228,
+      6.3347
     ],
     "t_total_trials_ms": [
-      3.891844,
-      3.229733,
-      7.782108,
-      7.105493,
-      5.643639,
-      4.714246,
-      13.464002,
-      14.910715,
-      33.311547,
-      6.525971,
-      6.966694
+      3.702874,
+      3.076011,
+      7.488217,
+      6.607009,
+      5.172676,
+      4.289993,
+      12.145857,
+      13.473365,
+      30.100707,
+      5.801984,
+      6.370819
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_lotsizing_48": {
     "id": "t2_lotsizing_48",
@@ -1687,15 +1687,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.041759,
+    "t_parse_ms": 0.03551,
     "t_build_ms": 0,
-    "t_compile_ms": 0.007895,
-    "t_mps_write_ms": 0.020852,
-    "t_solve_ms": 22.411473,
-    "t_total_ms": 22.460131,
-    "t_total_mean_ms": 23.448465636363633,
-    "t_total_sd_ms": 10.18571021033552,
-    "root_lp_time_ms": 0.103822,
+    "t_compile_ms": 0.007144,
+    "t_mps_write_ms": 0.015434,
+    "t_solve_ms": 20.471683,
+    "t_total_ms": 20.508507,
+    "t_total_mean_ms": 21.370268272727273,
+    "t_total_sd_ms": 9.340782324802962,
+    "root_lp_time_ms": 0.098896,
     "root_lp_iters": 24,
     "root_lp_obj": 2052.33736,
     "root_lp_status": "Optimal",
@@ -1706,7 +1706,7 @@
       "nodes": 88,
       "iterations": 198,
       "cuts_added": 0,
-      "time_ms": 6.664384
+      "time_ms": 6.007941
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1715,7 +1715,7 @@
       "nodes": 86,
       "iterations": 191,
       "cuts_added": 0,
-      "time_ms": 6.896557
+      "time_ms": 6.220524
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1724,7 +1724,7 @@
       "nodes": 45,
       "iterations": 402,
       "cuts_added": 401,
-      "time_ms": 22.987268
+      "time_ms": 20.844966
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1733,41 +1733,41 @@
       "nodes": 0,
       "iterations": 206,
       "cuts_added": 362,
-      "time_ms": 22.411473
+      "time_ms": 20.471683
     },
     "t_solve_trials_ms": [
-      20.204936,
-      15.517127,
-      33.931906,
-      40.307873,
-      28.404444,
-      35.709863,
-      9.316304,
-      17.914181,
-      10.658399,
-      22.994845,
-      22.411473
+      18.443141,
+      14.004613,
+      30.820833,
+      37.355024,
+      24.365169,
+      33.023416,
+      8.623644,
+      16.597854,
+      9.805925,
+      21.072295,
+      20.471683
     ],
     "t_total_trials_ms": [
-      20.25754,
-      15.574685,
-      33.989957,
-      40.356571,
-      28.452258,
-      35.75608,
-      9.370996,
-      17.963081,
-      10.705507,
-      23.046316,
-      22.460131
+      18.488712,
+      14.054914,
+      30.863098,
+      37.409239,
+      24.41455,
+      33.066445,
+      8.667892,
+      16.639512,
+      9.850158,
+      21.109924,
+      20.508507
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mad_g2_i8": {
     "id": "t2_mad_g2_i8",
@@ -1805,15 +1805,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.039683,
+    "t_parse_ms": 0.033914,
     "t_build_ms": 0,
-    "t_compile_ms": 0.0091,
-    "t_mps_write_ms": 0.017432,
-    "t_solve_ms": 1.254144,
-    "t_total_ms": 1.301534,
-    "t_total_mean_ms": 1.316099909090909,
-    "t_total_sd_ms": 0.03571837881106742,
-    "root_lp_time_ms": 0.152063,
+    "t_compile_ms": 0.007713,
+    "t_mps_write_ms": 0.015788,
+    "t_solve_ms": 1.149791,
+    "t_total_ms": 1.191899,
+    "t_total_mean_ms": 1.1896914545454544,
+    "t_total_sd_ms": 0.019473540958765752,
+    "root_lp_time_ms": 0.138033,
     "root_lp_iters": 21,
     "root_lp_obj": 2400.0000000000045,
     "root_lp_status": "Optimal",
@@ -1824,7 +1824,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.196441
+      "time_ms": 1.089845
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1833,7 +1833,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.200536
+      "time_ms": 1.084324
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1842,7 +1842,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.213102
+      "time_ms": 1.092051
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1851,41 +1851,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.254144
+      "time_ms": 1.149791
     },
     "t_solve_trials_ms": [
-      1.292381,
-      1.305835,
-      1.262569,
-      1.242921,
-      1.278869,
-      1.254144,
-      1.244992,
-      1.294673,
-      1.236551,
-      1.253847,
-      1.229304
+      1.151224,
+      1.138778,
+      1.162822,
+      1.128421,
+      1.180142,
+      1.145395,
+      1.149791,
+      1.164043,
+      1.109667,
+      1.160551,
+      1.134399
     ],
     "t_total_trials_ms": [
-      1.34834,
-      1.392102,
-      1.316015,
-      1.294617,
-      1.326047,
-      1.301534,
-      1.290777,
-      1.352868,
-      1.279904,
-      1.298041,
-      1.276854
+      1.193955,
+      1.182328,
+      1.204889,
+      1.170132,
+      1.22123,
+      1.187295,
+      1.191899,
+      1.205951,
+      1.151142,
+      1.202107,
+      1.175678
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mad_g3_i9": {
     "id": "t2_mad_g3_i9",
@@ -1923,15 +1923,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.052633,
+    "t_parse_ms": 0.048401,
     "t_build_ms": 0,
-    "t_compile_ms": 0.010942,
-    "t_mps_write_ms": 0.026014,
-    "t_solve_ms": 1.657631,
-    "t_total_ms": 1.724935,
-    "t_total_mean_ms": 1.7312027272727277,
-    "t_total_sd_ms": 0.03319751314809866,
-    "root_lp_time_ms": 0.277007,
+    "t_compile_ms": 0.009388,
+    "t_mps_write_ms": 0.02371,
+    "t_solve_ms": 1.4951,
+    "t_total_ms": 1.556644,
+    "t_total_mean_ms": 1.558402727272727,
+    "t_total_sd_ms": 0.03860558945564983,
+    "root_lp_time_ms": 0.258948,
     "root_lp_iters": 40,
     "root_lp_obj": 4800.000000000001,
     "root_lp_status": "Optimal",
@@ -1942,7 +1942,7 @@
       "nodes": 18,
       "iterations": 100,
       "cuts_added": 0,
-      "time_ms": 2.061823
+      "time_ms": 1.926267
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -1951,7 +1951,7 @@
       "nodes": 18,
       "iterations": 100,
       "cuts_added": 0,
-      "time_ms": 2.038378
+      "time_ms": 1.850268
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -1960,7 +1960,7 @@
       "nodes": 18,
       "iterations": 100,
       "cuts_added": 0,
-      "time_ms": 2.007542
+      "time_ms": 1.84409
     },
     "cp7_full": {
       "status": "Optimal",
@@ -1969,41 +1969,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.657631
+      "time_ms": 1.4951
     },
     "t_solve_trials_ms": [
-      1.65755,
-      1.64463,
-      1.633294,
-      1.728318,
-      1.657631,
-      1.684966,
-      1.700481,
-      1.682115,
-      1.68585,
-      1.617458,
-      1.640916
+      1.505225,
+      1.451747,
+      1.479638,
+      1.503033,
+      1.4951,
+      1.46297,
+      1.480849,
+      1.474585,
+      1.582531,
+      1.517891,
+      1.532338
     ],
     "t_total_trials_ms": [
-      1.720294,
-      1.707948,
-      1.701782,
-      1.791085,
-      1.724935,
-      1.748751,
-      1.769457,
-      1.746002,
-      1.750143,
-      1.678089,
-      1.704744
+      1.561085,
+      1.507845,
+      1.538777,
+      1.562259,
+      1.556644,
+      1.520098,
+      1.535318,
+      1.533265,
+      1.641731,
+      1.594788,
+      1.59062
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mad_g4_i12": {
     "id": "t2_mad_g4_i12",
@@ -2041,15 +2041,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.072226,
+    "t_parse_ms": 0.069097,
     "t_build_ms": 0,
-    "t_compile_ms": 0.014466,
-    "t_mps_write_ms": 0.038365,
-    "t_solve_ms": 1.981873,
-    "t_total_ms": 2.069086,
-    "t_total_mean_ms": 2.466098181818182,
-    "t_total_sd_ms": 0.7519014404566358,
-    "root_lp_time_ms": 0.437383,
+    "t_compile_ms": 0.013844,
+    "t_mps_write_ms": 0.036396,
+    "t_solve_ms": 1.841294,
+    "t_total_ms": 1.929801,
+    "t_total_mean_ms": 2.262659454545455,
+    "t_total_sd_ms": 0.5806261767794084,
+    "root_lp_time_ms": 0.40177,
     "root_lp_iters": 63,
     "root_lp_obj": 8000,
     "root_lp_status": "Optimal",
@@ -2060,7 +2060,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 2.116989
+      "time_ms": 2.183854
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2069,7 +2069,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.981698
+      "time_ms": 2.153922
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2078,7 +2078,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.990392
+      "time_ms": 2.465712
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2087,41 +2087,41 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 1.981873
+      "time_ms": 1.841294
     },
     "t_solve_trials_ms": [
-      1.899922,
-      1.981873,
-      1.910198,
-      2.081711,
-      1.920825,
-      2.056023,
-      1.934691,
-      3.432979,
-      1.912743,
-      3.758446,
-      2.997143
+      1.810977,
+      1.807327,
+      1.796509,
+      1.956632,
+      1.841294,
+      1.909186,
+      1.814895,
+      3.315318,
+      1.813562,
+      2.931791,
+      2.962044
     ],
     "t_total_trials_ms": [
-      1.983414,
-      2.069086,
-      1.997341,
-      2.165447,
-      2.016279,
-      2.139377,
-      2.019772,
-      3.524772,
-      2.007998,
-      4.118648,
-      3.084946
+      1.897995,
+      1.897457,
+      1.879095,
+      2.047559,
+      1.929801,
+      1.993385,
+      1.895851,
+      3.396244,
+      1.894935,
+      3.012369,
+      3.044563
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mad_rand_g2_i8": {
     "id": "t2_mad_rand_g2_i8",
@@ -2159,15 +2159,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.050749,
+    "t_parse_ms": 0.04384,
     "t_build_ms": 0,
-    "t_compile_ms": 0.010059,
-    "t_mps_write_ms": 0.023096,
-    "t_solve_ms": 11.401814,
-    "t_total_ms": 11.463341,
-    "t_total_mean_ms": 12.44961509090909,
-    "t_total_sd_ms": 6.266890161406413,
-    "root_lp_time_ms": 0.168306,
+    "t_compile_ms": 0.008974,
+    "t_mps_write_ms": 0.01933,
+    "t_solve_ms": 10.762499,
+    "t_total_ms": 10.814016,
+    "t_total_mean_ms": 11.654974272727271,
+    "t_total_sd_ms": 5.902339925126086,
+    "root_lp_time_ms": 0.157885,
     "root_lp_iters": 24,
     "root_lp_obj": 5894,
     "root_lp_status": "Optimal",
@@ -2178,7 +2178,7 @@
       "nodes": 20,
       "iterations": 113,
       "cuts_added": 0,
-      "time_ms": 4.52696
+      "time_ms": 4.223595
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2187,7 +2187,7 @@
       "nodes": 20,
       "iterations": 113,
       "cuts_added": 0,
-      "time_ms": 4.511607
+      "time_ms": 4.141172
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2196,7 +2196,7 @@
       "nodes": 20,
       "iterations": 113,
       "cuts_added": 0,
-      "time_ms": 4.540362
+      "time_ms": 4.178018
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2205,41 +2205,41 @@
       "nodes": 28,
       "iterations": 146,
       "cuts_added": 0,
-      "time_ms": 11.401814
+      "time_ms": 10.762499
     },
     "t_solve_trials_ms": [
-      9.701881,
-      16.036452,
-      4.018322,
-      16.617085,
-      6.453078,
-      11.401814,
-      6.834084,
-      18.031719,
-      20.808648,
-      5.657935,
-      20.721039
+      8.971128,
+      14.803006,
+      3.665509,
+      15.586614,
+      5.9777,
+      10.762499,
+      6.427396,
+      16.667374,
+      19.903445,
+      5.443931,
+      19.400534
     ],
     "t_total_trials_ms": [
-      9.763484,
-      16.093448,
-      4.083914,
-      16.675579,
-      6.515463,
-      11.463341,
-      6.897167,
-      18.089703,
-      20.870588,
-      5.71685,
-      20.776229
+      9.016128,
+      14.852924,
+      3.728221,
+      15.630265,
+      6.0305,
+      10.814016,
+      6.483335,
+      16.713153,
+      19.963451,
+      5.505557,
+      19.467167
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mad_rand_g3_i9": {
     "id": "t2_mad_rand_g3_i9",
@@ -2277,15 +2277,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.065706,
+    "t_parse_ms": 0.063103,
     "t_build_ms": 0,
-    "t_compile_ms": 0.012749,
-    "t_mps_write_ms": 0.032397,
-    "t_solve_ms": 81.137085,
-    "t_total_ms": 81.216218,
-    "t_total_mean_ms": 70.98541945454545,
-    "t_total_sd_ms": 36.127308366744714,
-    "root_lp_time_ms": 0.304059,
+    "t_compile_ms": 0.011337,
+    "t_mps_write_ms": 0.030279,
+    "t_solve_ms": 75.557794,
+    "t_total_ms": 75.632931,
+    "t_total_mean_ms": 65.38100909090909,
+    "t_total_sd_ms": 33.309154171762685,
+    "root_lp_time_ms": 0.278188,
     "root_lp_iters": 54,
     "root_lp_obj": 6060.000000000001,
     "root_lp_status": "Optimal",
@@ -2296,7 +2296,7 @@
       "nodes": 354,
       "iterations": 1446,
       "cuts_added": 0,
-      "time_ms": 32.614475
+      "time_ms": 30.576171
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2305,7 +2305,7 @@
       "nodes": 354,
       "iterations": 1446,
       "cuts_added": 0,
-      "time_ms": 33.157054
+      "time_ms": 30.476909
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2314,7 +2314,7 @@
       "nodes": 354,
       "iterations": 1446,
       "cuts_added": 0,
-      "time_ms": 33.372682
+      "time_ms": 30.421363
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2323,41 +2323,41 @@
       "nodes": 350,
       "iterations": 1352,
       "cuts_added": 0,
-      "time_ms": 81.137085
+      "time_ms": 75.557794
     },
     "t_solve_trials_ms": [
-      98.519955,
-      88.650242,
-      64.349888,
-      76.069795,
-      7.676689,
-      97.887059,
-      97.591774,
-      81.137085,
-      4.293032,
-      110.896899,
-      52.874853
+      93.20022,
+      81.262532,
+      58.578589,
+      69.380413,
+      6.976908,
+      90.65367,
+      89.357784,
+      75.557794,
+      3.72156,
+      100.33347,
+      49.352044
     ],
     "t_total_trials_ms": [
-      98.606721,
-      88.726223,
-      64.427116,
-      76.150048,
-      7.763448,
-      97.98487,
-      97.666719,
-      81.216218,
-      4.368759,
-      110.973773,
-      52.955719
+      93.274262,
+      81.337618,
+      58.654887,
+      69.454708,
+      7.050241,
+      90.718425,
+      89.434512,
+      75.632931,
+      3.802782,
+      100.397643,
+      49.433091
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mkp_30": {
     "id": "t2_mkp_30",
@@ -2395,15 +2395,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.03148,
+    "t_parse_ms": 0.022771,
     "t_build_ms": 0,
-    "t_compile_ms": 0.007373,
-    "t_mps_write_ms": 0.016665,
-    "t_solve_ms": 8.069896,
-    "t_total_ms": 8.115463,
-    "t_total_mean_ms": 10.103594909090909,
-    "t_total_sd_ms": 6.322860522697215,
-    "root_lp_time_ms": 0.09035,
+    "t_compile_ms": 0.006055,
+    "t_mps_write_ms": 0.011347,
+    "t_solve_ms": 7.048191,
+    "t_total_ms": 7.080969,
+    "t_total_mean_ms": 8.906427272727273,
+    "t_total_sd_ms": 5.604062619267937,
+    "root_lp_time_ms": 0.084878,
     "root_lp_iters": 9,
     "root_lp_obj": 1966.9239391458352,
     "root_lp_status": "Optimal",
@@ -2414,7 +2414,7 @@
       "nodes": 25,
       "iterations": 82,
       "cuts_added": 0,
-      "time_ms": 2.066284
+      "time_ms": 1.825874
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2423,7 +2423,7 @@
       "nodes": 25,
       "iterations": 82,
       "cuts_added": 0,
-      "time_ms": 2.337447
+      "time_ms": 2.087173
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2432,7 +2432,7 @@
       "nodes": 2,
       "iterations": 55,
       "cuts_added": 44,
-      "time_ms": 6.68747
+      "time_ms": 5.932312
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2441,41 +2441,41 @@
       "nodes": 2,
       "iterations": 47,
       "cuts_added": 57,
-      "time_ms": 8.069896
+      "time_ms": 7.048191
     },
     "t_solve_trials_ms": [
-      5.299515,
-      15.621796,
-      7.56375,
-      4.60109,
-      8.069896,
-      9.523551,
-      3.910106,
-      4.779136,
-      13.172989,
-      24.900093,
-      13.266035
+      4.607285,
+      13.824342,
+      6.480818,
+      3.987505,
+      7.048191,
+      8.523454,
+      3.470603,
+      4.411657,
+      11.497516,
+      22.071081,
+      11.721102
     ],
     "t_total_trials_ms": [
-      5.341501,
-      15.65713,
-      7.602497,
-      4.648733,
-      8.115463,
-      9.562966,
-      3.947884,
-      4.812226,
-      13.203831,
-      24.945364,
-      13.301949
+      4.636008,
+      13.853669,
+      6.507853,
+      4.012437,
+      7.080969,
+      8.55649,
+      3.497883,
+      4.445321,
+      11.526005,
+      22.09947,
+      11.754595
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_mkp_50": {
     "id": "t2_mkp_50",
@@ -2513,15 +2513,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.044437,
+    "t_parse_ms": 0.035268,
     "t_build_ms": 0,
-    "t_compile_ms": 0.008463,
-    "t_mps_write_ms": 0.024258,
-    "t_solve_ms": 9.10917,
-    "t_total_ms": 9.16143,
-    "t_total_mean_ms": 13.329607545454547,
-    "t_total_sd_ms": 9.806956341578658,
-    "root_lp_time_ms": 0.131075,
+    "t_compile_ms": 0.00904,
+    "t_mps_write_ms": 0.017449,
+    "t_solve_ms": 8.46129,
+    "t_total_ms": 8.505976,
+    "t_total_mean_ms": 11.788232727272726,
+    "t_total_sd_ms": 8.5375175677704,
+    "root_lp_time_ms": 0.123287,
     "root_lp_iters": 14,
     "root_lp_obj": 2648.3687203038785,
     "root_lp_status": "Optimal",
@@ -2532,7 +2532,7 @@
       "nodes": 40,
       "iterations": 111,
       "cuts_added": 0,
-      "time_ms": 3.308827
+      "time_ms": 3.13125
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2541,7 +2541,7 @@
       "nodes": 40,
       "iterations": 111,
       "cuts_added": 0,
-      "time_ms": 3.760724
+      "time_ms": 3.46025
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2550,7 +2550,7 @@
       "nodes": 0,
       "iterations": 8,
       "cuts_added": 10,
-      "time_ms": 17.580371
+      "time_ms": 16.178706
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2559,41 +2559,41 @@
       "nodes": 0,
       "iterations": 8,
       "cuts_added": 15,
-      "time_ms": 9.10917
+      "time_ms": 8.46129
     },
     "t_solve_trials_ms": [
-      3.472384,
-      22.233532,
-      12.463552,
-      7.348647,
-      5.740787,
-      8.387861,
-      6.388859,
-      10.512253,
-      9.10917,
-      33.675287,
-      26.716145
+      3.00731,
+      17.772339,
+      11.02978,
+      6.460084,
+      5.146871,
+      7.580243,
+      5.661113,
+      10.208724,
+      8.46129,
+      29.912429,
+      23.87173
     ],
     "t_total_trials_ms": [
-      3.518381,
-      22.274576,
-      12.518306,
-      7.414144,
-      5.793188,
-      8.446787,
-      6.437633,
-      10.564752,
-      9.16143,
-      33.726959,
-      26.769527
+      3.050959,
+      17.812247,
+      11.070502,
+      6.513969,
+      5.193377,
+      7.630234,
+      5.702881,
+      10.317011,
+      8.505976,
+      29.955629,
+      23.917775
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t2_setcover_50": {
     "id": "t2_setcover_50",
@@ -2631,15 +2631,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.047785,
+    "t_parse_ms": 0.034568,
     "t_build_ms": 0,
-    "t_compile_ms": 0.013787,
-    "t_mps_write_ms": 0.022709,
-    "t_solve_ms": 3.722422,
-    "t_total_ms": 3.781721,
-    "t_total_mean_ms": 3.856629454545454,
-    "t_total_sd_ms": 2.178049912842879,
-    "root_lp_time_ms": 0.120968,
+    "t_compile_ms": 0.007569,
+    "t_mps_write_ms": 0.017921,
+    "t_solve_ms": 3.241814,
+    "t_total_ms": 3.287236,
+    "t_total_mean_ms": 3.4949940909090915,
+    "t_total_sd_ms": 2.0597399053744363,
+    "root_lp_time_ms": 0.109181,
     "root_lp_iters": 9,
     "root_lp_obj": 56.8425,
     "root_lp_status": "Optimal",
@@ -2650,7 +2650,7 @@
       "nodes": 0,
       "iterations": 3,
       "cuts_added": 0,
-      "time_ms": 1.008147
+      "time_ms": 0.93086
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2659,7 +2659,7 @@
       "nodes": 0,
       "iterations": 3,
       "cuts_added": 0,
-      "time_ms": 1.383512
+      "time_ms": 1.222241
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2668,7 +2668,7 @@
       "nodes": 0,
       "iterations": 3,
       "cuts_added": 12,
-      "time_ms": 2.098196
+      "time_ms": 1.899382
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2677,41 +2677,41 @@
       "nodes": 0,
       "iterations": 3,
       "cuts_added": 7,
-      "time_ms": 3.722422
+      "time_ms": 3.241814
     },
     "t_solve_trials_ms": [
-      4.984083,
-      4.981838,
-      2.993492,
-      8.769338,
-      1.337644,
-      3.708388,
-      1.298937,
-      4.242232,
-      3.722422,
-      1.296856,
-      4.34424
+      4.39515,
+      4.46434,
+      2.59707,
+      7.929114,
+      1.170366,
+      3.378417,
+      1.168427,
+      3.038826,
+      3.241814,
+      1.166896,
+      5.371411
     ],
     "t_total_trials_ms": [
-      5.045637,
-      5.049746,
-      3.055215,
-      8.842314,
-      1.40199,
-      3.766925,
-      1.362309,
-      4.378411,
-      3.781721,
-      1.349443,
-      4.389213
+      4.440282,
+      4.510443,
+      2.642018,
+      7.96895,
+      1.21741,
+      3.416371,
+      1.210923,
+      3.07717,
+      3.287236,
+      1.206508,
+      5.467624
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_cflp_300": {
     "id": "t3_cflp_300",
@@ -2737,15 +2737,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.124129,
+    "t_parse_ms": 0.109637,
     "t_build_ms": 0,
-    "t_compile_ms": 0.024968,
-    "t_mps_write_ms": 0.074079,
-    "t_solve_ms": 51.439419,
-    "t_total_ms": 51.575964,
-    "t_total_mean_ms": 57.7042924,
-    "t_total_sd_ms": 12.573339978907448,
-    "root_lp_time_ms": 0.357103,
+    "t_compile_ms": 0.016008,
+    "t_mps_write_ms": 0.064808,
+    "t_solve_ms": 48.538003,
+    "t_total_ms": 48.668745,
+    "t_total_mean_ms": 53.68281939999999,
+    "t_total_sd_ms": 11.512184896693405,
+    "root_lp_time_ms": 0.331684,
     "root_lp_iters": 53,
     "root_lp_obj": 2081.527896551724,
     "root_lp_status": "Optimal",
@@ -2756,7 +2756,7 @@
       "nodes": 61,
       "iterations": 410,
       "cuts_added": 0,
-      "time_ms": 14.288863
+      "time_ms": 12.816073
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -2765,7 +2765,7 @@
       "nodes": 61,
       "iterations": 410,
       "cuts_added": 0,
-      "time_ms": 14.987853
+      "time_ms": 13.643015
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2774,7 +2774,7 @@
       "nodes": 16,
       "iterations": 356,
       "cuts_added": 290,
-      "time_ms": 31.8986
+      "time_ms": 29.548084
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2783,29 +2783,29 @@
       "nodes": 18,
       "iterations": 483,
       "cuts_added": 353,
-      "time_ms": 51.439419
+      "time_ms": 48.538003
     },
     "t_solve_trials_ms": [
-      51.439419,
-      50.877324,
-      78.791378,
-      47.700764,
-      58.724923
+      48.538003,
+      47.595924,
+      73.279721,
+      44.605745,
+      53.519992
     ],
     "t_total_trials_ms": [
-      51.575964,
-      51.014952,
-      78.940475,
-      47.854083,
-      59.135988
+      48.668745,
+      47.71536,
+      73.408504,
+      44.72613,
+      53.895358
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_lotsizing_504": {
     "id": "t3_lotsizing_504",
@@ -2831,15 +2831,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.213689,
+    "t_parse_ms": 0.198088,
     "t_build_ms": 0,
-    "t_compile_ms": 0.030894,
-    "t_mps_write_ms": 0.109427,
-    "t_solve_ms": 74.176225,
-    "t_total_ms": 74.427616,
-    "t_total_mean_ms": 97.545197,
-    "t_total_sd_ms": 60.23472960151623,
-    "root_lp_time_ms": 0.674492,
+    "t_compile_ms": 0.027965,
+    "t_mps_write_ms": 0.10136,
+    "t_solve_ms": 68.058169,
+    "t_total_ms": 68.290502,
+    "t_total_mean_ms": 89.4995632,
+    "t_total_sd_ms": 55.60226596762274,
+    "root_lp_time_ms": 0.613207,
     "root_lp_iters": 160,
     "root_lp_obj": 10518.9912,
     "root_lp_status": "Optimal",
@@ -2850,7 +2850,7 @@
       "nodes": 5039,
       "iterations": 217,
       "cuts_added": 0,
-      "time_ms": 211.771612
+      "time_ms": 194.153329
     },
     "cp5_presolve": {
       "status": "NodeLimit",
@@ -2859,7 +2859,7 @@
       "nodes": 5014,
       "iterations": 197,
       "cuts_added": 0,
-      "time_ms": 151.534618
+      "time_ms": 138.352069
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -2868,7 +2868,7 @@
       "nodes": 30,
       "iterations": 428,
       "cuts_added": 778,
-      "time_ms": 42.977488
+      "time_ms": 61.297051
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2877,29 +2877,29 @@
       "nodes": 10,
       "iterations": 377,
       "cuts_added": 773,
-      "time_ms": 74.176225
+      "time_ms": 68.058169
     },
     "t_solve_trials_ms": [
-      74.176225,
-      52.656468,
-      62.29698,
-      201.026792,
-      96.354228
+      68.058169,
+      48.442428,
+      56.23556,
+      184.97858,
+      88.646934
     ],
     "t_total_trials_ms": [
-      74.427616,
-      52.889769,
-      62.546622,
-      201.268649,
-      96.593329
+      68.290502,
+      48.672734,
+      56.466009,
+      185.197956,
+      88.870615
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_mad_g10_i100": {
     "id": "t3_mad_g10_i100",
@@ -2925,15 +2925,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.800255,
+    "t_parse_ms": 0.777382,
     "t_build_ms": 0,
-    "t_compile_ms": 0.192338,
-    "t_mps_write_ms": 0.532968,
-    "t_solve_ms": 26.554099,
-    "t_total_ms": 28.291139,
-    "t_total_mean_ms": 27.0926256,
-    "t_total_sd_ms": 4.1998808324302255,
-    "root_lp_time_ms": 3.8271,
+    "t_compile_ms": 0.159434,
+    "t_mps_write_ms": 0.488657,
+    "t_solve_ms": 23.8402,
+    "t_total_ms": 25.47186,
+    "t_total_mean_ms": 24.430998600000002,
+    "t_total_sd_ms": 3.7431937747484163,
+    "root_lp_time_ms": 3.622932,
     "root_lp_iters": 319,
     "root_lp_obj": 87999.99999999988,
     "root_lp_status": "Optimal",
@@ -2941,28 +2941,28 @@
       "status": "TimeLimit",
       "objective": 0,
       "best_bound": 87999.99999999997,
-      "nodes": 719,
+      "nodes": 1013,
       "iterations": 228,
       "cuts_added": 0,
-      "time_ms": 253.116273
+      "time_ms": 252.500677
     },
     "cp5_presolve": {
       "status": "TimeLimit",
       "objective": 0,
       "best_bound": 87999.99999999997,
-      "nodes": 663,
+      "nodes": 981,
       "iterations": 228,
       "cuts_added": 0,
-      "time_ms": 252.601276
+      "time_ms": 252.260184
     },
     "cp6_cuts": {
       "status": "TimeLimit",
       "objective": 0,
       "best_bound": 87999.99999999997,
-      "nodes": 719,
+      "nodes": 1027,
       "iterations": 228,
       "cuts_added": 0,
-      "time_ms": 252.938833
+      "time_ms": 252.753814
     },
     "cp7_full": {
       "status": "Optimal",
@@ -2971,29 +2971,29 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 26.554099
+      "time_ms": 23.8402
     },
     "t_solve_trials_ms": [
-      20.270845,
-      23.351071,
-      26.554099,
-      30.128354,
-      29.481793
+      18.146519,
+      21.249253,
+      23.8402,
+      26.867337,
+      26.674617
     ],
     "t_total_trials_ms": [
-      21.241245,
-      24.365283,
-      28.291139,
-      31.10581,
-      30.459651
+      19.092589,
+      22.185806,
+      25.47186,
+      27.800783,
+      27.603955
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_mad_g4_i1000": {
     "id": "t3_mad_g4_i1000",
@@ -3019,15 +3019,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 3.833672,
+    "t_parse_ms": 4.153206,
     "t_build_ms": 0,
-    "t_compile_ms": 0.850385,
-    "t_mps_write_ms": 2.01276,
-    "t_solve_ms": 255.268151,
-    "t_total_ms": 259.902464,
-    "t_total_mean_ms": 232.53266979999998,
-    "t_total_sd_ms": 116.00834555963415,
-    "root_lp_time_ms": 38.572224,
+    "t_compile_ms": 0.807171,
+    "t_mps_write_ms": 1.907425,
+    "t_solve_ms": 233.82956,
+    "t_total_ms": 238.514777,
+    "t_total_mean_ms": 211.926671,
+    "t_total_sd_ms": 105.52713905731677,
+    "root_lp_time_ms": 35.835117,
     "root_lp_iters": 3128,
     "root_lp_obj": 207999.99999992628,
     "root_lp_status": "Optimal",
@@ -3038,7 +3038,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 33.944048
+      "time_ms": 31.642454
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -3047,7 +3047,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 33.859425
+      "time_ms": 30.57658
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -3056,7 +3056,7 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 33.145131
+      "time_ms": 30.970433
     },
     "cp7_full": {
       "status": "Optimal",
@@ -3065,29 +3065,29 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 255.268151
+      "time_ms": 233.82956
     },
     "t_solve_trials_ms": [
-      39.805385,
-      255.268151,
-      259.085193,
-      220.558978,
-      358.842202
+      36.453327,
+      233.82956,
+      234.837689,
+      199.093646,
+      326.888214
     ],
     "t_total_trials_ms": [
-      46.64256,
-      259.902464,
-      267.369461,
-      224.857897,
-      363.890967
+      43.329185,
+      238.514777,
+      242.803124,
+      203.137678,
+      331.848591
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_mad_g5_i20": {
     "id": "t3_mad_g5_i20",
@@ -3113,15 +3113,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.129542,
+    "t_parse_ms": 0.114617,
     "t_build_ms": 0,
-    "t_compile_ms": 0.02693,
-    "t_mps_write_ms": 0.073069,
-    "t_solve_ms": 6.259144,
-    "t_total_ms": 6.415324,
-    "t_total_mean_ms": 6.3100734,
-    "t_total_sd_ms": 1.6306472800084022,
-    "root_lp_time_ms": 0.672619,
+    "t_compile_ms": 0.024816,
+    "t_mps_write_ms": 0.065864,
+    "t_solve_ms": 5.743298,
+    "t_total_ms": 5.894599,
+    "t_total_mean_ms": 5.7625248,
+    "t_total_sd_ms": 1.5013837715313498,
+    "root_lp_time_ms": 0.643054,
     "root_lp_iters": 94,
     "root_lp_obj": 12000.000000000015,
     "root_lp_status": "Optimal",
@@ -3132,7 +3132,7 @@
       "nodes": 50,
       "iterations": 280,
       "cuts_added": 0,
-      "time_ms": 18.09456
+      "time_ms": 16.774777
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -3141,7 +3141,7 @@
       "nodes": 50,
       "iterations": 280,
       "cuts_added": 0,
-      "time_ms": 18.058404
+      "time_ms": 16.678377
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -3150,7 +3150,7 @@
       "nodes": 50,
       "iterations": 280,
       "cuts_added": 0,
-      "time_ms": 18.544843
+      "time_ms": 17.001019
     },
     "cp7_full": {
       "status": "Optimal",
@@ -3159,29 +3159,29 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 6.259144
+      "time_ms": 5.743298
     },
     "t_solve_trials_ms": [
-      6.259144,
-      4.661129,
-      8.299127,
-      4.442192,
-      7.113253
+      5.743298,
+      4.202375,
+      7.509267,
+      4.03769,
+      6.598439
     ],
     "t_total_trials_ms": [
-      6.415324,
-      4.817601,
-      8.450224,
-      4.604362,
-      7.262856
+      5.894599,
+      4.340008,
+      7.646442,
+      4.190961,
+      6.740614
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_mad_g6_i30": {
     "id": "t3_mad_g6_i30",
@@ -3207,15 +3207,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.20737,
+    "t_parse_ms": 0.187583,
     "t_build_ms": 0,
-    "t_compile_ms": 0.040441,
-    "t_mps_write_ms": 0.118695,
-    "t_solve_ms": 3.977826,
-    "t_total_ms": 4.213837,
-    "t_total_mean_ms": 4.2741744,
-    "t_total_sd_ms": 0.11365026898472358,
-    "root_lp_time_ms": 1.153868,
+    "t_compile_ms": 0.035736,
+    "t_mps_write_ms": 0.106212,
+    "t_solve_ms": 3.696325,
+    "t_total_ms": 3.940049,
+    "t_total_mean_ms": 3.8704864,
+    "t_total_sd_ms": 0.12473905363918723,
+    "root_lp_time_ms": 1.116985,
     "root_lp_iters": 149,
     "root_lp_obj": 16800.000000000004,
     "root_lp_status": "Optimal",
@@ -3226,7 +3226,7 @@
       "nodes": 4,
       "iterations": 8,
       "cuts_added": 0,
-      "time_ms": 5.571238
+      "time_ms": 5.350759
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -3235,7 +3235,7 @@
       "nodes": 4,
       "iterations": 8,
       "cuts_added": 0,
-      "time_ms": 5.605445
+      "time_ms": 5.080596
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -3244,7 +3244,7 @@
       "nodes": 4,
       "iterations": 8,
       "cuts_added": 0,
-      "time_ms": 5.458809
+      "time_ms": 5.035443
     },
     "cp7_full": {
       "status": "Optimal",
@@ -3253,29 +3253,29 @@
       "nodes": 0,
       "iterations": 0,
       "cuts_added": 0,
-      "time_ms": 3.977826
+      "time_ms": 3.696325
     },
     "t_solve_trials_ms": [
-      4.183767,
-      3.931859,
-      3.952465,
-      4.102121,
-      3.977826
+      3.696325,
+      3.564997,
+      3.468717,
+      3.733257,
+      3.752058
     ],
     "t_total_trials_ms": [
-      4.434049,
-      4.170044,
-      4.200276,
-      4.352666,
-      4.213837
+      3.940049,
+      3.794323,
+      3.687597,
+      3.955289,
+      3.975174
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_mkp_200": {
     "id": "t3_mkp_200",
@@ -3301,15 +3301,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.081534,
+    "t_parse_ms": 0.072269,
     "t_build_ms": 0,
-    "t_compile_ms": 0.018232,
-    "t_mps_write_ms": 0.049489,
-    "t_solve_ms": 52.355787,
-    "t_total_ms": 52.452895,
-    "t_total_mean_ms": 42.579224599999996,
-    "t_total_sd_ms": 19.96016710650866,
-    "root_lp_time_ms": 0.281498,
+    "t_compile_ms": 0.014168,
+    "t_mps_write_ms": 0.041858,
+    "t_solve_ms": 47.126208,
+    "t_total_ms": 47.211935,
+    "t_total_mean_ms": 38.4888674,
+    "t_total_sd_ms": 18.253843522232057,
+    "root_lp_time_ms": 0.250699,
     "root_lp_iters": 19,
     "root_lp_obj": 12955.460004660998,
     "root_lp_status": "Optimal",
@@ -3320,7 +3320,7 @@
       "nodes": 4065,
       "iterations": 980,
       "cuts_added": 0,
-      "time_ms": 50.020596
+      "time_ms": 44.216246
     },
     "cp5_presolve": {
       "status": "Optimal",
@@ -3329,7 +3329,7 @@
       "nodes": 4065,
       "iterations": 980,
       "cuts_added": 0,
-      "time_ms": 49.379354
+      "time_ms": 46.311239
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -3338,7 +3338,7 @@
       "nodes": 2434,
       "iterations": 1781,
       "cuts_added": 229,
-      "time_ms": 84.327207
+      "time_ms": 78.689699
     },
     "cp7_full": {
       "status": "Optimal",
@@ -3347,29 +3347,29 @@
       "nodes": 154,
       "iterations": 1145,
       "cuts_added": 88,
-      "time_ms": 52.355787
+      "time_ms": 47.126208
     },
     "t_solve_trials_ms": [
-      58.287192,
-      52.355787,
-      35.280232,
-      55.863762,
-      10.614624
+      53.139867,
+      47.126208,
+      31.573947,
+      50.732784,
+      9.410301
     ],
     "t_total_trials_ms": [
-      58.386173,
-      52.452895,
-      35.380702,
-      55.961963,
-      10.71439
+      53.246036,
+      47.211935,
+      31.677499,
+      50.813874,
+      9.494993
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   },
   "t3_sched_1000": {
     "id": "t3_sched_1000",
@@ -3395,15 +3395,15 @@
       "Optimal",
       "Optimal"
     ],
-    "t_parse_ms": 0.282345,
+    "t_parse_ms": 0.284701,
     "t_build_ms": 0,
-    "t_compile_ms": 0.049305,
-    "t_mps_write_ms": 0.163441,
-    "t_solve_ms": 62.963736,
-    "t_total_ms": 63.291371,
-    "t_total_mean_ms": 64.714817,
-    "t_total_sd_ms": 5.01127032881923,
-    "root_lp_time_ms": 0.868447,
+    "t_compile_ms": 0.047835,
+    "t_mps_write_ms": 0.15828,
+    "t_solve_ms": 58.930216,
+    "t_total_ms": 59.2767,
+    "t_total_mean_ms": 60.6947082,
+    "t_total_sd_ms": 3.800935533047384,
+    "root_lp_time_ms": 0.839045,
     "root_lp_iters": 50,
     "root_lp_obj": 46971.0946011988,
     "root_lp_status": "Optimal",
@@ -3414,7 +3414,7 @@
       "nodes": 5281,
       "iterations": 103,
       "cuts_added": 0,
-      "time_ms": 184.724366
+      "time_ms": 166.016806
     },
     "cp5_presolve": {
       "status": "NodeLimit",
@@ -3423,7 +3423,7 @@
       "nodes": 5281,
       "iterations": 103,
       "cuts_added": 0,
-      "time_ms": 184.537932
+      "time_ms": 166.732575
     },
     "cp6_cuts": {
       "status": "Optimal",
@@ -3432,7 +3432,7 @@
       "nodes": 0,
       "iterations": 76,
       "cuts_added": 188,
-      "time_ms": 12.372352
+      "time_ms": 11.499746
     },
     "cp7_full": {
       "status": "Optimal",
@@ -3441,28 +3441,28 @@
       "nodes": 0,
       "iterations": 76,
       "cuts_added": 188,
-      "time_ms": 62.963736
+      "time_ms": 58.930216
     },
     "t_solve_trials_ms": [
-      67.880899,
-      71.017793,
-      61.323436,
-      58.688876,
-      62.963736
+      62.896631,
+      65.65968,
+      57.065671,
+      57.173614,
+      58.930216
     ],
     "t_total_trials_ms": [
-      68.263771,
-      71.348237,
-      61.652239,
-      59.018467,
-      63.291371
+      63.277216,
+      66.001441,
+      57.393852,
+      57.524332,
+      59.2767
     ],
-    "git_commit": "4b5242e4e34146fccd8fb55dcfb892855b7a8ef4",
+    "git_commit": "b6669bd0a0d6565d9f0665e4c64f468c07d11c5c",
     "git_dirty": true,
     "go_version": "go1.27.3-X:nodwarf5",
-    "source_fingerprint": "5dfbbb28b591caeb",
-    "cpu_affinity": "4",
+    "source_fingerprint": "2d1d18590a689103",
+    "cpu_affinity": "2",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T19:00:58Z"
+    "measured_at": "2026-11-29T23:00:18Z"
   }
 }

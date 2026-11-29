@@ -3211,3 +3211,165 @@ func TestRegressionCertifiedFinding3ExactMIPPatterns(t *testing.T) {
 		}
 	})
 }
+
+// TestPhase1DuplicateRowsEndByExactCheck guards the stall exit of phase 1. Two copies of
+// 1e6 x0 + 1e6 x1 - 2.5e6 x2 <= -1e12 make the LP unbounded along x2, but after the first pivot
+// the slack of one copy evaluates to a few units in the last place below zero, far outside its
+// scaled tolerance of about 6e-12. Both slacks have the same exact value, so phase 1 traded that
+// residual between them on every pivot and stopped at the iteration limit, until it learned to
+// ask, once the summed infeasibility stalls, whether the basis is feasible over Q.
+// FuzzCertifiedAdversarialAndWitness input b3244c36c3c3aa0d builds the same rows.
+func TestPhase1DuplicateRowsEndByExactCheck(t *testing.T) {
+	for _, copies := range []int{2, 3} {
+		m := gb.NewModel("dup_large_rows", gb.Minimize)
+		x0 := m.AddContVar("x0", 0, 2)
+		x1 := m.AddContVar("x1", 0, 4)
+		x2 := m.AddContVar("x2", 0, math.Inf(1))
+		m.SetObjective(gb.NewExpr(x0.T(-10), x1.T(-1), x2.T(-1)))
+		for k := range copies {
+			m.AddConstraint(fmt.Sprintf("r%d", k), gb.NewExpr(x0.T(1e6), x1.T(1e6), x2.T(-2.5e6)).Le(-1e12))
+		}
+		p := m.Compile()
+
+		lp := gb.NewLPSolver(p, nil)
+		res := lp.Solve()
+		lp.Close()
+		if res.Status != gb.StatusUnbounded || res.Iterations > 200 {
+			t.Fatalf("copies=%d: LPSolver status=%v after %d iterations, want Unbounded", copies, res.Status, res.Iterations)
+		}
+		for _, opts := range [][]gb.Option{{gb.WithPureGo()}, {gb.WithPureGo(), gb.WithCertified(true)}} {
+			got, err := gb.SolveCompiled(t.Context(), p, opts...)
+			if err != nil || got.Status != gb.StatusUnbounded {
+				t.Fatalf("copies=%d: SolveCompiled status=%v err=%v, want Unbounded", copies, got.Status, err)
+			}
+		}
+	}
+}
+
+// phase1DupEqULPModel repeats -5e9 x0 - 6366042.3353770804 x1 = -2e9 three times, with the middle
+// right-hand side one unit in the last place closer to zero, so the LP is infeasible over Q even
+// though float64 evaluation of the rows rounds the violation away.
+func phase1DupEqULPModel() *gb.Model {
+	m := gb.NewModel("dup_eq_ulp", gb.Maximize)
+	x0 := m.AddContVar("x0", 0, math.Inf(1))
+	x1 := m.AddContVar("x1", math.Inf(-1), 6e12)
+	m.AddContVar("x2", 0, 2e12)
+	m.SetObjective(gb.NewExpr(x0.T(9), x1.T(6)))
+	lhs := func() gb.Expr { return gb.NewExpr(x0.T(-5e9), x1.T(-6366042.3353770804)) }
+	m.AddConstraint("r0", lhs().Eq(-2e9))
+	m.AddConstraint("r1", lhs().Eq(math.Nextafter(-2e9, 0)))
+	m.AddConstraint("r2", lhs().Eq(-2e9))
+	return m
+}
+
+// phase1NearDupBigModel nearly repeats two rows with coefficients up to 9e12; its exact optimum
+// is 0.0016.
+func phase1NearDupBigModel() *gb.Model {
+	m := gb.NewModel("near_dup_big", gb.Maximize)
+	x0 := m.AddContVar("x0", -7e9, math.Inf(1))
+	x1 := m.AddContVar("x1", 0, math.Inf(1))
+	x2 := m.AddContVar("x2", 0, 4e9)
+	x3 := m.AddContVar("x3", math.Inf(-1), math.Inf(1))
+	m.SetObjective(gb.NewExpr(x1.T(-6), x3.T(1)))
+	a := func() gb.Expr { return gb.NewExpr(x0.T(9e12), x1.T(-2e9), x3.T(-5e6)) }
+	m.AddConstraint("r0", a().Eq(-8000))
+	m.AddConstraint("r1", a().Le(-8000))
+	m.AddConstraint("r2", a().Eq(-8000))
+	b := func(c0 float64) gb.Expr { return gb.NewExpr(x0.T(c0), x1.T(6000), x2.T(9e12), x3.T(-9e9)) }
+	m.AddConstraint("r3", b(-5e9).Ge(3e9))
+	m.AddConstraint("r4", b(math.Nextafter(-5e9, 0)).Eq(3e9))
+	m.AddConstraint("r5", b(-5e9).Ge(3e9))
+	return m
+}
+
+// phase1ScaledCopyModel has rows r0 and r1 one unit in the last place apart in x0's coefficient,
+// and r2 equal to 1000 r3 except for x0's coefficient, which exceeds it by 7.3e-11. Over Q,
+// r2 - 1000 r3 forces x0 = 0, so r0 caps x1 at 1e13 / 930244415.60107446 and the optimum is
+// -10749.862973956722; float64 cannot see that gap and finds a vertex at x0 = 2.25e12 instead.
+func phase1ScaledCopyModel() *gb.Model {
+	m := gb.NewModel("scaled_copy", gb.Minimize)
+	x0 := m.AddContVar("x0", 0, math.Inf(1))
+	x1 := m.AddContVar("x1", -3e12, math.Inf(1))
+	x2 := m.AddContVar("x2", math.Inf(-1), 2e12)
+	m.SetObjective(gb.NewExpr(x1.T(-1)))
+	m.AddConstraint("r0", gb.NewExpr(x0.T(1132743.4742494074), x1.T(-930244415.60107446)).Ge(-1e13))
+	m.AddConstraint("r1", gb.NewExpr(x0.T(1132743.4742494076), x1.T(-930244415.60107446)).Ge(-1e13))
+	m.AddConstraint("r2", gb.NewExpr(x0.T(2240736.7865021061), x1.T(4e9), x2.T(-8e6)).Le(5e9))
+	m.AddConstraint("r3", gb.NewExpr(x0.T(2240.736786502106), x1.T(4e6), x2.T(-8000)).Eq(5e6))
+	return m
+}
+
+// TestPhase1NearDuplicateRowVerdicts pins the exact verdicts of three LPs on which float64 cannot
+// tell feasible points from near misses, because rounding the activity of their nearly repeated
+// rows exceeds the feasibility tolerance. A phase-1 rule that accepted any slack residual within
+// that rounding returned Optimal for dup_eq_ulp and objective 4e12 for near_dup_big. On
+// scaled_copy, phase 1 ends only through the exact feasibility check, and float phase 2 then
+// stops at a vertex with objective -2.74e9 that is infeasible over Q, so the solve must finish in
+// exact arithmetic. A certified solve either reproduces each verdict or fails closed.
+func TestPhase1NearDuplicateRowVerdicts(t *testing.T) {
+	cases := []struct {
+		build  func() *gb.Model
+		status gb.Status
+		obj    float64
+	}{
+		{phase1DupEqULPModel, gb.StatusInfeasible, 0},
+		{phase1NearDupBigModel, gb.StatusOptimal, 0.0016},
+		{phase1ScaledCopyModel, gb.StatusOptimal, -10749.862973956722},
+	}
+	for _, tc := range cases {
+		m := tc.build()
+		t.Run(m.Name(), func(t *testing.T) {
+			p := m.Compile()
+			check := func(label string, st gb.Status, obj float64) {
+				t.Helper()
+				if st != tc.status || (st == gb.StatusOptimal && math.Abs(obj-tc.obj) > 1e-9*max(1, math.Abs(tc.obj))) {
+					t.Fatalf("%s: status=%v objective=%.17g, want %v with objective %.17g", label, st, obj, tc.status, tc.obj)
+				}
+			}
+			lp := gb.NewLPSolver(p, nil)
+			lr := lp.Solve()
+			lp.Close()
+			check("LPSolver", lr.Status, lr.Objective)
+			res, err := gb.SolveCompiled(t.Context(), p, gb.WithPureGo())
+			if err != nil {
+				t.Fatalf("SolveCompiled: %v", err)
+			}
+			check("SolveCompiled", res.Status, res.Objective)
+			cres, err := gb.SolveCompiled(t.Context(), p, gb.WithPureGo(), gb.WithCertified(true))
+			if errors.Is(err, gb.ErrCertificationFailed) {
+				return
+			}
+			if err != nil {
+				t.Fatalf("certified SolveCompiled: %v", err)
+			}
+			check("certified", cres.Status, cres.Objective)
+		})
+	}
+}
+
+// TestPhase1ResumesWhenPhase2CannotStep covers a MILP whose rows r1 and r2 repeat each other with
+// coefficients up to 6e11. Without presolve, phase 1 of the root LP stalls on the slack of r2,
+// whose float residual of -7.45e-9 is rounding, so the exact check ends phase 1. That slack moves
+// in step with the slack of r1, though, and the float direction gives it a sub-tolerance pivot
+// that phase 2 cannot take, so phase 1 must resume as it ran before the check existed; it then
+// reaches the optimum -11600719999966.
+func TestPhase1ResumesWhenPhase2CannotStep(t *testing.T) {
+	m := gb.NewModel("dup_rows_milp", gb.Minimize)
+	x0 := m.AddContVar("x0", 2e12, 2.9e12)
+	x1 := m.AddContVar("x1", 0, 8e8)
+	x2 := m.AddIntVar("x2", math.Inf(-1), math.Inf(1))
+	x3 := m.AddIntVar("x3", 300, 360)
+	m.SetObjective(gb.NewExpr(x0.T(-4), x2.T(7)))
+	m.AddConstraint("r0", gb.NewExpr(x1.T(9e8), x2.T(7e9), x3.T(-3377386.9078740412)).Ge(3e10))
+	for _, name := range []string{"r1", "r2"} {
+		m.AddConstraint(name, gb.NewExpr(x0.T(1000), x2.T(6e11), x3.T(6.5621952509175738)).Le(-100))
+	}
+	p := m.Compile()
+	const want = -11600719999966
+	for _, opts := range [][]gb.Option{{gb.WithPureGo(), gb.WithPresolve(false)}, {gb.WithPureGo()}, {gb.WithPureGo(), gb.WithCertified(true)}} {
+		res, err := gb.SolveCompiled(t.Context(), p, opts...)
+		if err != nil || res.Status != gb.StatusOptimal || math.Abs(res.Objective-want) > 1e-9*math.Abs(want) {
+			t.Fatalf("SolveCompiled(%d options): status=%v objective=%.17g err=%v, want Optimal with objective %d", len(opts), res.Status, res.Objective, err, int64(want))
+		}
+	}
+}
