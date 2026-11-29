@@ -352,6 +352,27 @@ run_formal_short() {
     )
 }
 
+# Formal-mode fuzz seed corpora run as three parallel shards. Run one after another they take
+# about 185 s, 79 s of it in FuzzAdversarialMediumMILP, so shard A holds that target, shard B the
+# next three, and shard C every other Fuzz target, which keeps new targets covered without a list.
+formal_fuzz_shard_a='^FuzzAdversarialMediumMILP$'
+formal_fuzz_shard_b='^(FuzzMADAdversarialRegimes|FuzzMADMediumDecomposed|FuzzMADMediumDecomposedCBC)$'
+
+# run_formal_fuzz_seeds <shard> go-test-flags...
+run_formal_fuzz_seeds() {
+    local shard="$1"
+    shift
+    (
+        unset $(git rev-parse --local-env-vars)
+        case "${shard}" in
+            a) env GOBLIN_FORMAL=1 go test "$@" -short -run "${formal_fuzz_shard_a}" . ;;
+            b) env GOBLIN_FORMAL=1 go test "$@" -short -run "${formal_fuzz_shard_b}" . ;;
+            c) env GOBLIN_FORMAL=1 go test "$@" -short -run '^Fuzz' \
+                -skip "${formal_fuzz_shard_a}|${formal_fuzz_shard_b}" . ./assign ;;
+        esac
+    )
+}
+
 # Detect online CPU count for bounded test scheduling.
 detect_cpu_count() {
     local n=""
@@ -398,7 +419,7 @@ if [ "${HAS_CBC}" -eq 1 ]; then
     step5_total_jobs=$(( step5_total_jobs + 2 ))
 fi
 if [ "${HAS_LAKE}" -eq 1 ]; then
-    step5_total_jobs=$(( step5_total_jobs + 1 ))
+    step5_total_jobs=$(( step5_total_jobs + 4 ))
 fi
 
 if [ "${step5_cpus}" -ge 8 ]; then
@@ -453,6 +474,14 @@ if [ "${HAS_CBC}" -eq 1 ]; then
 fi
 if [ "${HAS_LAKE}" -eq 1 ]; then
     start_bounded_job "${step5_max_jobs}" "test-formal-short" run_with_procs "${step5_std_procs}" run_formal_short -p "${step5_std_procs}"
+    formal_fuzz_tags=()
+    if [ "${HAS_CBC}" -eq 1 ]; then
+        formal_fuzz_tags=(-tags=cbc)
+    fi
+    for shard in a b c; do
+        start_bounded_job "${step5_max_jobs}" "test-formal-fuzz-seeds-${shard}" run_with_procs "${step5_std_procs}" \
+            run_formal_fuzz_seeds "${shard}" "${formal_fuzz_tags[@]}" -p "${step5_std_procs}"
+    done
 fi
 start_bounded_job "${step5_max_jobs}" "test-simd" run_with_procs "${step5_std_procs}" env GOEXPERIMENT=simd go test -p "${step5_std_procs}" ./...
 if [ "${HAS_CBC}" -eq 1 ]; then
