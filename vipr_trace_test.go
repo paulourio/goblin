@@ -2694,7 +2694,7 @@ func TestVIPRFinalizeStopsAtSolveDeadline(t *testing.T) {
 	m.AddConstraint("c0", Ge(NewExpr(x.T(1)), 0))
 	p := m.Compile()
 
-	finalizeWith := func(deadline time.Time) *VIPRTrace {
+	finalizeWith := func(deadline time.Time, certified bool) *VIPRTrace {
 		tr := NewVIPRTrace()
 		rec := newBabVIPRRecorder(tr, p, false)
 		defer rec.close()
@@ -2706,18 +2706,23 @@ func TestVIPRFinalizeStopsAtSolveDeadline(t *testing.T) {
 		left.bestDualRHS = big.NewRat(0, 1)
 		right.kind = viprNodeLeafDual
 		right.bestDualRHS = big.NewRat(1, 1)
-		rec.setDeadline(deadline, nil)
+		rec.setDeadline(deadline, nil, certified)
 		rec.finalize(Result{Status: StatusOptimal, Values: []float64{0}})
 		return tr
 	}
 
-	if tr := finalizeWith(time.Now().Add(-time.Second)); tr.HasCertificate() {
-		t.Fatalf("finalize after the deadline emitted a %q certificate, want none", tr.Mode())
+	if tr := finalizeWith(time.Now().Add(-time.Second), true); tr.HasCertificate() {
+		t.Fatalf("certified finalize after the deadline emitted a %q certificate, want none", tr.Mode())
 	}
-	if tr := finalizeWith(time.Now().Add(time.Hour)); !tr.HasCertificate() || tr.Mode() != "optimal" {
+	// An uncertified traced solve keeps its Optimal status, so its certificate must be complete
+	// however late finalize runs.
+	if tr := finalizeWith(time.Now().Add(-time.Second), false); !tr.HasCertificate() || tr.Mode() != "optimal" {
+		t.Fatalf("uncertified finalize after the deadline: hasCert=%v mode=%q, want an optimal certificate", tr.HasCertificate(), tr.Mode())
+	}
+	if tr := finalizeWith(time.Now().Add(time.Hour), true); !tr.HasCertificate() || tr.Mode() != "optimal" {
 		t.Fatalf("finalize before the deadline: hasCert=%v mode=%q, want an optimal certificate", tr.HasCertificate(), tr.Mode())
 	}
-	if tr := finalizeWith(time.Time{}); !tr.HasCertificate() || tr.Mode() != "optimal" {
+	if tr := finalizeWith(time.Time{}, true); !tr.HasCertificate() || tr.Mode() != "optimal" {
 		t.Fatalf("finalize without a deadline: hasCert=%v mode=%q, want an optimal certificate", tr.HasCertificate(), tr.Mode())
 	}
 }

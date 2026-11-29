@@ -2030,16 +2030,23 @@ type babVIPRRecorder struct {
 	unbTightCertified      int
 	orbitBranchesCertified int
 	// finalDeadline keeps the solve deadline after finalize clears deadline for exact refinement,
-	// so certificate emission still stops when the deadline passes.
-	finalDeadline time.Time
+	// so certificate emission still stops when the deadline passes; it stays zero unless
+	// emitStopsAtDeadline is set.
+	finalDeadline       time.Time
+	emitStopsAtDeadline bool
 }
 
-func (r *babVIPRRecorder) setDeadline(deadline time.Time, done <-chan struct{}) {
+// setDeadline records the solve deadline and cancellation channel. certified says whether the
+// certified layer checks this trace: only then may finalize stop emitting the certificate at the
+// deadline, since that layer turns a missing certificate into StatusTimeLimit with the trivial
+// bound, whereas an uncertified traced solve would return Optimal without its certificate.
+func (r *babVIPRRecorder) setDeadline(deadline time.Time, done <-chan struct{}, certified bool) {
 	if r == nil {
 		return
 	}
 	r.deadline = deadline
 	r.done = done
+	r.emitStopsAtDeadline = certified
 }
 
 func newBabVIPRRecorder(tr *VIPRTrace, p *CompiledProblem, disableSIMD bool) *babVIPRRecorder {
@@ -6675,7 +6682,10 @@ func (r *babVIPRRecorder) finalize(res Result) {
 
 	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion, and
 	// keep it in finalDeadline so emission stops between steps once it passes.
-	r.finalDeadline = r.deadline
+	r.finalDeadline = time.Time{}
+	if r.emitStopsAtDeadline {
+		r.finalDeadline = r.deadline
+	}
 	r.deadline = time.Time{}
 	if r.baseScratchLP != nil {
 		r.baseScratchLP.Deadline = time.Time{}

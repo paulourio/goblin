@@ -349,7 +349,7 @@ type branchNodeReq struct {
 
 type babVIPRHook interface {
 	close()
-	setDeadline(deadline time.Time, done <-chan struct{})
+	setDeadline(deadline time.Time, done <-chan struct{}, certified bool)
 	finalize(res Result)
 	rootNode() *viprTreeNode
 	recordRootInfeasibleEqRow(p *CompiledProblem)
@@ -604,7 +604,7 @@ func solveBranchAndCutWithDone(p *CompiledProblem, opts Options, startTime, dead
 	if opts.viprTrace != nil {
 		b.vipr = opts.viprTrace.newBabRecorder(p, opts.DisableSIMD)
 		if b.vipr != nil {
-			b.vipr.setDeadline(deadline, done)
+			b.vipr.setDeadline(deadline, done, opts.Certified)
 		}
 	}
 	defer func() {
