@@ -4410,12 +4410,6 @@ func certRunPresolveSteps(orig *certVIPRInstance, steps []certPresolveStep, pl *
 	return st.toInstance(), true
 }
 
-// verifyMiniVIPRBytes checks a standalone serialized Mini-VIPR certificate, as the vipr-check
-// CLI does, without matching it against a caller-supplied instance.
-func verifyMiniVIPRBytes(raw []byte) (certVIPRVerified, error) {
-	return verifyMiniVIPRBytesPoll(raw, nil, nil)
-}
-
 // verifyMiniVIPRBytesPoll checks a serialized Mini-VIPR certificate, matches it against
 // expectedInst when that is non-nil, and fails once pl stops; callers ask pl whether a failure
 // means the check stopped.
@@ -4593,10 +4587,6 @@ func verifyMiniVIPRCore(doc certVIPRDoc, inst, origEnvInst *certVIPRInstance, pl
 		}, nil
 	}
 	return certVIPRVerified{}, ErrCertificationFailed
-}
-
-func verifyMiniVIPRProblem(p *CompiledProblem, raw []byte) (certVIPRVerified, error) {
-	return verifyMiniVIPRProblemPoll(p, raw, nil)
 }
 
 func verifyMiniVIPRProblemPoll(p *CompiledProblem, raw []byte, pl *viprPoller) (certVIPRVerified, error) {

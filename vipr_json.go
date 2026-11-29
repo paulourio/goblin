@@ -909,10 +909,6 @@ func unmarshalCertVIPRInstanceDoc(raw viprRawJSON, pl *viprPoller) (certVIPRDoc,
 	return doc, ok
 }
 
-func unmarshalCertVIPRDoc(raw viprRawJSON) (certVIPRDoc, bool) {
-	return unmarshalCertVIPRDocPoll(raw, nil)
-}
-
 // unmarshalCertVIPRDocPoll decodes a Mini-VIPR certificate document and fails once pl stops.
 func unmarshalCertVIPRDocPoll(raw viprRawJSON, pl *viprPoller) (certVIPRDoc, bool) {
 	var doc certVIPRDoc

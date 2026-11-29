@@ -107,7 +107,7 @@ func TestVIPRLinConCorruptedCoeffsRepro(t *testing.T) {
 		"steps": [{"rule": "conIndex", "row": 0}],
 		"rootStep": 0
 	}`
-	if _, err := verifyMiniVIPRBytes([]byte(tamperedCert)); !errors.Is(err, ErrCertificationFailed) {
+	if _, err := verifyMiniVIPRBytesPoll([]byte(tamperedCert), nil, nil); !errors.Is(err, ErrCertificationFailed) {
 		t.Fatalf("tampered baseRows[0] got err=%v, want ErrCertificationFailed", err)
 	}
 }
@@ -536,7 +536,7 @@ func TestVIPRJSONParserParityWithLean(t *testing.T) {
 
 	checkLean := FormalOracleEnabled()
 	for _, tc := range cases {
-		_, goErr := verifyMiniVIPRBytes([]byte(tc.raw))
+		_, goErr := verifyMiniVIPRBytesPoll([]byte(tc.raw), nil, nil)
 		goOK := goErr == nil
 		if goOK != tc.wantValid {
 			t.Fatalf("%s: Go verifyMiniVIPRBytes ok=%v (err=%v), want %v", tc.name, goOK, goErr, tc.wantValid)

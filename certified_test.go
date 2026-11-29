@@ -457,7 +457,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read vipr_sample.json: %v", err)
 	}
-	if _, err := verifyMiniVIPRBytes(sampleRaw); err != nil {
+	if _, err := verifyMiniVIPRBytesPoll(sampleRaw, nil, nil); err != nil {
 		t.Fatalf("vipr_sample.json unexpectedly rejected: %v", err)
 	}
 
@@ -546,7 +546,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 		},
 	}
 	for _, tc := range invalidCerts {
-		if _, err := verifyMiniVIPRBytes([]byte(tc.raw)); !errors.Is(err, ErrCertificationFailed) {
+		if _, err := verifyMiniVIPRBytesPoll([]byte(tc.raw), nil, nil); !errors.Is(err, ErrCertificationFailed) {
 			t.Fatalf("%s: expected ErrCertificationFailed, got %v", tc.name, err)
 		}
 	}
@@ -581,7 +581,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 		],
 		"rootStep": 5
 	}`
-	if _, err := verifyMiniVIPRBytes([]byte(orbitCert)); err != nil {
+	if _, err := verifyMiniVIPRBytesPoll([]byte(orbitCert), nil, nil); err != nil {
 		t.Fatalf("valid orbitBranch certificate rejected: %v", err)
 	}
 
@@ -615,7 +615,7 @@ func TestMiniVIPRFixturesAndOrbitBranchVerifier(t *testing.T) {
 		],
 		"rootStep": 5
 	}`
-	if _, err := verifyMiniVIPRBytes([]byte(badOrbitCert)); !errors.Is(err, ErrCertificationFailed) {
+	if _, err := verifyMiniVIPRBytesPoll([]byte(badOrbitCert), nil, nil); !errors.Is(err, ErrCertificationFailed) {
 		t.Fatalf("asymmetric orbitBranch certificate got %v, want ErrCertificationFailed", err)
 	}
 }
@@ -827,7 +827,7 @@ func TestCertifiedNegativeControlsFailClosed(t *testing.T) {
 		}
 		doc["rootStep"] = jsontext.Value("999999")
 		badRaw, _ := json.Marshal(doc)
-		if _, errBad := verifyMiniVIPRProblem(p, badRaw); !errors.Is(errBad, ErrCertificationFailed) {
+		if _, errBad := verifyMiniVIPRProblemPoll(p, badRaw, nil); !errors.Is(errBad, ErrCertificationFailed) {
 			t.Fatalf("expected out-of-range rootStep rejection, got %v", errBad)
 		}
 	}
@@ -1252,7 +1252,7 @@ func TestVIPRJSONByteIdenticalToEncodingJSONV2(t *testing.T) {
 		{'{', '"', 'm', '"', ':', 0xff, '}'},
 	}
 	for idx, bad := range badPayloads {
-		if _, ok := unmarshalCertVIPRDoc(bad); ok {
+		if _, ok := unmarshalCertVIPRDocPoll(bad, nil); ok {
 			t.Fatalf("badPayload[%d] (%q) unexpectedly parsed ok", idx, bad)
 		}
 	}
@@ -1654,7 +1654,7 @@ func TestCertifiedHardeningAndParserParity(t *testing.T) {
 	t.Run("CRIT04PreAllocDimensionAndRatLengthCaps", func(t *testing.T) {
 		t.Parallel()
 		hugeNJSON := []byte(`{"n":1000000000000,"obj":{"terms":[]},"isInt":[],"lb":[],"ub":[],"baseRows":[],"mode":"optimal"}`)
-		if _, err := verifyMiniVIPRBytes(hugeNJSON); !errors.Is(err, ErrCertificationFailed) {
+		if _, err := verifyMiniVIPRBytesPoll(hugeNJSON, nil, nil); !errors.Is(err, ErrCertificationFailed) {
 			t.Fatalf("huge n sparse obj got err=%v, want ErrCertificationFailed", err)
 		}
 		if _, _, ok := decodeVIPRVec(maxVIPRVerifyVars+1, viprRawJSON(`{"terms":[]}`)); ok {
@@ -1809,7 +1809,7 @@ func TestCertifiedHardeningAndParserParity(t *testing.T) {
 
 		// Check null rootStep rejected.
 		docNullRoot := `{"n":1,"obj":[1],"isInt":[true],"lb":[0],"ub":[1],"baseRows":[],"mode":"optimal","incumbent":[0],"steps":[{"rule":"safeDual","refs":[]}],"rootStep":null}`
-		if _, err := verifyMiniVIPRBytes([]byte(docNullRoot)); !errors.Is(err, ErrCertificationFailed) {
+		if _, err := verifyMiniVIPRBytesPoll([]byte(docNullRoot), nil, nil); !errors.Is(err, ErrCertificationFailed) {
 			t.Fatalf("null rootStep got err=%v, want ErrCertificationFailed", err)
 		}
 
@@ -2167,7 +2167,7 @@ func TestCertifiedWitnessAndDeterministicBudget(t *testing.T) {
 		}
 		mHard.SetObjective(VarExpr(hVars[0]))
 		mHard.AddConstraint("odd_eq", Eq(NewExpr(oddTerms...), 3))
-		if _, okAnchor := findExactMIPFeasibleAnchor(exactStop{maxLPIter: 1, maxMIPNodes: 1}, mHard.Compile()); okAnchor {
+		if _, okAnchor := findExactMIPFeasibleAnchorWithRay(exactStop{maxLPIter: 1, maxMIPNodes: 1}, mHard.Compile(), nil); okAnchor {
 			t.Fatal("findExactMIPFeasibleAnchor unexpectedly succeeded on infeasible odd equality")
 		}
 		if errV := VerifyVIPRTrace(pLim, trLim, resLim, ApplyOptions(WithCertified(true))); errV != nil {
@@ -2420,7 +2420,7 @@ func TestCertifiedTimeLimitBoundsCertification(t *testing.T) {
 		}
 		live := newVIPRPoller(exactStop{deadline: time.Now().Add(time.Hour)})
 		chkLive, errLive := verifyMiniVIPRProblemPoll(p, raw, live)
-		chkRef, errRef := verifyMiniVIPRProblem(p, raw)
+		chkRef, errRef := verifyMiniVIPRProblemPoll(p, raw, nil)
 		if errLive != nil || errRef != nil || chkLive.mode != chkRef.mode || chkLive.certifiedMinLB.Cmp(chkRef.certifiedMinLB) != 0 {
 			t.Fatalf("live polled verdict (%v, %v) differs from the unpolled verdict (%v, %v)", chkLive.mode, errLive, chkRef.mode, errRef)
 		}

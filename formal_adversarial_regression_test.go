@@ -40,7 +40,7 @@ func assertVIPRVerifiedIfFormal(tb testing.TB, tr *VIPRTrace, wantMode string) {
 	if trProb == nil {
 		tb.Fatal("VIPRTrace.TracedProblem() is nil")
 	}
-	if _, err := verifyMiniVIPRProblem(trProb, raw); err != nil {
+	if _, err := verifyMiniVIPRProblemPoll(trProb, raw, nil); err != nil {
 		tb.Fatalf("serialized VIPR does not match TracedProblem: %v", err)
 	}
 	resp, err := FormalCheckVIPRJSONL(tb, raw)

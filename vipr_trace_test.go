@@ -76,7 +76,7 @@ func requireVIPRBytesVerified(tb testing.TB, exe, name string, raw []byte) {
 	if err != nil || !okParse {
 		tb.Fatalf("%s failed vipr-check: err=%v out=%q", name, err, out)
 	}
-	goRes, goErr := verifyMiniVIPRBytes(raw)
+	goRes, goErr := verifyMiniVIPRBytesPoll(raw, nil, nil)
 	if goErr != nil {
 		tb.Fatalf("%s: vipr-check verified the certificate but the Go runtime verifier rejected it: %v", name, goErr)
 	}
@@ -1494,7 +1494,7 @@ func requireVIPRBytesRejected(tb testing.TB, exe, name string, raw []byte) {
 	if err == nil || strings.HasPrefix(out, "VERIFIED") {
 		tb.Fatalf("%s unexpectedly passed vipr-check: err=%v out=%q", name, err, out)
 	}
-	if _, goErr := verifyMiniVIPRBytes(raw); goErr == nil {
+	if _, goErr := verifyMiniVIPRBytesPoll(raw, nil, nil); goErr == nil {
 		tb.Fatalf("%s: Go runtime verifier accepted a certificate vipr-check rejected: %q", name, out)
 	}
 }

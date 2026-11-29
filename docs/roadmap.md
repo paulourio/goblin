@@ -15,7 +15,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 | R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
 | R19 | P3 | Split LP presolve by reduction rule | Code structure |
-| R20 | P3 | Remove test-only wrappers from production code | Code structure |
 | R21 | P3 | Separate record-only certificate branches in `exploreTree` (optional) | Code structure |
 
 ## P1: Before the Next Merge
@@ -128,15 +127,6 @@ The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three
 
 - **Next step**: turn each rule into a method on a presolve state struct and keep the pass loop as the coordinator, splitting along these rule boundaries and never by line count. Run the appendix procedure on the change.
 - **Done when**: each rule reads as one method with its own locals, and the Lean differential tests pass unchanged.
-
-### R20. Test-Only Wrappers in Production Code
-
-Four production functions have no production callers and only forward to another function: `verifyMiniVIPRBytes` (`certified.go:4418`), `verifyMiniVIPRProblem` (`certified.go:4601`), `unmarshalCertVIPRDoc` (`vipr_json.go:912`), and `findExactMIPFeasibleAnchor` (`exact_polish.go:3659`). The first three came with the time-limit fix in `90dc3be`. That fix also splits the deadline poller into the pairs `poll` and `tick` and `pollNow` and `check`, only to stay inside the inlining budget.
-
-Interleaved AB/BA timing of `90dc3be` against its parent found no significant change on certified `t1_knapsack_12` and `t2_mkp_30` solves except +3.7% (p = 0.043) on `t1_knapsack_12` under a time limit, and +4.4% (p = 0.007) without a limit and +2.0% (p = 0.021) with one on the 25 s certified `t3_mad_g4_i1000` solve. The slowdown without a limit, where no poller exists, points at the verify path rather than at polling, and the timing covers the whole commit, not the split alone.
-
-- **Next step**: call the forwarded functions from the tests directly, with a nil poller where one is needed, and delete the wrappers. Then time one folded poller function against the pairs with `BenchmarkCertifiedMILPDeadline` and keep the faster form.
-- **Done when**: no production function exists only for tests, and the poller form is chosen by that timing.
 
 ### R21. Record-Only Certificate Branches in `exploreTree`
 

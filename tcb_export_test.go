@@ -77,10 +77,10 @@ func WithCertFaultForTest(
 // JSON bytes, checking agreement with p when p is non-nil.
 func VerifyMiniVIPRForTest(p *CompiledProblem, raw []byte) error {
 	if p != nil {
-		_, err := verifyMiniVIPRProblem(p, raw)
+		_, err := verifyMiniVIPRProblemPoll(p, raw, nil)
 		return err
 	}
-	_, err := verifyMiniVIPRBytes(raw)
+	_, err := verifyMiniVIPRBytesPoll(raw, nil, nil)
 	return err
 }
 

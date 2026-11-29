@@ -3660,10 +3660,6 @@ func boundedFeasAnchorProblem(p *CompiledProblem) (*CompiledProblem, bool) {
 	return cp, true
 }
 
-func findExactMIPFeasibleAnchor(stop exactStop, p *CompiledProblem) ([]*big.Rat, bool) {
-	return findExactMIPFeasibleAnchorWithRay(stop, p, nil)
-}
-
 func findExactMIPFeasibleAnchorWithRay(stop exactStop, p *CompiledProblem, rayMIP []*big.Rat) ([]*big.Rat, bool) {
 	if stop.canceled() || hasExactGCDInfeasibleEqRow(p) {
 		return nil, false
