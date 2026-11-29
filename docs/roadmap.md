@@ -6,7 +6,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | :--- | :--- | :--- | :--- |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
-| R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
@@ -60,13 +59,6 @@ With these costs cut, reserve part of `WithTimeLimit` for certification, so the 
 
 - **Next step**: land the three cost cuts one at a time, each with an AB/BA run on `t3_mad_g4_i1000` and on a small B&B family, then add the time reserve.
 - **Done when**: a certified `t3_mad_g4_i1000` solve with a 10 s limit returns a certified finite bound.
-
-### R7. Certificate Build After a Short Limit
-
-In a single sweep at `90dc3be`, certified `t3_mad_g4_i1000` solves with limits of 200 ms and 350 ms returned 262 ms and 139 ms late. Limits from 0.5 s to 20 s overran by 16 to 48 ms. The late returns come from `(*babEngine).finishVIPR` in `bab.go`, which builds the dense certificate after the search stops and never checks the deadline.
-
-- **Next step**: poll the deadline inside `finishVIPR` and return the trivial-bound result once it expires. The change touches the B&B engine, so it needs the appendix procedure.
-- **Done when**: overruns stay under 50 ms at every limit from 200 ms to 20 s.
 
 ### R11. One Derivation per Cut Family
 

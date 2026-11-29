@@ -520,6 +520,13 @@ func buildVIPRRatProblem(p *CompiledProblem) (*viprRatProblem, bool) {
 }
 
 func (rp *viprRatProblem) buildBaseCert(mode viprMode) viprCertJSON {
+	cert, _ := rp.buildBaseCertStop(mode, nil)
+	return cert
+}
+
+// buildBaseCertStop builds the instance part of a certificate, writing every base row densely, and
+// gives up between rows once stop reports true; a nil stop never gives up.
+func (rp *viprRatProblem) buildBaseCertStop(mode viprMode, stop func() bool) (viprCertJSON, bool) {
 	senseStr := func(s ConstraintSense) string {
 		switch s {
 		case LessEqual:
@@ -549,6 +556,9 @@ func (rp *viprRatProblem) buildBaseCert(mode viprMode) viprCertJSON {
 	rows := make([]viprLinConJSON, rp.m)
 	zeroPay := viprInt64Payload(0)
 	for i := range rp.m {
+		if stop != nil && stop() {
+			return viprCertJSON{}, false
+		}
 		coeffs := make([]viprRatPayload, rp.n)
 		for j := range rp.n {
 			coeffs[j] = zeroPay
@@ -571,11 +581,14 @@ func (rp *viprRatProblem) buildBaseCert(mode viprMode) viprCertJSON {
 		UB:       ubPay,
 		BaseRows: rows,
 		Mode:     mode,
-	}
+	}, true
 }
 
-func (rp *viprRatProblem) buildInstanceJSON() viprInstanceJSON {
-	c := rp.buildBaseCert("")
+func (rp *viprRatProblem) buildInstanceJSON(stop func() bool) (viprInstanceJSON, bool) {
+	c, ok := rp.buildBaseCertStop("", stop)
+	if !ok {
+		return viprInstanceJSON{}, false
+	}
 	return viprInstanceJSON{
 		N:        c.N,
 		ObjConst: c.ObjConst,
@@ -584,7 +597,7 @@ func (rp *viprRatProblem) buildInstanceJSON() viprInstanceJSON {
 		LB:       c.LB,
 		UB:       c.UB,
 		BaseRows: c.BaseRows,
-	}
+	}, true
 }
 
 func marshalVIPRPresolveStep(s VIPRPresolveStep) viprPresolveStepJSON {
@@ -630,14 +643,27 @@ func marshalVIPRPresolveStep(s VIPRPresolveStep) viprPresolveStepJSON {
 }
 
 func (tr *VIPRTrace) attachPresolveEnvelope(p *CompiledProblem) {
+	tr.attachPresolveEnvelopeStop(p, nil)
+}
+
+// attachPresolveEnvelopeStop attaches the original instance and the presolve steps to the
+// certificate of the presolved problem p. It reports false when stop fired before the envelope was
+// complete, and a nil stop never fires.
+func (tr *VIPRTrace) attachPresolveEnvelopeStop(p *CompiledProblem, stop func() bool) bool {
 	if tr == nil || tr.presolveEnv == nil || tr.presolveEnv.Orig == nil || tr.presolveEnv.Reduced != p {
-		return
+		return true
 	}
 	origRP, ok := buildVIPRRatProblem(tr.presolveEnv.Orig)
 	if !ok {
-		return
+		return true
 	}
-	inst := origRP.buildInstanceJSON()
+	if stop != nil && stop() {
+		return false
+	}
+	inst, ok := origRP.buildInstanceJSON(stop)
+	if !ok {
+		return false
+	}
 	tr.cert.Orig = &inst
 	if len(tr.presolveEnv.Steps) > 0 {
 		steps := make([]viprPresolveStepJSON, len(tr.presolveEnv.Steps))
@@ -648,6 +674,7 @@ func (tr *VIPRTrace) attachPresolveEnvelope(p *CompiledProblem) {
 	} else {
 		tr.cert.Presolve = nil
 	}
+	return true
 }
 
 // RecordPresolveInfeasibleEnvelope records a complete presolve-enveloped
@@ -1988,6 +2015,9 @@ type babVIPRRecorder struct {
 	rcfFixingsCertified    int
 	unbTightCertified      int
 	orbitBranchesCertified int
+	// finalDeadline keeps the solve deadline after finalize clears deadline for exact refinement,
+	// so certificate emission still stops when the deadline passes.
+	finalDeadline time.Time
 }
 
 func (r *babVIPRRecorder) setDeadline(deadline time.Time, done <-chan struct{}) {
@@ -2957,7 +2987,7 @@ func (r *babVIPRRecorder) polishNearClosedLeavesExact(targetObj *big.Rat) {
 	budget := 64
 	var walk func(vn *viprTreeNode, bestAncRHS *big.Rat)
 	walk = func(vn *viprTreeNode, bestAncRHS *big.Rat) {
-		if vn == nil || polished >= maxPolishedLeaves || stopRequested(time.Time{}, r.done) {
+		if vn == nil || polished >= maxPolishedLeaves || r.finalizeStopped() {
 			return
 		}
 		curBest := bestAncRHS
@@ -5240,6 +5270,11 @@ func (r *babVIPRRecorder) separateCertifiedRowCGCuts(lpPrimal []float64, minEff 
 			if dup {
 				continue
 			}
+			// Each exact cut build costs milliseconds and a round can try hundreds, so the
+			// deadline is checked before every build rather than only between separators.
+			if stopRequested(r.deadline, r.done) {
+				return out
+			}
 			triedDeltas = append(triedDeltas, delta)
 			mult := new(big.Rat).Quo(signRat, delta)
 			if cc, okCut := r.buildCertifiedCGCut([]viprRowMult{{rowID: rowIdx, mult: mult}}, lpPrimal, mirMaxNNZ, minEff); okCut {
@@ -5807,7 +5842,15 @@ type viprEmitter struct {
 }
 
 func (em *viprEmitter) canceled() bool {
-	return em != nil && em.rec != nil && stopRequested(time.Time{}, em.rec.done)
+	return em != nil && em.rec != nil && em.rec.finalizeStopped()
+}
+
+// finalizeStopped reports whether certificate emission must stop: the caller canceled the solve,
+// or the solve deadline passed. A certificate that misses the deadline proves nothing the caller
+// can use in time, so finalize leaves the trace without one and the certified layer returns the
+// trivial bound.
+func (r *babVIPRRecorder) finalizeStopped() bool {
+	return stopRequested(r.finalDeadline, r.done)
 }
 
 func viprMergeAsms(lists ...[]int) []int {
@@ -6616,8 +6659,9 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 	defer r.close()
 
-	// Clear solver time-limit deadline so post-solve emission and exact refinement
-	// finish cleanly while still honoring context cancellation via r.done.
+	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion, and
+	// keep it in finalDeadline so emission stops between steps once it passes.
+	r.finalDeadline = r.deadline
 	r.deadline = time.Time{}
 	if r.baseScratchLP != nil {
 		r.baseScratchLP.Deadline = time.Time{}
@@ -6652,6 +6696,9 @@ func (r *babVIPRRecorder) finalize(res Result) {
 
 	if !r.invalid && res.Status == StatusOptimal && hasExactInc && !r.exactTreeGapClosed(res.Values) {
 		r.polishNearClosedLeavesExact(incObjNoConst)
+	}
+	if r.finalizeStopped() {
+		return
 	}
 
 	var em *viprEmitter
@@ -6705,6 +6752,9 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		}
 	}
 
+	if r.finalizeStopped() {
+		return
+	}
 	if !ok {
 		if isLimitStatus(res.Status) || r.root.bestDualRHS != nil {
 			fbEm, fbID, fbRHS, fbOK := r.emitRootDualFallback()
@@ -6726,12 +6776,21 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		}
 	}
 
+	if r.finalizeStopped() {
+		return
+	}
 	if rootUnsat {
-		cert := rp.buildBaseCert(viprModeInfeasible)
+		cert, okCert := rp.buildBaseCertStop(viprModeInfeasible, r.finalizeStopped)
+		if !okCert {
+			return
+		}
 		cert.Steps = em.steps
 		cert.RootStep = rootID - rp.m
 		r.trace.cert = cert
-		r.trace.attachPresolveEnvelope(rp.p)
+		if !r.trace.attachPresolveEnvelopeStop(rp.p, r.finalizeStopped) {
+			r.trace.cert = viprCertJSON{}
+			return
+		}
 		r.trace.targetLB = nil
 		r.trace.hasCert = true
 		return
@@ -6744,7 +6803,10 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		mode = viprModeOptimal
 	}
 
-	cert := rp.buildBaseCert(mode)
+	cert, okCert := rp.buildBaseCertStop(mode, r.finalizeStopped)
+	if !okCert {
+		return
+	}
 	cert.Steps = em.steps
 	cert.RootStep = rootID - rp.m
 	if hasExactInc {
@@ -6759,7 +6821,10 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		cert.TargetLB = &lbPay
 	}
 	r.trace.cert = cert
-	r.trace.attachPresolveEnvelope(rp.p)
+	if !r.trace.attachPresolveEnvelopeStop(rp.p, r.finalizeStopped) {
+		r.trace.cert = viprCertJSON{}
+		return
+	}
 	r.trace.targetLB = targetLB
 	r.trace.hasCert = true
 }

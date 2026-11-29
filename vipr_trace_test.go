@@ -2650,3 +2650,130 @@ func TestVIPRTraceExactOrigIntTighteningAndFinding3(t *testing.T) {
 		runJSONLItems(t, viprExe, certs)
 	}
 }
+
+// TestVIPRFinalizeStopsAtSolveDeadline guards the deadline during certificate emission. finalize
+// clears the recorder deadline so exact refinement runs to completion, and used to build the full
+// certificate however late it ran, which made certified solves with limits below 0.5 s overrun
+// them by up to 0.26 s. An expired solve deadline must now leave the trace without a certificate,
+// so the certified layer returns StatusTimeLimit with the trivial bound, while a deadline that has
+// not passed must not change the certificate.
+func TestVIPRFinalizeStopsAtSolveDeadline(t *testing.T) {
+	m := NewModel("finalize_deadline", Minimize)
+	x := m.AddIntVar("x", 0, 10)
+	m.SetObjective(NewExpr(x.T(1)))
+	m.AddConstraint("c0", Ge(NewExpr(x.T(1)), 0))
+	p := m.Compile()
+
+	finalizeWith := func(deadline time.Time) *VIPRTrace {
+		tr := NewVIPRTrace()
+		rec := newBabVIPRRecorder(tr, p, false)
+		defer rec.close()
+		left, right := rec.recordBranch(rec.root, 0, big.NewInt(0))
+		if left == nil || right == nil || rec.invalid {
+			t.Fatal("recordBranch failed")
+		}
+		left.kind = viprNodeLeafDual
+		left.bestDualRHS = big.NewRat(0, 1)
+		right.kind = viprNodeLeafDual
+		right.bestDualRHS = big.NewRat(1, 1)
+		rec.setDeadline(deadline, nil)
+		rec.finalize(Result{Status: StatusOptimal, Values: []float64{0}})
+		return tr
+	}
+
+	if tr := finalizeWith(time.Now().Add(-time.Second)); tr.HasCertificate() {
+		t.Fatalf("finalize after the deadline emitted a %q certificate, want none", tr.Mode())
+	}
+	if tr := finalizeWith(time.Now().Add(time.Hour)); !tr.HasCertificate() || tr.Mode() != "optimal" {
+		t.Fatalf("finalize before the deadline: hasCert=%v mode=%q, want an optimal certificate", tr.HasCertificate(), tr.Mode())
+	}
+	if tr := finalizeWith(time.Time{}); !tr.HasCertificate() || tr.Mode() != "optimal" {
+		t.Fatalf("finalize without a deadline: hasCert=%v mode=%q, want an optimal certificate", tr.HasCertificate(), tr.Mode())
+	}
+}
+
+// symBreakPresolveCertForTest returns the presolve-enveloped certificate of a small MIP whose
+// symmetric binary twins make PresolveForVIPR emit a symBreakLe step.
+func symBreakPresolveCertForTest(t *testing.T) (*CompiledProblem, []byte) {
+	t.Helper()
+	m := NewModel("sym_break_replay", Minimize)
+	x0 := m.AddIntVar("x0", 0, 4)
+	s0 := m.AddBinaryVar("s0")
+	s1 := m.AddBinaryVar("s1")
+	s2 := m.AddBinaryVar("s2")
+	m.SetObjective(NewExpr(x0.T(1), s0.T(-2), s1.T(-2), s2.T(-2)))
+	m.AddConstraint("sym_cap", Le(NewExpr(s0.T(2), s1.T(2), s2.T(2)), 3))
+	m.AddConstraint("link", Ge(NewExpr(x0.T(1), s0.T(1)), 1))
+	p := m.Compile()
+	res, tr, _ := solveWithPresolveEnvelopeForTest(t, p)
+	if res.Status != StatusOptimal || !tr.HasCertificate() {
+		t.Fatalf("solve: status=%v hasCert=%v", res.Status, tr.HasCertificate())
+	}
+	raw, err := tr.MarshalVIPRJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p, raw
+}
+
+// TestVIPRPresolveReplayStopsInsideSymmetryStep guards the deadline inside the presolve replay. A
+// symBreakLe step compares every row with its permuted image, which took 350 ms on
+// t3_mad_g4_i1000, and the replay used to poll only between steps; a certified solve whose
+// deadline fell inside that step returned up to 0.27 s late.
+func TestVIPRPresolveReplayStopsInsideSymmetryStep(t *testing.T) {
+	_, raw := symBreakPresolveCertForTest(t)
+	doc, ok := unmarshalCertVIPRDocPoll(raw, nil)
+	if !ok {
+		t.Fatal("unmarshal certificate")
+	}
+	orig, ok := decodeVIPRInstanceRaw(doc.Orig, nil)
+	if !ok {
+		t.Fatal("decode original instance")
+	}
+	steps, ok := decodeVIPRPresolveSteps(doc.Presolve)
+	if !ok {
+		t.Fatal("decode presolve steps")
+	}
+	if _, ok := certRunPresolveSteps(orig, steps, nil); !ok {
+		t.Fatal("replay without a poller rejected the presolve steps")
+	}
+
+	stopped := newVIPRPoller(exactStop{alreadyCanceled: true})
+	st := newCertPresolveState(orig)
+	sawSym := false
+	for _, step := range steps {
+		if step.op == "symBreakLe" {
+			sawSym = true
+			if certPresolveSymBreakLe(st, step, stopped) {
+				t.Fatal("symBreakLe step accepted under a stopped poller")
+			}
+		}
+		if !certApplyPresolveStep(st, step, nil) {
+			t.Fatalf("step %q rejected after the stopped attempt", step.op)
+		}
+	}
+	if !sawSym {
+		t.Fatal("presolve emitted no symBreakLe step")
+	}
+}
+
+// TestVIPRBaseCertStopsBetweenRows guards the stoppable base-certificate builder that finalize
+// uses: it gives up once stop fires and builds the full certificate when stop never fires.
+func TestVIPRBaseCertStopsBetweenRows(t *testing.T) {
+	p, _ := symBreakPresolveCertForTest(t)
+	rp, ok := buildVIPRRatProblem(p)
+	if !ok || rp.m < 2 {
+		t.Fatalf("buildVIPRRatProblem: ok=%v m=%d", ok, rp.m)
+	}
+	calls := 0
+	if _, ok := rp.buildBaseCertStop(viprModeOptimal, func() bool { calls++; return calls > 1 }); ok {
+		t.Fatal("buildBaseCertStop finished although stop fired before the second row")
+	}
+	full, ok := rp.buildBaseCertStop(viprModeOptimal, func() bool { return false })
+	if !ok || len(full.BaseRows) != rp.m {
+		t.Fatalf("buildBaseCertStop without a stop: ok=%v rows=%d, want %d", ok, len(full.BaseRows), rp.m)
+	}
+	if want := rp.buildBaseCert(viprModeOptimal); len(want.BaseRows) != len(full.BaseRows) || want.N != full.N {
+		t.Fatal("buildBaseCert and buildBaseCertStop disagree")
+	}
+}

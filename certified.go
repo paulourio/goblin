@@ -586,7 +586,7 @@ func polishMIPResultFromTrace(stop exactStop, p *CompiledProblem, trace *VIPRTra
 		return
 	}
 	doc, okDoc := unmarshalCertVIPRDocPoll(raw, pl)
-	if !okDoc {
+	if !okDoc || pl.pollNow() {
 		return
 	}
 
@@ -4161,7 +4161,7 @@ func certPresolveBinStrengthen(st *certPresolveState, step certPresolveStep) boo
 	return true
 }
 
-func certPresolveSymBreakLe(st *certPresolveState, step certPresolveStep) bool {
+func certPresolveSymBreakLe(st *certPresolveState, step certPresolveStep, pl *viprPoller) bool {
 	n := st.n
 	if step.u < 0 || step.u >= n || step.v < 0 || step.v >= n || step.u == step.v {
 		return false
@@ -4191,6 +4191,9 @@ func certPresolveSymBreakLe(st *certPresolveState, step certPresolveStep) bool {
 		if rowI == nil {
 			continue
 		}
+		if pl.pollNow() {
+			return false
+		}
 		rIdx := step.rowPerm[i]
 		directOK := rIdx >= 0 && rIdx < len(st.rows) && st.rows[rIdx] != nil &&
 			certConPermImplies(n, *st.rows[rIdx], *rowI, step.colPerm)
@@ -4210,7 +4213,9 @@ func certPresolveSymBreakLe(st *certPresolveState, step certPresolveStep) bool {
 	return true
 }
 
-func certApplyPresolveStep(st *certPresolveState, step certPresolveStep) bool {
+// certApplyPresolveStep checks one presolve step against st and applies it. A step that scans
+// every row polls pl once per row, and fails once pl stops.
+func certApplyPresolveStep(st *certPresolveState, step certPresolveStep, pl *viprPoller) bool {
 	n := st.n
 	switch step.op {
 	case "roundBound":
@@ -4393,7 +4398,7 @@ func certApplyPresolveStep(st *certPresolveState, step certPresolveStep) bool {
 		return certPresolveBinStrengthen(st, step)
 
 	case "symBreakLe":
-		return certPresolveSymBreakLe(st, step)
+		return certPresolveSymBreakLe(st, step, pl)
 
 	default:
 		return false
@@ -4403,7 +4408,7 @@ func certApplyPresolveStep(st *certPresolveState, step certPresolveStep) bool {
 func certRunPresolveSteps(orig *certVIPRInstance, steps []certPresolveStep, pl *viprPoller) (*certVIPRInstance, bool) {
 	st := newCertPresolveState(orig)
 	for _, step := range steps {
-		if pl.pollNow() || !certApplyPresolveStep(st, step) {
+		if pl.pollNow() || !certApplyPresolveStep(st, step, pl) {
 			return nil, false
 		}
 	}

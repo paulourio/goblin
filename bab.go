@@ -1810,6 +1810,17 @@ func applyAndPropagateNodeBounds(
 
 // exploreTree runs best-bound search interleaved with child plunging, returning early only if
 // the root relaxation after cuts rounds directly to a feasible optimum.
+// stopRootAtTimeLimit records a time-limit exit before the tree search starts, keeping the root
+// cut bound open, and reports whether the limit has passed.
+func (b *babEngine) stopRootAtTimeLimit() bool {
+	if !b.hitTimeLimit && !b.timeExpired() {
+		return false
+	}
+	b.hitTimeLimit = true
+	b.unsolvedMinBound = b.rootCutMin
+	return true
+}
+
 func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 	p := b.p
 	n := p.numVars
@@ -1831,6 +1842,11 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 
 	baseLB := slices.Clone(p.varLB)
 	baseUB := slices.Clone(p.varUB)
+	// The exact root steps below can take tens of milliseconds under a VIPR recorder, so the
+	// time limit is checked before each of them as well as after.
+	if b.stopRootAtTimeLimit() {
+		return Result{}, false
+	}
 	if b.bestPrimal != nil {
 		if b.runNodeRCF(&rootVN, curLPRes, b.rootCutMin, baseLB, baseUB) {
 			return Result{}, false
@@ -1849,7 +1865,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 				break
 			}
 		}
-		if hasInfInt {
+		if hasInfInt && !b.stopRootAtTimeLimit() {
 			candLB := slices.Clone(baseLB)
 			candUB := slices.Clone(baseUB)
 			tightenUnboundedIntCols(p, candLB, candUB, b.bestObjMin, b.searchShift)
@@ -1878,6 +1894,9 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		}
 	}
 
+	if b.stopRootAtTimeLimit() {
+		return Result{}, false
+	}
 	rootPropConv := false
 	if b.vipr != nil {
 		if b.opts.EnablePresolve {
@@ -1907,9 +1926,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 	}
 
 	switch {
-	case b.hitTimeLimit || b.timeExpired():
-		b.hitTimeLimit = true
-		b.unsolvedMinBound = b.rootCutMin
+	case b.stopRootAtTimeLimit():
 		return Result{}, false
 	case b.hitIterLimit || b.iterLeft() <= 0:
 		b.hitIterLimit = true
