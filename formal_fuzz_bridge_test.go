@@ -506,7 +506,7 @@ func checkResourceLimitResult(label string, p *gb.CompiledProblem, res gb.Result
 	if res.Backend == gb.BackendCBC {
 		rowTol = 1e-4
 	}
-	if bV > 1e-5 || rV > rowTol || iV > 1e-5 {
+	if bV > 1e-5 || (rV > rowTol && rowViolationExceedsRounding(p, res.Values, rowTol)) || iV > 1e-5 {
 		return fmt.Errorf("[%s] resource-limit status %v incumbent violates model: bound=%.2e row=%.2e int=%.2e",
 			label, res.Status, bV, rV, iV)
 	}
@@ -1859,7 +1859,7 @@ func checkMILPInvariantsErr(label string, p *gb.CompiledProblem, res gb.Result) 
 	if res.Backend == gb.BackendCBC {
 		rowTol = 1e-4
 	}
-	if bV > 1e-5 || rV > rowTol || iV > 1e-5 {
+	if bV > 1e-5 || (rV > rowTol && rowViolationExceedsRounding(p, res.Values, rowTol)) || iV > 1e-5 {
 		return fmt.Errorf("[%s] Optimal solution violates model: bound=%.2e row=%.2e int=%.2e", label, bV, rV, iV)
 	}
 	evalObj := p.EvaluateObjective(res.Values)
@@ -3536,4 +3536,29 @@ func verifyCutsAndPresolveAgainstAllIntPoints(
 			}
 		}
 	}
+}
+
+// rowViolationExceedsRounding reports whether some row of p misses its bounds at x by more than
+// absTol plus 1e-12 times the row's magnitude, the sum of |a_ij*x_j| and |bound|. When a row's
+// terms reach 1e15 and cancel, float64 rounding alone leaves a residual near 1 at an exact
+// optimum, so an absolute tolerance would report a feasible point as violating the row.
+func rowViolationExceedsRounding(p *gb.CompiledProblem, x []float64, absTol float64) bool {
+	for i := range p.NumConstraints() {
+		act, mag := 0.0, 0.0
+		p.ForEachRowTerm(i, func(col int, val float64) {
+			act += val * x[col]
+			mag += math.Abs(val * x[col])
+		})
+		lb, ub := p.RowBounds(i)
+		viol := 0.0
+		if act < lb {
+			viol, mag = lb-act, mag+math.Abs(lb)
+		} else if act > ub {
+			viol, mag = act-ub, mag+math.Abs(ub)
+		}
+		if math.IsNaN(act) || viol > absTol+1e-12*mag {
+			return true
+		}
+	}
+	return false
 }

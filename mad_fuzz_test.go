@@ -586,7 +586,7 @@ func verifyOptionalIncumbent(t *testing.T, label string, p *gb.CompiledProblem, 
 		// large-activity adversarial MAD rows) do not false-fail differential fuzzers.
 		rowTol = 1e-4
 	}
-	if bV > 1e-5 || rV > rowTol || iV > 1e-5 {
+	if bV > 1e-5 || (rV > rowTol && rowViolationExceedsRounding(p, res.Values, rowTol)) || iV > 1e-5 {
 		t.Fatalf("[%s] incumbent (status=%v) violates model: bound=%.2e row=%.2e int=%.2e",
 			label, res.Status, bV, rV, iV)
 	}
