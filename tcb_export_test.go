@@ -372,41 +372,44 @@ func tamperVIPRFlipSense(c *viprCertJSON, selector uint64) bool {
 	return false
 }
 
+// tamperVIPROrbitPerm corrupts one orbit or symmetry-breaking permutation so that every sound
+// verifier must reject the certificate. Swapping two arbitrary entries is not enough: on a model
+// with three interchangeable columns, turning a transposition into a 3-cycle leaves a genuine
+// automorphism, which the verifier rightly accepts.
 func tamperVIPROrbitPerm(c *viprCertJSON, selector uint64) bool {
 	for i := range c.Steps {
 		idx := int((uint64(i) + selector) % uint64(len(c.Steps)))
-		ws := c.Steps[idx].Witnesses
-		if len(ws) == 0 {
+		step := &c.Steps[idx]
+		if len(step.Witnesses) == 0 {
 			continue
 		}
-		wIdx := int((selector >> 4) % uint64(len(ws)))
-		w := &ws[wIdx]
+		w := &step.Witnesses[int((selector>>4)%uint64(len(step.Witnesses)))]
+		n := len(w.ColPerm)
 		mode := (selector >> 8) % 3
-		if mode == 0 && len(w.ColPerm) >= 2 {
-			// Duplicate entry breaks the one-to-one column map.
+		if mode == 0 && n >= 2 {
+			// A duplicate entry breaks the one-to-one column map.
 			w.ColPerm[1] = w.ColPerm[0]
 			return true
 		}
-		if mode == 1 && len(w.ColPerm) >= 2 {
-			// Swap two elements to break objective or constraint invariance.
-			a := int((selector >> 12) % uint64(len(w.ColPerm)))
-			b := (a + 1) % len(w.ColPerm)
-			w.ColPerm[a], w.ColPerm[b] = w.ColPerm[b], w.ColPerm[a]
+		if mode == 1 && n >= 2 && step.Col != nil && *step.Col >= 0 && *step.Col < n {
+			// Swapping the branch column's image with another entry keeps a bijection that no
+			// longer maps the branch column to its companion.
+			br := *step.Col
+			other := (br + 1 + int((selector>>12)%uint64(n-1))) % n
+			w.ColPerm[br], w.ColPerm[other] = w.ColPerm[other], w.ColPerm[br]
 			return true
 		}
-		if len(w.RowPerm) >= 2 {
-			w.RowPerm[1] = w.RowPerm[0]
+		if len(w.RowPerm) >= 1 {
+			// A row index past the last row names no constraint.
+			w.RowPerm[0] = len(w.RowPerm)
 			return true
 		}
 	}
 	for i := range c.Presolve {
 		ps := &c.Presolve[i]
 		if len(ps.ColPerm) >= 2 {
-			if (selector>>4)%2 == 0 {
-				ps.ColPerm[1] = ps.ColPerm[0]
-			} else {
-				ps.ColPerm[0], ps.ColPerm[len(ps.ColPerm)-1] = ps.ColPerm[len(ps.ColPerm)-1], ps.ColPerm[0]
-			}
+			// A duplicate entry is never an involution; a swap can leave a valid one.
+			ps.ColPerm[1] = ps.ColPerm[0]
 			return true
 		}
 	}
