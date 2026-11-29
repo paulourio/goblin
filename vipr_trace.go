@@ -251,6 +251,8 @@ func NewVIPRTrace() *VIPRTrace {
 }
 
 // WithVIPRTrace enables single-threaded rational Mini-VIPR proof tracing into tr on BackendGo.
+// Without WithCertified, the certificate is emitted completely even when WithTimeLimit has
+// expired, so a solve that finished its search before the limit always carries one.
 func WithVIPRTrace(tr *VIPRTrace) Option {
 	return func(cfg *Options) {
 		if tr == nil {
@@ -535,8 +537,8 @@ func (rp *viprRatProblem) buildBaseCert(mode viprMode) viprCertJSON {
 	return cert
 }
 
-// buildBaseCertStop builds the instance part of a certificate, writing every base row densely, and
-// gives up between rows once stop reports true; a nil stop never gives up.
+// buildBaseCertStop builds the instance part of a certificate, writing the nonzero terms of every
+// base row, and gives up between rows once stop reports true; a nil stop never gives up.
 func (rp *viprRatProblem) buildBaseCertStop(mode viprMode, stop func() bool) (viprCertJSON, bool) {
 	senseStr := func(s ConstraintSense) string {
 		switch s {
@@ -5863,9 +5865,10 @@ func (em *viprEmitter) canceled() bool {
 }
 
 // finalizeStopped reports whether certificate emission must stop: the caller canceled the solve,
-// or the solve deadline passed. A certificate that misses the deadline proves nothing the caller
-// can use in time, so finalize leaves the trace without one and the certified layer returns the
-// trivial bound.
+// or, in a certified solve, the solve deadline passed. A certificate that misses the deadline
+// proves nothing the caller can use in time, so finalize leaves the trace without one and the
+// certified layer returns the trivial bound; an uncertified traced solve has no such layer, so
+// its emission ignores the deadline (see setDeadline).
 func (r *babVIPRRecorder) finalizeStopped() bool {
 	return stopRequested(r.finalDeadline, r.done)
 }
@@ -6676,8 +6679,8 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 	defer r.close()
 
-	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion, and
-	// keep it in finalDeadline so emission stops between steps once it passes.
+	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion. In a
+	// certified solve, keep it in finalDeadline so emission stops between steps once it passes.
 	r.finalDeadline = time.Time{}
 	if r.emitStopsAtDeadline {
 		r.finalDeadline = r.deadline

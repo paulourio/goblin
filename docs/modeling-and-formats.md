@@ -99,7 +99,7 @@ To size a limit for your own model:
 1. Solve it once under `WithTimeLimit`, and divide `Result.Nodes` by `Result.SolveTime` to get its node rate.
 2. Record the peak memory of the process during that run.
 3. Scale both to the time and memory you can spend, and pass the smaller node count to `WithMaxNodes`.
-4. Set `WithTimeLimit` or `WithMaxNodes` on any solve of a model that the search may not close, and always under `WithCertified(true)` or `WithVIPRTrace`, because certificate memory grows with every node.
+4. Set `WithTimeLimit` or `WithMaxNodes` on any solve of a model that the search may not close, and always under `WithCertified(true)` or `WithVIPRTrace`, because certificate memory grows with every node. Under `WithVIPRTrace` without `WithCertified(true)`, the time limit stops the search but not certificate emission, so the solve returns after the limit by the time that emission takes; `WithMaxNodes` caps the number of nodes that the certificate must record.
 
 ## 3. `PuLP` JSON Interoperability (`goblin/format`)
 

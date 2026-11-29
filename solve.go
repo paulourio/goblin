@@ -307,7 +307,9 @@ func WithAbsGapTol(tol float64) Option {
 // WithTimeLimit sets the wall-clock time limit for the solve. Under WithCertified(true) the
 // limit also covers exact certification: when it expires before certification reaches a
 // verdict, the solve returns StatusTimeLimit with the trivial dual bound and the search
-// incumbent, kept only when it verifies exactly over the rationals.
+// incumbent, kept only when it verifies exactly over the rationals. With WithVIPRTrace but
+// without WithCertified, the limit stops the search, but the trace still receives its complete
+// certificate, so the solve can return after the limit by the time certificate emission takes.
 func WithTimeLimit(d time.Duration) Option {
 	return func(cfg *Options) { cfg.TimeLimit = d }
 }

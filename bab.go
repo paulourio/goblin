@@ -1808,8 +1808,6 @@ func applyAndPropagateNodeBounds(
 	return true
 }
 
-// exploreTree runs best-bound search interleaved with child plunging, returning early only if
-// the root relaxation after cuts rounds directly to a feasible optimum.
 // stopRootAtTimeLimit records a time-limit exit before the tree search starts, keeping the root
 // cut bound open, and reports whether the limit has passed.
 func (b *babEngine) stopRootAtTimeLimit() bool {
@@ -1821,6 +1819,8 @@ func (b *babEngine) stopRootAtTimeLimit() bool {
 	return true
 }
 
+// exploreTree runs best-bound search interleaved with child plunging, returning early only if
+// the root relaxation after cuts rounds directly to a feasible optimum.
 func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 	p := b.p
 	n := p.numVars

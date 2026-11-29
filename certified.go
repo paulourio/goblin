@@ -453,8 +453,8 @@ func finalizeCertifiedSolve(
 
 // finalizeCertifiedSolveWith checks a certified result and builds what the caller receives. A
 // non-nil verdict is the check that solveCertified already ran on exactly this trace and result,
-// and replaces the MILP check here. The check is deterministic, so the second run could only
-// repeat the verdict: about 11 s on t3_mad_g4_i1000. A fault-injection hook voids the verdict,
+// and replaces the MILP check here. The check is deterministic, so a second run could only repeat
+// the verdict at the cost of a full certificate check. A fault-injection hook voids the verdict,
 // since it may change the trace or the result first.
 func finalizeCertifiedSolveWith(
 	ctx context.Context,
