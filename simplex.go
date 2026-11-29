@@ -5478,6 +5478,35 @@ func (s *LPSolver) updateDevexWeights(enterVar, leaveVar int, gammaExact, invPiv
 	}
 }
 
+// slackRoundingMaxViol bounds the violations that slackWithinRowRounding examines, so rows with a
+// genuine infeasibility never pay for the magnitude scan.
+const slackRoundingMaxViol = 1e-6
+
+// slackWithinRowRounding reports whether bVar is the slack of an original row and its value
+// violates the row's bounds by no more than the rounding error of evaluating the row,
+// 4 (k + 1) eps times the sum of |a_ij x_j| over the row's k terms. Phase 1 cannot remove such a
+// violation: duplicate rows whose activity is large relative to the tolerance trade the same
+// few-ulp residual back and forth on every pivot.
+func (s *LPSolver) slackWithinRowRounding(bVar int, val, lb, ub float64) bool {
+	p := s.mat
+	n := p.numVars
+	row := bVar - n
+	if bVar < n || row >= p.numConstraints {
+		return false
+	}
+	viol := max(lb-val, val-ub)
+	if !(viol > 0) || viol > slackRoundingMaxViol {
+		return false
+	}
+	mag := 0.0
+	x := s.ws.x
+	st, en := p.rowPtr[row], p.rowPtr[row+1]
+	for k := st; k < en; k++ {
+		mag += math.Abs(p.rowVal[k] * x[p.colIdx[k]])
+	}
+	return viol <= 4*float64(en-st+1)*0x1p-52*mag
+}
+
 func phase1VarCost(val, lb, ub, tol float64) float64 {
 	if val < lb-tol {
 		return -1.0
@@ -5633,7 +5662,7 @@ func (s *LPSolver) solveTwoPhasePrimalCore(maxIter int) (Status, int, bool, bool
 			basicUB := ws.basicUB[:m]
 			basicTol := ws.basicTol[:m]
 			for i := range m {
-				if c := phase1VarCost(ws.xb[i], basicLB[i], basicUB[i], basicTol[i]); c != 0 {
+				if c := phase1VarCost(ws.xb[i], basicLB[i], basicUB[i], basicTol[i]); c != 0 && !s.slackWithinRowRounding(ws.basis[i], ws.xb[i], basicLB[i], basicUB[i]) {
 					ws.workCost[ws.basis[i]] = c
 					anyInfeasible = true
 				}

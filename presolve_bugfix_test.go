@@ -1,6 +1,7 @@
 package goblin_test
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -463,5 +464,39 @@ func TestLPPresolveSubstitutionResidualKeepsFeasibleLP(t *testing.T) {
 	}
 	if math.Abs(res.Values[0]-5) > 1e-9 || math.Abs(res.Values[1]) > 1e-9 {
 		t.Fatalf("x=%v, want (5, 0)", res.Values)
+	}
+}
+
+// TestPhase1IgnoresRowRoundingOnDuplicateRows guards the phase-1 feasibility test. Two copies of
+// 1e6 x0 + 1e6 x1 - 2.5e6 x2 <= -1e12 make the LP unbounded along x2, but after the first pivot
+// the slack of one copy evaluates to a few units in the last place below zero, far outside its
+// scaled tolerance of about 6e-12 yet within the rounding error of a row whose activity is about
+// 2.6e7 in scaled units. Phase 1 used to trade that residual between the two slacks on every
+// pivot and stop at the iteration limit; FuzzCertifiedAdversarialAndWitness input
+// b3244c36c3c3aa0d builds the same rows.
+func TestPhase1IgnoresRowRoundingOnDuplicateRows(t *testing.T) {
+	for _, copies := range []int{2, 3} {
+		m := gb.NewModel("dup_large_rows", gb.Minimize)
+		x0 := m.AddContVar("x0", 0, 2)
+		x1 := m.AddContVar("x1", 0, 4)
+		x2 := m.AddContVar("x2", 0, math.Inf(1))
+		m.SetObjective(gb.NewExpr(x0.T(-10), x1.T(-1), x2.T(-1)))
+		for k := range copies {
+			m.AddConstraint(fmt.Sprintf("r%d", k), gb.NewExpr(x0.T(1e6), x1.T(1e6), x2.T(-2.5e6)).Le(-1e12))
+		}
+		p := m.Compile()
+
+		lp := gb.NewLPSolver(p, nil)
+		res := lp.Solve()
+		lp.Close()
+		if res.Status != gb.StatusUnbounded || res.Iterations > 20 {
+			t.Fatalf("copies=%d: LPSolver status=%v after %d iterations, want Unbounded", copies, res.Status, res.Iterations)
+		}
+		for _, opts := range [][]gb.Option{{gb.WithPureGo()}, {gb.WithPureGo(), gb.WithCertified(true)}} {
+			got, err := gb.SolveCompiled(t.Context(), p, opts...)
+			if err != nil || got.Status != gb.StatusUnbounded {
+				t.Fatalf("copies=%d: gb.SolveCompiled status=%v err=%v, want Unbounded", copies, got.Status, err)
+			}
+		}
 	}
 }
