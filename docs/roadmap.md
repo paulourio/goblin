@@ -6,6 +6,7 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | :--- | :--- | :--- | :--- |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
+| R24 | P2 | Keep the VIPR-trace BestBound at or above the root LP bound | Certified B&B |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
@@ -52,6 +53,13 @@ The default and certified cut pipelines overlap in two families. Cover cuts exis
 
 - **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
 - **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
+
+### R24. VIPR-Trace Bound Below the Root LP Bound
+
+The `FuzzStructLPAndMILP` input `8865695cbb8baba9`, found on 29 November 2026, fails under `GOBLIN_FORMAL=1` at `9034dd1` and at `v1.3.0` alike. It decodes to a MILP with objective coefficients of $10^{12}$ and free continuous columns whose root LP optimum, $-0.1$, sits at $x_1 = -10^{20}$ and $x_2 = 10^{20}$. With `WithVIPRTrace` the solve returns `StatusOptimal` with `BestBound` $-1.0000000000001 \times 10^{12}$, below the root LP bound of $-0.1$, which the struct harness rejects; default mode ends at `StatusNumericalError`. The bound stays valid, so the defect is a weak bound, not an unsound one.
+
+- **Next step**: find which step of the traced search or of `polishMIPResultFromTrace` lowers the bound, and keep the reported bound at or above the root LP bound whenever the trace certifies the root.
+- **Done when**: the input passes `FuzzStructLPAndMILP` under `GOBLIN_FORMAL=1` and is kept as a seed.
 
 ## P3: Cleanups
 
