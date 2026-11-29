@@ -1648,10 +1648,12 @@ func assertPMADSolvesConsistent(
 	absTol, relTol float64,
 ) {
 	t.Helper()
-	if !hasFiniteBound(resA.RootLPBound) {
+	// A solve whose time limit expires before its root LP finishes has no root bound and reports
+	// -Inf. The sub-second limits of these harnesses expire that early on a loaded host.
+	if !hasFiniteBound(resA.RootLPBound) && resA.Status != gb.StatusTimeLimit {
 		t.Fatalf("[%s] %s RootLPBound=%.10g is non-finite on feasible PMAD model", tag, nameA, resA.RootLPBound)
 	}
-	if !hasFiniteBound(resB.RootLPBound) {
+	if !hasFiniteBound(resB.RootLPBound) && resB.Status != gb.StatusTimeLimit {
 		t.Fatalf("[%s] %s RootLPBound=%.10g is non-finite on feasible PMAD model", tag, nameB, resB.RootLPBound)
 	}
 	if (hasIncA || resA.Status == gb.StatusOptimal) && !hasFiniteBound(resA.Objective) {
@@ -1775,7 +1777,7 @@ func FuzzPMADStructuralAndOracle(f *testing.F) {
 					gb.WithAbsGapTol(meta.totalAbs),
 				)
 				verifyPMADResult(t, tag+"/vipr", p, resTr, meta.exactOpt, meta.hasExact, meta.totalAbs, meta.spec.relTol, false, false)
-				if !hasFiniteBound(resTr.RootLPBound) {
+				if !hasFiniteBound(resTr.RootLPBound) && resTr.Status != gb.StatusTimeLimit {
 					t.Fatalf("[%s/vipr] RootLPBound=%.10g is non-finite on feasible PMAD model", tag, resTr.RootLPBound)
 				}
 				assertFullFeatureVsVIPR(t, tag+"/full_vs_vipr", p, resPre, resTr, tr, meta.spec.relTol, meta.totalAbs)
