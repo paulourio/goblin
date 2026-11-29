@@ -6,7 +6,8 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | :--- | :--- | :--- | :--- |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
-| R24 | P2 | Keep the VIPR-trace BestBound at or above the root LP bound | Certified B&B |
+| R24 | P2 | Take traced optima's objective and root bounds from the certificate | Certified B&B |
+| R25 | P2 | Certify LP optima whose float duality gap looks open | Certified LP |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
@@ -54,12 +55,33 @@ The default and certified cut pipelines overlap in two families. Cover cuts exis
 - **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
 - **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
 
-### R24. VIPR-Trace Bound Below the Root LP Bound
+### R24. Traced Optima With a Float Objective That Disagrees With the Certificate
 
-The `FuzzStructLPAndMILP` input `8865695cbb8baba9`, found on 29 November 2026, fails under `GOBLIN_FORMAL=1` at `9034dd1` and at `v1.3.0` alike. It decodes to a MILP with objective coefficients of $10^{12}$ and free continuous columns whose root LP optimum, $-0.1$, sits at $x_1 = -10^{20}$ and $x_2 = 10^{20}$. With `WithVIPRTrace` the solve returns `StatusOptimal` with `BestBound` $-1.0000000000001 \times 10^{12}$, below the root LP bound of $-0.1$, which the struct harness rejects; default mode ends at `StatusNumericalError`. The bound stays valid, so the defect is a weak bound, not an unsound one.
+Two `FuzzStructLPAndMILP` inputs found on 29 November 2026 fail under `GOBLIN_FORMAL=1`, at `v1.3.0` and at the current tree alike. Their corpus files read:
 
-- **Next step**: find which step of the traced search or of `polishMIPResultFromTrace` lowers the bound, and keep the reported bound at or above the root LP bound whenever the trace certifies the root.
-- **Done when**: the input passes `FuzzStructLPAndMILP` under `GOBLIN_FORMAL=1` and is kept as a seed.
+```text
+go test fuzz v1
+[]byte("20c00200000000000817010217111121000")
+```
+
+```text
+go test fuzz v1
+[]byte("21AX91711010001070107210107102A1100")
+```
+
+The first, `8865695cbb8baba9`, decodes to a MILP that minimizes $10^{12}(x_0 + x_1 + x_2 + x_3) - 0.1$ with $x_0$ binary and $x_1$ to $x_3$ free, subject to $10^{-8} x_1 \le -10^{12}$ and $-10^{12}(x_1 + x_2 + x_3) = 10^{12}$. The equality forces $x_1 + x_2 + x_3 = -1$, so the optimum is $-10^{12} - 0.1$ at $x_0 = 0$. With `WithVIPRTrace` the solve returns `StatusOptimal` with `BestBound` $-1.0000000000001 \times 10^{12}$, which equals that optimum, but with `Objective` and `RootLPBound` both $-0.1$. The reported point $x_1 = -10^{20}$, $x_2 = 10^{20}$ misses the equality by 1, less than the spacing of float64 values near $10^{20}$, and the same cancellation drops the $-10^{12}$ term from the float objective. The emitted certificate carries the exact incumbent, yet `VerifyVIPRTrace` rejects the trace, so this `StatusOptimal` breaks the rule that an uncertified traced optimum carries a valid certificate; default mode ends at `StatusNumericalError`.
+
+The second, `9260dfcf9f2d2467`, maximizes $10^{12}(x_1 - x_0) - 10^{12} x_4 + 10^{-8}(x_2 + x_3 + x_5) - 2.5$ subject to $10^{12} x_0 - 10^{12} x_1 + x_2 \ge 0$, with $x_0$ integer in $[0, 2]$ and $x_4$ binary; its exact optimum is 2.000000135. The traced solve reports `BestBound` 2.000000135 but `Objective` and `RootLPBound` 1.99995610, so the root bound lies below the optimum that it should bound from above, and `VerifyVIPRTrace` rejects that trace as well. In both cases the bound is right and the float objective is wrong, so raising the bound toward the objective would make it unsound.
+
+- **Next step**: in traced solves, take `Objective`, `RootLPBound`, and `RootCutBound` from the exact certificate, or fail closed when the float values disagree with it beyond the gap tolerances; never move `BestBound` toward the float objective.
+- **Done when**: both inputs pass `FuzzStructLPAndMILP` under `GOBLIN_FORMAL=1` and are kept as seeds.
+
+### R25. Certified LP Optima Whose Float Duality Gap Looks Open
+
+The witness builder `buildCertifiedLPOptimalWitness` in `certified.go` returns no witness when the reported LP optimum fails `approxLPPrimalDualValid`, before it tries the exact re-solve through `exactPolishBasisSolutionStop`, so certified mode fails closed with `ErrCertificationFailed`. On LPs with nearly repeated rows, the float64 dual bound of correct duals can miss the primal objective by more than that check allows. In `TestPhase1NearDuplicateRowVerdicts`, `near_dup_big` evaluates its dual bound to 0 against the optimum 0.0016, with $10^{-4}$ allowed, and `scaled_copy` evaluates it to $-10736$ against $-10749.86$, with 2.15 allowed. The LP `near_dup_big` fails this way at `v1.3.0`, and `scaled_copy` fails since the default solve reaches its exact optimum. When the float optimum was wrong instead, as at `9034dd1`, certified mode returned the exact optimum of both LPs.
+
+- **Next step**: let a failed float check skip only the direct witness built from the reported values, and run the exact re-solve either way, since `verifyCertifiedLP` re-checks every witness in exact arithmetic.
+- **Done when**: both LPs certify, and `TestPhase1NearDuplicateRowVerdicts` asserts it instead of accepting a fail-closed result.
 
 ## P3: Cleanups
 
