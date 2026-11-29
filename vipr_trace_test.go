@@ -138,36 +138,6 @@ func runJSONLItems(tb testing.TB, exe string, items [][]byte) {
 	}
 }
 
-// MarshalJSON and UnmarshalJSON let tests round-trip certificates through encoding/json. They live
-// in a test file because only tests decode certificates into viprCertJSON; production code writes
-// them with appendVIPRCoeffs and checks them with decodeVIPRVec.
-func (c viprCoeffsJSON) MarshalJSON() ([]byte, error) {
-	return appendVIPRCoeffs(nil, c), nil
-}
-
-func (c *viprCoeffsJSON) UnmarshalJSON(b []byte) error {
-	t := bytes.TrimSpace(b)
-	if len(t) > 0 && t[0] == '[' {
-		var dense []viprRatPayload
-		if err := json.Unmarshal(t, &dense); err != nil {
-			return err
-		}
-		*c = viprCoeffsJSON{Dense: dense}
-		return nil
-	}
-	var sparse struct {
-		Terms []viprSparseTermJSON `json:"terms"`
-	}
-	if err := json.Unmarshal(t, &sparse); err != nil {
-		return err
-	}
-	if sparse.Terms == nil {
-		sparse.Terms = []viprSparseTermJSON{}
-	}
-	*c = viprCoeffsJSON{Terms: sparse.Terms}
-	return nil
-}
-
 func decodeVIPRJSONForTest(tb testing.TB, raw []byte) viprCertJSON {
 	tb.Helper()
 	var cert viprCertJSON

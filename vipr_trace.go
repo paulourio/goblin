@@ -62,14 +62,10 @@ type viprLinConJSON struct {
 	RHS    viprRatPayload `json:"rhs"`
 }
 
-// viprCoeffsJSON is the coefficient vector of a base row. Base rows are written sparse: Terms
-// lists the nonzero coefficients in increasing column order and encodes as {"terms": [...]},
-// which decodeVIPRVec and Lean's decodeRatVec read as the same vector as the dense array. Dense,
-// one payload per column, is the array form that certificates built by hand in tests may use; a
-// vector with Dense set encodes as that array.
+// viprCoeffsJSON is the sparse coefficient vector of a base row: its nonzero terms in
+// increasing column order, encoded as {"terms": [...]}.
 type viprCoeffsJSON struct {
-	Dense []viprRatPayload
-	Terms []viprSparseTermJSON
+	Terms []viprSparseTermJSON `json:"terms"`
 }
 
 type viprSparseTermJSON struct {

@@ -1145,12 +1145,9 @@ func appendVIPRRatPayload(dst []byte, r viprRatPayload) []byte {
 	return append(dst, '}')
 }
 
-// appendVIPRCoeffs writes a base-row coefficient vector: the dense array when Dense is set, and
-// otherwise the sparse {"terms": [{"col": j, "coeff": a}, ...]} object.
+// appendVIPRCoeffs writes a base-row coefficient vector as the sparse
+// {"terms": [{"col": j, "coeff": a}, ...]} object.
 func appendVIPRCoeffs(dst []byte, c viprCoeffsJSON) []byte {
-	if c.Dense != nil {
-		return appendVIPRRatSlice(dst, c.Dense)
-	}
 	dst = append(dst, `{"terms":[`...)
 	for k, t := range c.Terms {
 		if k > 0 {

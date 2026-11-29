@@ -134,7 +134,7 @@ func cloneVIPRBaseRows(src []viprLinConJSON) []viprLinConJSON {
 	out := make([]viprLinConJSON, len(src))
 	for i, r := range src {
 		out[i] = viprLinConJSON{
-			Coeffs: viprCoeffsJSON{Dense: slices.Clone(r.Coeffs.Dense), Terms: slices.Clone(r.Coeffs.Terms)},
+			Coeffs: viprCoeffsJSON{Terms: slices.Clone(r.Coeffs.Terms)},
 			Sense:  r.Sense,
 			RHS:    r.RHS,
 		}
