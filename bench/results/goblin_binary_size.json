@@ -16,8 +16,7 @@
     "vipr_bytes": 0,
     "cert_syms": 17,
     "cert_bytes": 21698,
-    "git_commit": "9824655d4446b26cd06f5db7cf4eda5399b34b60",
-    "git_dirty": true,
+    "git_commit": "c65d21cdf919bc3ba8ab4f5bcd42b17f0f6eeb0d",
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
@@ -25,7 +24,7 @@
     "goamd64": "v1",
     "source_fingerprint": "75179088c01d8110",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T12:21:09Z"
+    "measured_at": "2026-11-29T12:30:28Z"
   },
   "assign_default": {
     "id": "assign_default",
@@ -44,8 +43,7 @@
     "vipr_bytes": 0,
     "cert_syms": 0,
     "cert_bytes": 0,
-    "git_commit": "9824655d4446b26cd06f5db7cf4eda5399b34b60",
-    "git_dirty": true,
+    "git_commit": "c65d21cdf919bc3ba8ab4f5bcd42b17f0f6eeb0d",
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
@@ -53,7 +51,7 @@
     "goamd64": "v1",
     "source_fingerprint": "75179088c01d8110",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T12:21:09Z"
+    "measured_at": "2026-11-29T12:30:28Z"
   },
   "goblin_certified_vipr": {
     "id": "goblin_certified_vipr",
@@ -72,8 +70,7 @@
     "vipr_bytes": 344158,
     "cert_syms": 21,
     "cert_bytes": 81947,
-    "git_commit": "9824655d4446b26cd06f5db7cf4eda5399b34b60",
-    "git_dirty": true,
+    "git_commit": "c65d21cdf919bc3ba8ab4f5bcd42b17f0f6eeb0d",
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
@@ -81,7 +78,7 @@
     "goamd64": "v1",
     "source_fingerprint": "75179088c01d8110",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T12:21:09Z"
+    "measured_at": "2026-11-29T12:30:28Z"
   },
   "goblin_default": {
     "id": "goblin_default",
@@ -89,7 +86,7 @@
     "description": "Uncertified LP/MILP Branch-and-Cut solver (`Model.Solve` with `WithOptions(DefaultOptions())`)",
     "raw_bytes": 6056243,
     "stripped_bytes": 3874976,
-    "simd_raw_bytes": 5949153,
+    "simd_raw_bytes": 5949161,
     "simd_stripped_bytes": 3895456,
     "goblin_text_bytes": 1200244,
     "math_big_syms": 130,
@@ -100,8 +97,7 @@
     "vipr_bytes": 0,
     "cert_syms": 0,
     "cert_bytes": 0,
-    "git_commit": "9824655d4446b26cd06f5db7cf4eda5399b34b60",
-    "git_dirty": true,
+    "git_commit": "c65d21cdf919bc3ba8ab4f5bcd42b17f0f6eeb0d",
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
@@ -109,6 +105,6 @@
     "goamd64": "v1",
     "source_fingerprint": "75179088c01d8110",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-11-29T12:21:09Z"
+    "measured_at": "2026-11-29T12:30:28Z"
   }
 }
