@@ -1411,7 +1411,9 @@ void goblin_solve_mip(
     CbcModel &m = *cbcSolver.model();
     const CbcSolverStatistics &stats = cbcSolver.getStatistics();
 
-    out->nodes = m.getNodeCount();
+    // CbcModel::isNodeLimitReached tests numberNodes_ + numberExtraNodes_, where the extra count
+    // holds nodes searched in fast depth-first subtrees; report the count the limit applies to.
+    out->nodes = m.getNodeCount() + m.getExtraNodeCount();
     out->iterations = m.getIterationCount();
     out->cuts_added = tl_total_cuts;
 

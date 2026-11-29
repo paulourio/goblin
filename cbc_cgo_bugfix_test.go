@@ -483,3 +483,30 @@ func TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded(t *testing.T) {
 		}
 	}
 }
+
+// TestCBCNodeLimitExitReportsLimitedCount guards the CBC node count. CBC applies WithMaxNodes to
+// its main node count plus the nodes searched in fast depth-first subtrees, and the bridge used to
+// report the main count alone: 133, 258, and 925 nodes at limits of 500, 2,000, and 10,000 on this
+// integer-infeasible model.
+func TestCBCNodeLimitExitReportsLimitedCount(t *testing.T) {
+	t.Parallel()
+	inf := math.Inf(1)
+	m := gb.NewModel("lp_bounded_int_infeasible", gb.Maximize)
+	x0 := m.AddIntVar("x0", -inf, inf)
+	x1 := m.AddIntVar("x1", -inf, 4)
+	x2 := m.AddIntVar("x2", -inf, inf)
+	m.SetObjective(gb.NewExpr(x0.T(2), x1.T(1), x2.T(-3)))
+	m.AddConstraint("r0", gb.NewExpr(x1.T(3), x2.T(3)).Eq(3))
+	m.AddConstraint("r1", gb.NewExpr(x0.T(-3), x1.T(2), x2.T(-1)).Eq(3))
+	m.AddConstraint("r2", gb.NewExpr(x0.T(-2), x1.T(2)).Ge(-1))
+	p := m.Compile()
+	for _, limit := range []int{500, 2000} {
+		res, err := gb.SolveCompiled(t.Context(), p, gb.WithCBC(), gb.WithMaxNodes(limit))
+		if err != nil {
+			t.Fatalf("limit %d: %v", limit, err)
+		}
+		if res.Status != gb.StatusNodeLimit || res.Nodes < limit {
+			t.Fatalf("limit %d: status=%v nodes=%d, want NodeLimit with at least %d nodes", limit, res.Status, res.Nodes, limit)
+		}
+	}
+}

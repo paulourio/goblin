@@ -8,7 +8,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
-| R17 | P2 | Report the CBC node count that its node limit applies to | CBC backend |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
@@ -76,13 +75,6 @@ The default and certified cut pipelines overlap in two families. Cover cuts exis
 
 - **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
 - **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
-
-### R17. CBC Node Counts at Node-Limit Exits
-
-At node-limit exits, `Result.Nodes` under `WithCBC` stays far below the limit. Limits of 500, 2,000, 10,000, and 50,000 nodes report 133, 258, 925, and 4,259 nodes on both R5 models, while the Go engine reports the limit itself. The checkpoint telemetry shows the same gap: CBC stops `t3_mkp_200` at its 5,000-node cap after reporting at most 682 nodes.
-
-- **Next step**: trace which CBC node counter the C bridge reports and which counter the limit applies to, and report the limited one.
-- **Done when**: `Result.Nodes` at a CBC node-limit exit reaches the limit.
 
 ## P3: Cleanups
 
