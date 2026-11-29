@@ -248,7 +248,9 @@ func limbsCmpSigned(a, b []uint64) int {
 }
 
 func limbsCmpUnsigned(a, b []uint64) int {
-	for i := range slices.Backward(a) {
+	// The subset DPs compare limbs about 3^numItems times per group; the slices.Backward
+	// iterator cost 9% of a certified 12-item solve.
+	for i := len(a) - 1; i >= 0; i-- { //nolint:modernize // index loop keeps this hot leaf inlinable
 		if a[i] < b[i] {
 			return -1
 		}
@@ -2163,7 +2165,22 @@ func referenceOptimumDyadic(
 		return prob.DesignatedItems == nil || bits.OnesCount(uint(s&desigMask)) == 1
 	}
 
+	// Each item's contribution on the series grid, and its negation, per period.
+	itemAdd := make([]uint64, numItems*numPeriods*wS)
+	itemSub := make([]uint64, numItems*numPeriods*wS)
+	for i := range numItems {
+		for t := range numPeriods {
+			off := (i*numPeriods + t) * wS
+			limbsSetFloatScaled(itemAdd[off:off+wS], prob.Items[i][t], spec.eM)
+			copy(itemSub[off:off+wS], itemAdd[off:off+wS])
+			limbsNegInPlace(itemSub[off : off+wS])
+		}
+	}
+
 	// Group cost tables depend only on the baseline row, so groups with equal rows share one table.
+	// Subsets are visited in Gray-code order, so consecutive subsets differ by one item and each
+	// series follows from the previous one by one exact add or subtract per period. Every
+	// intermediate value is a subset sum, so the fixed-width two's-complement limbs stay exact.
 	type costTable struct {
 		group int
 		vals  []uint64
@@ -2177,12 +2194,27 @@ func referenceOptimumDyadic(
 			}
 		}
 		tb := costTable{group: g, vals: make([]uint64, numMasks*wO), ok: make([]bool, numMasks)}
-		for s := range numMasks {
+		if err := buildSeries(g, func(int) bool { return false }); err != nil {
+			return costTable{}, err
+		}
+		for k := range numMasks {
+			s := k ^ (k >> 1)
+			if k > 0 {
+				item := bits.TrailingZeros(uint(k))
+				delta := itemSub
+				if s&(1<<uint(item)) != 0 {
+					delta = itemAdd
+				}
+				for t := range numPeriods {
+					if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
+						return costTable{}, err
+					}
+					off := (item*numPeriods + t) * wS
+					limbsAddTo(y[t*wS:(t+1)*wS], delta[off:off+wS])
+				}
+			}
 			if !allowed(s) {
 				continue
-			}
-			if err := buildSeries(g, func(i int) bool { return s&(1<<uint(i)) != 0 }); err != nil {
-				return costTable{}, err
 			}
 			if !ev.optimum(y, tb.vals[s*wO:(s+1)*wO]) {
 				return costTable{}, errCheck
@@ -2199,6 +2231,10 @@ func referenceOptimumDyadic(
 	nextOK := make([]bool, numMasks)
 	cand := make([]uint64, wO)
 	dpOK[0] = true
+	// The transition loop runs about 3^numItems times per group, too often for a call per step,
+	// so it counts its own steps and checks the budget every cancelCheckStride of them.
+	budgeted := done != nil || hasDeadline
+	var steps uint64
 	for g := range numGroups {
 		tb, err := tableFor(g)
 		if err != nil {
@@ -2212,8 +2248,10 @@ func referenceOptimumDyadic(
 			cS := tb.vals[s*wO : (s+1)*wO]
 			comp := fullMask ^ s
 			for prev := comp; ; prev = (prev - 1) & comp {
-				if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
-					return nil, err
+				if steps++; budgeted && steps&(cancelCheckStride-1) == 0 {
+					if err := checkBudgetNow(done, ctxErr, deadline, hasDeadline); err != nil {
+						return nil, err
+					}
 				}
 				if dpOK[prev] {
 					limbsAdd(cand, dp[prev*wO:(prev+1)*wO], cS)

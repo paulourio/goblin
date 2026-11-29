@@ -47,6 +47,13 @@ func checkBudget(done <-chan struct{}, ctxErr func() error, deadline time.Time, 
 	if (*ops & (cancelCheckStride - 1)) != 0 {
 		return nil
 	}
+	return checkBudgetNow(done, ctxErr, deadline, hasDeadline)
+}
+
+// checkBudgetNow reports cancellation or an expired deadline without counting operations. Loops
+// too hot for a call per operation count their own operations and call it every
+// cancelCheckStride of them.
+func checkBudgetNow(done <-chan struct{}, ctxErr func() error, deadline time.Time, hasDeadline bool) error {
 	if done != nil {
 		select {
 		case <-done:
