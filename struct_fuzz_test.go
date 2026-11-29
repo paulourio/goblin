@@ -1902,9 +1902,11 @@ func runMetamorphicChecks(t *testing.T, c *structByteCursor) {
 		return
 	}
 	if resBase.Status != resTx.Status {
-		if !isExactDyadic && (resBase.Status == gb.StatusInfeasible || resTx.Status == gb.StatusInfeasible) {
-			// Non-dyadic 3^k/7 float64 rounding can flip tight integer bounds across exact Q;
-			// accept divergence only when WithCertified(true) confirms both compiled models.
+		if !isExactDyadic && (resBase.Status == gb.StatusInfeasible || resTx.Status == gb.StatusInfeasible ||
+			resBase.Status == gb.StatusUnbounded || resTx.Status == gb.StatusUnbounded) {
+			// Non-dyadic 3^k/7 float64 rounding changes the model in exact Q: it can flip tight
+			// integer bounds, or stop two rows from cancelling and open a ray. Accept divergence
+			// only when WithCertified(true) confirms both compiled models.
 			cBase, errCB := gb.SolveCompiled(t.Context(), pBase, gb.WithPureGo(), gb.WithMaxNodes(600), gb.WithTimeLimit(400*time.Millisecond), gb.WithCertified(true))
 			cTx, errCT := gb.SolveCompiled(t.Context(), pTx, gb.WithPureGo(), gb.WithMaxNodes(600), gb.WithTimeLimit(400*time.Millisecond), gb.WithCertified(true))
 			if errCB == nil && errCT == nil && !isResourceLimitStatus(cBase.Status) && !isResourceLimitStatus(cTx.Status) &&
@@ -1912,13 +1914,28 @@ func runMetamorphicChecks(t *testing.T, c *structByteCursor) {
 				return
 			}
 		}
+		// Scaling a row by 2^-25 shrinks its residual below the absolute feasibility tolerance,
+		// so an infeasible model can come back Optimal or Unbounded on points that satisfy its
+		// rows only within that tolerance. Accept the divergence when no reported point passes
+		// the exact rational check and the certified engine proves the claimed model infeasible.
+		// An exact 2^k transform keeps the feasible set, so a certified proof on the other model
+		// also counts; the certified engine fails closed on some of these scaled copies.
+		if (resBase.Status == gb.StatusInfeasible && claimsFeasibilityInexactly(pTx, resTx) &&
+			(certifiedInfeasible(t, pTx) || (isExactDyadic && certifiedInfeasible(t, pBase)))) ||
+			(resTx.Status == gb.StatusInfeasible && claimsFeasibilityInexactly(pBase, resBase) &&
+				(certifiedInfeasible(t, pBase) || (isExactDyadic && certifiedInfeasible(t, pTx)))) {
+			return
+		}
 		t.Fatalf("tx=%d: status mismatch base=%v tx=%v", txKind, resBase.Status, resTx.Status)
 	}
 	if resBase.Status == gb.StatusOptimal {
 		wantObj := resBase.Objective * objFactor
-		tol := 1e-4 * max(1.0, max(math.Abs(wantObj), math.Abs(resTx.Objective)))
+		// The absolute floor scales with the objective: a base optimum of 0 that a solver reaches
+		// within tolerance at -2.8e-7 becomes -0.0093 after multiplying the objective by 2^15.
+		floor := max(1.0, math.Abs(objFactor))
+		tol := 1e-4 * max(floor, max(math.Abs(wantObj), math.Abs(resTx.Objective)))
 		if !isExactDyadic {
-			tol = 1e-3 * max(1.0, max(math.Abs(wantObj), math.Abs(resTx.Objective)))
+			tol = 1e-3 * max(floor, max(math.Abs(wantObj), math.Abs(resTx.Objective)))
 		}
 		if math.Abs(resTx.Objective-wantObj) > tol {
 			t.Fatalf("tx=%d: objective %.8g != expected %.8g (base=%.8g factor=%.4g)",
@@ -2200,4 +2217,21 @@ func FuzzGeneralMetamorphicAndPresolveParity(f *testing.F) {
 			runPresolveParityChecks(t, cCopy)
 		}
 	})
+}
+
+// claimsFeasibilityInexactly reports whether res calls p feasible, as Optimal or Unbounded,
+// without a reported point that satisfies p in exact rational arithmetic.
+func claimsFeasibilityInexactly(p *gb.CompiledProblem, res gb.Result) bool {
+	if res.Status != gb.StatusOptimal && res.Status != gb.StatusUnbounded {
+		return false
+	}
+	return len(res.Values) != p.NumVars() || !isExactRatMIPFeasible(p, res.Values)
+}
+
+// certifiedInfeasible reports whether the certified engine, which checks an exact
+// infeasibility proof, reports p infeasible.
+func certifiedInfeasible(t *testing.T, p *gb.CompiledProblem) bool {
+	t.Helper()
+	cert, err := gb.SolveCompiled(t.Context(), p, gb.WithPureGo(), gb.WithCertified(true), gb.WithTimeLimit(2*time.Second))
+	return err == nil && cert.Status == gb.StatusInfeasible
 }
