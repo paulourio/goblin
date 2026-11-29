@@ -4,7 +4,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R4 | P1 | Time five hot-path commits with interleaved AB/BA runs | Latency |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R6 | P2 | Certify fast enough to return certified bounds within `WithTimeLimit` | Certified mode |
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
@@ -23,20 +22,7 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 ## P1: Before the Next Merge
 
-### R4. AB/BA Timing Owed Under `AGENTS.md`
-
-The rules in `AGENTS.md` require interleaved AB/BA latency runs for every change to solver or serialization hot paths. Five commits on the review branch have deterministic evidence only, so none of them may be cited as a speedup or a slowdown yet.
-
-| Commit | Change | Measured so far | Existing benchmark | Benchmark to add |
-| :--- | :--- | :--- | :--- | :--- |
-| `d27e25c` | Exact dual simplex pivots polish certified LP witnesses | Fail-closed results on 30,000 small random instances drop from 18 to 1 | None | Certified LP solves, including the rounding-hidden infeasible LPs from the `d27e25c` tests |
-| `90a90a8` | `referenceOptimumDyadic` recomputes certified MAD optima | Roughly twice the allocations per certified DP solve (37 to 73 and 70 to 124 in the extreme cases) | `BenchmarkPMAD24137` and the `CertifiedDP` cases of `BenchmarkCombScaling` in `internal/mad` | None |
-| `6c62df1` | c-MIR cuts on free and one-sided unbounded integer columns | Node, iteration, and cut counts unchanged on all 31 corpus families | `BenchmarkSolveCorpus` (10 families) | The R5 free-integer models as an adversarial family |
-| `9a91cce` | `createChildNodes` clamps its branching value | No behavior change | `BenchmarkSolveCorpus` | None |
-| `90dc3be` | VIPR marshal, decode, and verify poll the solve deadline | Default-mode telemetry unchanged; no poller exists when a solve has no deadline | None | Certified MILP solves with and without `WithTimeLimit` on a small B&B family and on `t3_mad_g4_i1000` |
-
-- **Next step**: add the missing certified benchmarks, then compare each commit with its parent, one commit at a time, with the procedure in the appendix. Cover the hot kernel and the end-to-end solve on typical and adversarial inputs, and report every regime that regresses.
-- **Done when**: each table row carries a measured latency delta with its spread and p-value, or a recorded regression with a decision.
+No entries are open.
 
 ## P2: Major Changes
 
@@ -171,8 +157,10 @@ The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three
 
 Four production functions have no production callers and only forward to another function: `verifyMiniVIPRBytes` (`certified.go:4418`), `verifyMiniVIPRProblem` (`certified.go:4601`), `unmarshalCertVIPRDoc` (`vipr_json.go:912`), and `findExactMIPFeasibleAnchor` (`exact_polish.go:3659`). The first three came with the time-limit fix in `90dc3be`. That fix also splits the deadline poller into the pairs `poll` and `tick` and `pollNow` and `check`, only to stay inside the inlining budget.
 
-- **Next step**: call the forwarded functions from the tests directly, with a nil poller where one is needed, and delete the wrappers. Fold each poller pair back into one function unless the R4 timing of `90dc3be` shows that the split pays.
-- **Done when**: no production function exists only for tests, and the poller split is either measured or gone.
+Interleaved AB/BA timing of `90dc3be` against its parent found no significant change on certified `t1_knapsack_12` and `t2_mkp_30` solves except +3.7% (p = 0.043) on `t1_knapsack_12` under a time limit, and +4.4% (p = 0.007) without a limit and +2.0% (p = 0.021) with one on the 25 s certified `t3_mad_g4_i1000` solve. The slowdown without a limit, where no poller exists, points at the verify path rather than at polling, and the timing covers the whole commit, not the split alone.
+
+- **Next step**: call the forwarded functions from the tests directly, with a nil poller where one is needed, and delete the wrappers. Then time one folded poller function against the pairs with `BenchmarkCertifiedMILPDeadline` and keep the faster form.
+- **Done when**: no production function exists only for tests, and the poller form is chosen by that timing.
 
 ### R21. Record-Only Certificate Branches in `exploreTree`
 

@@ -657,7 +657,7 @@ def helperWithString : String := "-- theorem notAComment"
 	if len(inv.ProdCertFiles) != 6 || inv.ProdCertLOC != 21346 {
 		t.Fatalf("unexpected prod cert files=%d loc=%d", len(inv.ProdCertFiles), inv.ProdCertLOC)
 	}
-	if len(inv.FormalTestFiles) != 22 || inv.TotalGoTestFiles != 32 {
+	if len(inv.FormalTestFiles) != 22 || inv.TotalGoTestFiles != 33 {
 		t.Fatalf("unexpected Go test file counts: formal=%d total=%d", len(inv.FormalTestFiles), inv.TotalGoTestFiles)
 	}
 	if inv.DefaultFuzzCount != 42 || inv.CBCFuzzCount != 8 || inv.TotalFuzzCount != 50 || inv.TSVActiveRowCount != 50 {
