@@ -3751,19 +3751,64 @@ func (r *babVIPRRecorder) certifyRowActivityFarkas(vn *viprTreeNode, row int) bo
 	return false
 }
 
-func (r *babVIPRRecorder) canCertifyIncumbent(cand []float64, candMin float64) bool {
-	if r == nil || r.invalid || r.rp == nil || len(cand) < r.rp.n {
-		return false
+// certifyIncumbent refines cand to an exactly feasible point and returns that point's exact
+// search objective rounded up to float64. It adopts cand as the cached incumbent only when that
+// point beats the incumbent bestPrimal exactly, or beats bestObjMin when no exact incumbent is
+// cached, so a rejected candidate leaves the current incumbent's exact data in place.
+//
+// Two float effects make the exact comparison necessary. The float objective of cand can lie below
+// the exact optimum when cand breaks a row within tolerance, and keeping it as the cutoff would
+// reject every better exactly feasible incumbent while the exact gap stays open. Two candidates can
+// also tie in float64 while one beats the other exactly, and only the exact winner closes the gap.
+// The caller must use the returned objective as its cutoff.
+func (r *babVIPRRecorder) certifyIncumbent(cand, bestPrimal []float64, searchShift, bestObjMin float64) (float64, bool) {
+	if r == nil || r.invalid || r.rp == nil || len(cand) == 0 || len(cand) < r.rp.n {
+		return 0, false
 	}
 	incRat, incObj, ok := r.rp.refineExactIncumbent(cand[:r.rp.n], r.ensureBaseScratchLP)
-	if ok && len(cand) > 0 {
-		r.cachedIncPtr = &cand[0]
-		r.cachedIncObjMin = candMin
-		r.cachedIncRat = incRat
-		r.cachedIncObj = incObj
-		r.cachedIncOK = true
+	if !ok {
+		return 0, false
 	}
-	return ok
+	objMin := r.exactSearchMinCeil(incObj, searchShift)
+	if isNonFinite(objMin) || objMin > bestObjMin {
+		return 0, false
+	}
+	if len(bestPrimal) > 0 && r.cachedIncOK && r.cachedIncObj != nil && r.cachedIncPtr == &bestPrimal[0] {
+		if incObj.Cmp(r.cachedIncObj) >= 0 {
+			return 0, false
+		}
+	} else if objMin >= bestObjMin {
+		return 0, false
+	}
+	r.cachedIncPtr = &cand[0]
+	r.cachedIncObjMin = objMin
+	r.cachedIncRat = incRat
+	r.cachedIncObj = incObj
+	r.cachedIncOK = true
+	return objMin, true
+}
+
+// cachedIncumbentSearchMin returns the cached incumbent's exact search objective under
+// searchShift, rounded up to float64, and records it as the incumbent's cutoff.
+func (r *babVIPRRecorder) cachedIncumbentSearchMin(bestPrimal []float64, searchShift float64) (float64, bool) {
+	if r == nil || r.invalid || !r.cachedIncOK || r.cachedIncObj == nil || len(bestPrimal) == 0 || r.cachedIncPtr != &bestPrimal[0] {
+		return 0, false
+	}
+	objMin := r.exactSearchMinCeil(r.cachedIncObj, searchShift)
+	if isNonFinite(objMin) {
+		return 0, false
+	}
+	r.cachedIncObjMin = objMin
+	return objMin, true
+}
+
+// exactSearchMinCeil rounds the search objective of an exact objective without the constant up
+// to float64, adding the exact constant when the search is shifted, as exactDualSearchMinFloor does.
+func (r *babVIPRRecorder) exactSearchMinCeil(objNoConst *big.Rat, searchShift float64) float64 {
+	if searchShift != 0 {
+		return exactRatToFloatCeil(new(big.Rat).Add(r.rp.objConst, objNoConst))
+	}
+	return exactRatToFloatCeil(objNoConst)
 }
 
 func (r *babVIPRRecorder) certifySubtreeLeaf(vn *viprTreeNode) {

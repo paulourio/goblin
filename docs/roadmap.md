@@ -9,13 +9,12 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R7 | P2 | Stop the certificate build in `finishVIPR` at the deadline | Certified B&B |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
 | R17 | P2 | Report the CBC node count that its node limit applies to | CBC backend |
-| R22 | P2 | Certify MILPs whose float search accepts a tolerance-infeasible incumbent | Certified B&B |
 | R23 | P2 | Solve equality systems whose unique solution reaches $10^{13}$ | Numerics |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
 | R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
-| R14 | P3 | Certify models whose float answer differs from the exact one below tolerance | Certified mode |
+| R14 | P3 | Certify LPs whose float vertex breaks a row within tolerance | Certified mode |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 | R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
 | R19 | P3 | Split LP presolve by reduction rule | Code structure |
@@ -87,23 +86,6 @@ At node-limit exits, `Result.Nodes` under `WithCBC` stays far below the limit. L
 - **Next step**: trace which CBC node counter the C bridge reports and which counter the limit applies to, and report the limited one.
 - **Done when**: `Result.Nodes` at a CBC node-limit exit reaches the limit.
 
-### R22. Tolerance-Infeasible Incumbents in Certified Search
-
-The `FuzzStructLPAndMILP` inputs `515469ba029f483c` and `860c6ad158f961cd` from the same soak decode to one 6-column MILP:
-
-```text
-minimize    -x0 + 2 x1 - x2 - x3 - 5e-6 x4 - x5 - 0.1
-subject to  -1e-6 x0 - x1 - 1e-6 x4 - x5 >= -4.0000025
-            2 x0 - x5 <= 0
-            0.5 <= x0, x1, x2 <= 4.5 and 1.2 <= x5 <= 1.8 continuous,
-            x3 binary, x4 free integer
-```
-
-Default mode solves it at the root in one node and reports $-17.90000995$ with $x_4 = 2{,}300{,}002$ and $x_0 = 0.59999995$, which break the first row by about $10^{-7}$. The exact optimum is about $-17.900005$, at $x_4 = 2{,}300{,}001$ and $x_0 = 0.6$. Certified mode explores 1,456 nodes in 1 s and 5,676 in 10 s without an incumbent and returns `StatusTimeLimit` with the trivial bound, so the certified search loses its way where the float search finishes at once.
-
-- **Next step**: trace the certified search on this model to find why no node yields an exactly feasible incumbent, and fix that step.
-- **Done when**: certified mode returns `StatusOptimal` at the exact optimum within one second.
-
 ### R23. Equality Systems With Large Unique Solutions
 
 The `FuzzGeneralLPAndMILPCBC` input `a632df66227e0aa4` from the same soak decodes to four equality rows over two free integer and two free continuous columns:
@@ -154,19 +136,9 @@ Every speed claim in `docs/benchmarks.md` comes from synthetic families of at mo
 - **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry. The suite changes `cmd/goblin-bench`, so land it with R18 at the next telemetry refresh.
 - **Done when**: the benchmark guide reports public-instance timings with per-instance spread.
 
-### R14. Sub-Tolerance Answers in Certified Mode
+### R14. Tolerance-Infeasible LP Vertices in Certified Mode
 
-Two small models fail closed with `ErrCertificationFailed`, because the float solve returns an answer that lies within tolerance of the exact one and the certificate built from it does not verify. The first is one of 30,000 random instances that still failed after `d27e25c`:
-
-```text
-minimize    -x0 + 2 x1 + c x2      with c = float64(1/3)
-subject to  3 x0 - x2 <= 1.5
-            0 <= x0 <= 1 and -2 <= x1 <= 3 continuous, x2 binary
-```
-
-The exact optimum sets $x_2 = 1$ and beats the $x_2 = 0$ candidate by $1/(3 \cdot 2^{54})$, about $1.9 \times 10^{-17}$. The `float64` spacing near 4.5 is $8.9 \times 10^{-16}$, so both candidates evaluate to $-4.5$ in floating point.
-
-The second, the `FuzzGeneralLPAndMILPCBC` input `763849b3a6cb8f85` from the fuzz soak of 28 November 2026, is an LP:
+The `FuzzGeneralLPAndMILPCBC` input `763849b3a6cb8f85` from the fuzz soak of 28 November 2026 decodes to an LP that fails closed with `ErrCertificationFailed`:
 
 ```text
 minimize    -47.4375 (x0 + x1) + 144.5625 (x2 + x3 + x4)
@@ -174,10 +146,10 @@ subject to  1e-8 x0 + x1 <= 0
             0 <= xj <= 10
 ```
 
-The row and the bounds force $x_0 = x_1 = 0$, so the exact optimum is 0. The float solve accepts $x_0 = 10$, which breaks the row by $10^{-7}$, and default mode returns $-474.375$. Certified mode rejects that basis, retries without presolve, and fails closed instead of returning 0. The soundness bullet in `README.md` documents this limit.
+The row and the bounds force $x_0 = x_1 = 0$, so the exact optimum is 0. The float solve accepts $x_0 = 10$, which breaks the row by $10^{-7}$, and default mode returns $-474.375$. The exact polish in `buildCertifiedLPOptimalWitness` (`certified.go`) finds the exact optimum, but the witness builder discards it because its objective lies more than $10^{-4}$ from the float objective.
 
-- **Next step**: find which certificate step rejects each model, then choose between an exact re-solve from the rejected float basis and a narrower fix at that step.
-- **Done when**: the MILP certifies `StatusOptimal` at its exact objective and the LP certifies `StatusOptimal` at 0.
+- **Next step**: drop that comparison, since `verifyCertifiedLP` re-checks the polished witness over the rationals.
+- **Done when**: the LP certifies `StatusOptimal` at 0.
 
 ### R15. Proved Checkers on Request
 

@@ -365,7 +365,8 @@ type babVIPRHook interface {
 	certifyNodeFarkas(vn *viprTreeNode, s *LPSolver, lpRes LPResult)
 	certifyRowActivityFarkas(vn *viprTreeNode, row int) bool
 	certifyOrPolishFixedLeaf(vn *viprTreeNode, s *LPSolver, lpRes *LPResult, searchShift float64) (objMin float64, infeas, ok bool)
-	canCertifyIncumbent(cand []float64, candMin float64) bool
+	certifyIncumbent(cand, bestPrimal []float64, searchShift, bestObjMin float64) (float64, bool)
+	cachedIncumbentSearchMin(bestPrimal []float64, searchShift float64) (float64, bool)
 	stageCertifiedCutRound(s *LPSolver, lpPrimal []float64, maxCuts int, minEff float64, ws *cutGenWorkspace) bool
 	commitStagedCutPlanes(lpSolver *LPSolver, isRoot bool) int
 	snapshotActiveCuts() int
@@ -769,6 +770,11 @@ func solveBranchAndCutWithDone(p *CompiledProblem, opts Options, startTime, dead
 			b.rootCutUser = b.userObjFromSearchMin(b.rootCutMin)
 			if b.bestPrimal != nil {
 				b.bestObjMin = b.evalSearchMin(b.bestPrimal)
+				if b.vipr != nil {
+					if exactMin, ok := b.vipr.cachedIncumbentSearchMin(b.bestPrimal, b.searchShift); ok {
+						b.bestObjMin = exactMin
+					}
+				}
 			}
 		}
 	}
@@ -3567,19 +3573,43 @@ func (b *babEngine) isValidIncumbentWith(cand []float64, candMin float64, dualCh
 			return false
 		}
 	}
-	if b.vipr != nil && !b.vipr.canCertifyIncumbent(cand, candMin) {
-		return false
-	}
 	return true
 }
 
+// viprIncumbentTieRelTol is the relative distance within which a candidate whose float objective
+// does not beat the incumbent still reaches the exact comparison under a VIPR recorder. It spans a
+// few units in the last place, enough for objectives that tie in float64 but differ exactly.
+const viprIncumbentTieRelTol = 0x1p-50
+
+// acceptIncumbentWith adopts cand when it beats the incumbent. Under a VIPR recorder the
+// comparison and the new cutoff use the exact objective of the refined candidate, never its float
+// objective.
 func (b *babEngine) acceptIncumbentWith(cand []float64, candMin float64, dualChecked bool) bool {
-	if isNonFinite(candMin) || candMin >= b.bestObjMin || !b.isValidIncumbentWith(cand, candMin, dualChecked) {
+	if isNonFinite(candMin) || !b.beatsIncumbentFloat(candMin) || !b.isValidIncumbentWith(cand, candMin, dualChecked) {
 		return false
+	}
+	if b.vipr != nil {
+		exactMin, ok := b.vipr.certifyIncumbent(cand, b.bestPrimal, b.searchShift, b.bestObjMin)
+		if !ok {
+			return false
+		}
+		candMin = exactMin
 	}
 	b.bestObjMin = candMin
 	b.bestPrimal = cand
 	return true
+}
+
+// beatsIncumbentFloat reports whether candMin beats the incumbent in float64, or under a VIPR
+// recorder comes within viprIncumbentTieRelTol of it, so that certifyIncumbent decides exactly.
+func (b *babEngine) beatsIncumbentFloat(candMin float64) bool {
+	if candMin < b.bestObjMin {
+		return true
+	}
+	if b.vipr == nil || b.bestPrimal == nil || isNonFinite(b.bestObjMin) {
+		return false
+	}
+	return candMin-b.bestObjMin <= viprIncumbentTieRelTol*max(1.0, math.Abs(b.bestObjMin))
 }
 
 func (b *babEngine) acceptIncumbent(cand []float64, candMin float64) bool {

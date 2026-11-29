@@ -2432,3 +2432,112 @@ func TestCertifiedTimeLimitBoundsCertification(t *testing.T) {
 		}
 	})
 }
+
+// buildToleranceInfeasibleIncumbentModel builds the MILP that the FuzzStructLPAndMILP inputs
+// 515469ba029f483c and 860c6ad158f961cd decode to. The root heuristics find x4 = 2300002 with
+// x0 = 0.59999995, which breaks r0 by about 1e-7; the exact optimum sets x4 = 2300001.
+func buildToleranceInfeasibleIncumbentModel() *Model {
+	m := NewModel("tol_infeasible_incumbent", Minimize)
+	x0 := m.AddContVar("x0", 0.5, 4.5)
+	x1 := m.AddContVar("x1", 0.5, 4.5)
+	x2 := m.AddContVar("x2", 0.5, 4.5)
+	x3 := m.AddBinaryVar("x3")
+	x4 := m.AddIntVar("x4", math.Inf(-1), math.Inf(1))
+	x5 := m.AddContVar("x5", 1.2, 1.8)
+	m.SetObjective(NewExpr(x0.T(-1), x1.T(2), x2.T(-1), x3.T(-1), x4.T(-5e-06), x5.T(-1)).AddConstant(-0.1))
+	m.AddConstraint("r0", NewExpr(x0.T(-1e-06), x1.T(-1), x4.T(-1e-06), x5.T(-1)).Ge(-4.0000025))
+	m.AddConstraint("r1", NewExpr(x0.T(2), x5.T(-1)).Le(0))
+	return m
+}
+
+// TestCertifiedCutoffUsesExactIncumbentObjective guards the certified cutoff. When a heuristic
+// incumbent breaks a row within tolerance, its float objective lies below the exact optimum. The
+// search used to keep that float objective as its cutoff, reject every better exactly feasible
+// incumbent, and walk the free integer column one value per node until the time limit.
+func TestCertifiedCutoffUsesExactIncumbentObjective(t *testing.T) {
+	p := buildToleranceInfeasibleIncumbentModel().Compile()
+
+	// At x4 = 2300001 the optimum makes r0 and r1 tight: x5 = 2 x0 and
+	// (2 + 1e-6) x0 = 4.0000025 - 0.5 - 1e-6 x4, with x1 = 0.5, x2 = 4.5, and x3 = 1.
+	rat := func(f float64) *big.Rat { return new(big.Rat).SetFloat64(f) }
+	cap0 := new(big.Rat).Sub(rat(4.0000025), rat(0.5))
+	cap0.Sub(cap0, new(big.Rat).Mul(rat(1e-06), big.NewRat(2300001, 1)))
+	x0 := new(big.Rat).Quo(cap0, new(big.Rat).Add(big.NewRat(2, 1), rat(1e-06)))
+	// The objective is -x0 + 2 x1 - x2 - x3 - 5e-6 x4 - x5 - 0.1 = -3 x0 + 1 - 4.5 - 1 - 5e-6 x4 - 0.1.
+	want := new(big.Rat).Mul(x0, big.NewRat(-3, 1))
+	want.Add(want, big.NewRat(-9, 2))
+	want.Add(want, new(big.Rat).Mul(rat(-5e-06), big.NewRat(2300001, 1)))
+	want.Add(want, rat(-0.1))
+
+	for _, tc := range []struct {
+		name string
+		opts []Option
+	}{
+		{"certified", nil},
+		{"certified_no_presolve", []Option{WithPresolve(false)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var wit CertifiedWitness
+			opts := append([]Option{WithPureGo(), WithTimeLimit(5 * time.Second), WithCertifiedWitness(&wit)}, tc.opts...)
+			start := time.Now()
+			res, err := SolveCompiled(t.Context(), p, opts...)
+			if err != nil {
+				t.Fatalf("SolveCompiled: %v", err)
+			}
+			if res.Status != StatusOptimal {
+				t.Fatalf("status = %v after %v and %d nodes, want Optimal", res.Status, time.Since(start), res.Nodes)
+			}
+			if wit.Objective == nil || wit.Objective.Cmp(want) != 0 {
+				t.Fatalf("exact objective = %v, want %v", wit.Objective, want.FloatString(20))
+			}
+			if res.Nodes > 50 {
+				t.Fatalf("nodes = %d, want at most 50", res.Nodes)
+			}
+		})
+	}
+
+	res, err := SolveCompiled(t.Context(), p, WithPureGo(), WithTimeLimit(5*time.Second), WithVIPRTrace(NewVIPRTrace()))
+	if err != nil || res.Status != StatusOptimal || res.Objective > -17.9000063 {
+		t.Fatalf("VIPR trace solve = %v obj=%.17g err=%v, want Optimal near -17.90000635", res.Status, res.Objective, err)
+	}
+}
+
+// TestCertifiedIncumbentTieBelowFloatResolution guards the exact incumbent comparison. Fixing
+// x2 = 1 beats the x2 = 0 incumbent by 1/(3 * 2^54), so both evaluate to -4.5 in float64; the
+// float comparison used to drop the better leaf as a tie, leave its node open over the rationals,
+// and fail closed.
+func TestCertifiedIncumbentTieBelowFloatResolution(t *testing.T) {
+	m := NewModel("sub_resolution_tie", Minimize)
+	x0 := m.AddContVar("x0", 0, 1)
+	x1 := m.AddContVar("x1", -2, 3)
+	x2 := m.AddBinaryVar("x2")
+	m.SetObjective(NewExpr(x0.T(-1), x1.T(2), x2.T(1.0/3)))
+	m.AddConstraint("r0", NewExpr(x0.T(3), x2.T(-1)).Le(1.5))
+	p := m.Compile()
+
+	// x2 = 1 allows x0 = 5/6, so the optimum is -5/6 - 4 + float64(1/3).
+	want := new(big.Rat).Add(big.NewRat(-29, 6), new(big.Rat).SetFloat64(1.0/3))
+	for _, tc := range []struct {
+		name string
+		opts []Option
+	}{
+		{"certified", nil},
+		{"certified_no_presolve", []Option{WithPresolve(false)}},
+		{"certified_no_heuristics", []Option{WithHeuristics(false)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var wit CertifiedWitness
+			opts := append([]Option{WithPureGo(), WithTimeLimit(5 * time.Second), WithCertifiedWitness(&wit)}, tc.opts...)
+			res, err := SolveCompiled(t.Context(), p, opts...)
+			if err != nil {
+				t.Fatalf("SolveCompiled: status=%v err=%v", res.Status, err)
+			}
+			if res.Status != StatusOptimal || wit.Objective == nil || wit.Objective.Cmp(want) != 0 {
+				t.Fatalf("status=%v exact objective=%v, want Optimal at %v", res.Status, wit.Objective, want)
+			}
+			if len(res.Values) != 3 || res.Values[2] != 1 {
+				t.Fatalf("values = %v, want x2 = 1", res.Values)
+			}
+		})
+	}
+}
