@@ -364,12 +364,17 @@ run_formal_fuzz_seeds() {
     shift
     (
         unset $(git rev-parse --local-env-vars)
+        local -a selection
         case "${shard}" in
-            a) env GOBLIN_FORMAL=1 go test "$@" -short -run "${formal_fuzz_shard_a}" . ;;
-            b) env GOBLIN_FORMAL=1 go test "$@" -short -run "${formal_fuzz_shard_b}" . ;;
-            c) env GOBLIN_FORMAL=1 go test "$@" -short -run '^Fuzz' \
-                -skip "${formal_fuzz_shard_a}|${formal_fuzz_shard_b}" . ./assign ;;
+            a) selection=(-run "${formal_fuzz_shard_a}" .) ;;
+            b) selection=(-run "${formal_fuzz_shard_b}" .) ;;
+            c) selection=(-run '^Fuzz' -skip "${formal_fuzz_shard_a}|${formal_fuzz_shard_b}" . ./assign) ;;
+            *)
+                printf 'run_formal_fuzz_seeds: unknown shard %s\n' "${shard}" >&2
+                exit 1
+                ;;
         esac
+        env GOBLIN_FORMAL=1 go test "$@" -short "${selection[@]}"
     )
 }
 
@@ -480,7 +485,7 @@ if [ "${HAS_LAKE}" -eq 1 ]; then
     fi
     for shard in a b c; do
         start_bounded_job "${step5_max_jobs}" "test-formal-fuzz-seeds-${shard}" run_with_procs "${step5_std_procs}" \
-            run_formal_fuzz_seeds "${shard}" "${formal_fuzz_tags[@]}" -p "${step5_std_procs}"
+            run_formal_fuzz_seeds "${shard}" ${formal_fuzz_tags[@]+"${formal_fuzz_tags[@]}"} -p "${step5_std_procs}"
     done
 fi
 start_bounded_job "${step5_max_jobs}" "test-simd" run_with_procs "${step5_std_procs}" env GOEXPERIMENT=simd go test -p "${step5_std_procs}" ./...
