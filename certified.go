@@ -1,7 +1,6 @@
 package goblin
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -2605,59 +2604,21 @@ func canonicalCertTerms(raw []certRatTerm) []certRatTerm {
 	return out
 }
 
+// decodeVIPRVec decodes a vector of length n as decodeVIPRVecTerms does and also returns its
+// dense form, for the objective and incumbent vectors that the checker reads by column.
 func decodeVIPRVec(n int, raw viprRawJSON) (dense []*big.Rat, terms []certRatTerm, ok bool) {
-	if n < 0 || n > maxVIPRVerifyVars {
+	terms, ok = decodeVIPRVecTerms(n, raw)
+	if !ok {
 		return nil, nil, false
 	}
-	t, okT := trimVIPRJSON(raw)
-	if !okT || len(t) == 0 {
-		return nil, nil, false
+	dense = make([]*big.Rat, n)
+	for j := range dense {
+		dense[j] = new(big.Rat)
 	}
-	if t[0] == '[' {
-		elems, okA := viprUnmarshalRawArray(t)
-		if !okA || len(elems) != n {
-			return nil, nil, false
-		}
-		dense = make([]*big.Rat, n)
-		for j, el := range elems {
-			r, okR := parseVIPRRatValue(el)
-			if !okR {
-				return nil, nil, false
-			}
-			dense[j] = r
-			if r.Sign() != 0 {
-				terms = append(terms, certRatTerm{col: j, val: new(big.Rat).Set(r)})
-			}
-		}
-		return dense, terms, true
+	for _, t := range terms {
+		dense[t.col].Set(t.val)
 	}
-	if t[0] == '{' {
-		sp, okS := unmarshalCertSparseVecJSON(t)
-		if !okS {
-			return nil, nil, false
-		}
-		dense = make([]*big.Rat, n)
-		for j := range n {
-			dense[j] = new(big.Rat)
-		}
-		for _, tm := range sp.Terms {
-			if tm.Col == nil || *tm.Col < 0 || *tm.Col >= n {
-				return nil, nil, false
-			}
-			r, okR := parseVIPRRatValue(tm.Coeff)
-			if !okR {
-				return nil, nil, false
-			}
-			dense[*tm.Col].Add(dense[*tm.Col], r)
-		}
-		for j, r := range dense {
-			if r.Sign() != 0 {
-				terms = append(terms, certRatTerm{col: j, val: new(big.Rat).Set(r)})
-			}
-		}
-		return dense, terms, true
-	}
-	return nil, nil, false
+	return dense, terms, true
 }
 
 func decodeVIPRLinCon(n int, raw viprRawJSON) (certLinCon, bool) {
@@ -2684,11 +2645,11 @@ func decodeVIPRLinCon(n int, raw viprRawJSON) (certLinCon, bool) {
 	return certLinCon{terms: terms, sense: sense, rhs: rhs}, true
 }
 
-// decodeVIPRVecTerms decodes a coefficient vector of length n, dense or sparse, into its nonzero
-// terms in increasing column order, as decodeVIPRVec does, without building the n-entry dense
-// vector. Sparse terms on the same column add up, and exact addition does not depend on the order
-// of the terms, so sorting by column and merging gives the same terms as summing into a dense
-// vector.
+// decodeVIPRVecTerms decodes a coefficient vector of length n, either the dense array of n
+// rationals or the sparse {"terms": [{"col": j, "coeff": a}, ...]} object, into its nonzero terms
+// in increasing column order. Sparse terms on one column add up, as canonicalCertTerms merges
+// them. It is the only vector parser of the checker: decodeVIPRVec builds its dense form from
+// these terms.
 func decodeVIPRVecTerms(n int, raw viprRawJSON) ([]certRatTerm, bool) {
 	if n < 0 || n > maxVIPRVerifyVars {
 		return nil, false
@@ -2730,19 +2691,7 @@ func decodeVIPRVecTerms(n int, raw viprRawJSON) ([]certRatTerm, bool) {
 			}
 			raw = append(raw, certRatTerm{col: *tm.Col, val: r})
 		}
-		slices.SortStableFunc(raw, func(a, b certRatTerm) int { return cmp.Compare(a.col, b.col) })
-		var terms []certRatTerm
-		for k := 0; k < len(raw); {
-			col := raw[k].col
-			sum := new(big.Rat).Set(raw[k].val)
-			for k++; k < len(raw) && raw[k].col == col; k++ {
-				sum.Add(sum, raw[k].val)
-			}
-			if sum.Sign() != 0 {
-				terms = append(terms, certRatTerm{col: col, val: sum})
-			}
-		}
-		return terms, true
+		return canonicalCertTerms(raw), true
 	}
 	return nil, false
 }

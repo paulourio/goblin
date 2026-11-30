@@ -552,3 +552,85 @@ func TestFormalVIPRJSONParserParityWithLean(t *testing.T) {
 		}
 	}
 }
+
+// TestDecodeVIPRVecTermsContract pins the vector parser that base rows, the objective, and
+// incumbents share: decodeVIPRVecTerms returns the nonzero terms in increasing column order,
+// summing the sparse terms of one column, and decodeVIPRVec returns the same terms with their
+// dense form. Each rejected input fails one check of the parser.
+func TestDecodeVIPRVecTermsContract(t *testing.T) {
+	t.Parallel()
+	type term struct {
+		col int
+		val string
+	}
+	accept := []struct {
+		name string
+		n    int
+		raw  string
+		want []term
+	}{
+		{"dense", 3, `[0,{"num":"3","den":"2"},-2]`, []term{{1, "3/2"}, {2, "-2"}}},
+		{"dense_all_zero", 2, `[0,"0/7"]`, nil},
+		{"sparse_unsorted_duplicates", 4, `{"terms":[{"col":3,"coeff":1},{"col":0,"coeff":"2"},{"col":3,"coeff":"1/2"}]}`, []term{{0, "2"}, {3, "3/2"}}},
+		{"sparse_cancel_then_reappear", 2, `{"terms":[{"col":1,"coeff":1},{"col":1,"coeff":-1},{"col":1,"coeff":5}]}`, []term{{1, "5"}}},
+		{"sparse_zero_coeff", 2, `{"terms":[{"col":0,"coeff":0}]}`, nil},
+		{"sparse_empty", 0, `{"terms":[]}`, nil},
+	}
+	for _, tc := range accept {
+		terms, ok := decodeVIPRVecTerms(tc.n, viprRawJSON(tc.raw))
+		dense, denseTerms, okDense := decodeVIPRVec(tc.n, viprRawJSON(tc.raw))
+		if !ok || !okDense {
+			t.Fatalf("%s: %s rejected (terms ok=%v, dense ok=%v)", tc.name, tc.raw, ok, okDense)
+		}
+		want := make([]*big.Rat, tc.n)
+		for j := range want {
+			want[j] = new(big.Rat)
+		}
+		for _, w := range tc.want {
+			if _, okW := want[w.col].SetString(w.val); !okW {
+				t.Fatalf("%s: bad expected value %q", tc.name, w.val)
+			}
+		}
+		for _, got := range [][]certRatTerm{terms, denseTerms} {
+			if len(got) != len(tc.want) {
+				t.Fatalf("%s: %d terms, want %d", tc.name, len(got), len(tc.want))
+			}
+			for k, w := range tc.want {
+				if got[k].col != w.col || got[k].val.Cmp(want[w.col]) != 0 {
+					t.Fatalf("%s: term %d is (%d, %s), want (%d, %s)", tc.name, k, got[k].col, got[k].val.RatString(), w.col, w.val)
+				}
+			}
+		}
+		if len(dense) != tc.n {
+			t.Fatalf("%s: dense length %d, want %d", tc.name, len(dense), tc.n)
+		}
+		for j := range dense {
+			if dense[j].Cmp(want[j]) != 0 {
+				t.Fatalf("%s: dense[%d] = %s, want %s", tc.name, j, dense[j].RatString(), want[j].RatString())
+			}
+		}
+	}
+
+	reject := []struct {
+		name string
+		n    int
+		raw  string
+	}{
+		{"negative_dimension", -1, `[]`},
+		{"dense_too_long", 2, `[1,2,3]`},
+		{"dense_bad_element", 2, `[1,"x"]`},
+		{"sparse_col_past_end", 2, `{"terms":[{"col":2,"coeff":1}]}`},
+		{"sparse_negative_col", 2, `{"terms":[{"col":-1,"coeff":1}]}`},
+		{"sparse_zero_denominator", 2, `{"terms":[{"col":0,"coeff":"1/0"}]}`},
+		{"not_a_vector", 1, `"1"`},
+		{"empty", 1, ``},
+	}
+	for _, tc := range reject {
+		if _, ok := decodeVIPRVecTerms(tc.n, viprRawJSON(tc.raw)); ok {
+			t.Fatalf("%s: decodeVIPRVecTerms(%d, %s) accepted", tc.name, tc.n, tc.raw)
+		}
+		if _, _, ok := decodeVIPRVec(tc.n, viprRawJSON(tc.raw)); ok {
+			t.Fatalf("%s: decodeVIPRVec(%d, %s) accepted", tc.name, tc.n, tc.raw)
+		}
+	}
+}
