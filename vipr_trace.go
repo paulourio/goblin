@@ -654,39 +654,41 @@ func marshalVIPRPresolveStep(s VIPRPresolveStep) viprPresolveStepJSON {
 	return out
 }
 
+// attachPresolveEnvelope attaches the presolve envelope of p, as presolveEnvelopeStop builds it,
+// to the certificate already in tr.
 func (tr *VIPRTrace) attachPresolveEnvelope(p *CompiledProblem) {
-	tr.attachPresolveEnvelopeStop(p, nil)
+	if orig, steps, ok := tr.presolveEnvelopeStop(p, nil); ok && orig != nil {
+		tr.cert.Orig, tr.cert.Presolve = orig, steps
+	}
 }
 
-// attachPresolveEnvelopeStop attaches the original instance and the presolve steps to the
-// certificate of the presolved problem p. It reports false when stop fired before the envelope was
-// complete, and a nil stop never fires.
-func (tr *VIPRTrace) attachPresolveEnvelopeStop(p *CompiledProblem, stop func() bool) bool {
+// presolveEnvelopeStop builds the original instance and the presolve steps that link the
+// certificate of the presolved problem p to the original problem, without writing the
+// certificate. It returns a nil instance when tr records no presolve of p or the original
+// problem has no exact form, and reports false when stop fired first; a nil stop never fires.
+func (tr *VIPRTrace) presolveEnvelopeStop(p *CompiledProblem, stop func() bool) (*viprInstanceJSON, []viprPresolveStepJSON, bool) {
 	if tr == nil || tr.presolveEnv == nil || tr.presolveEnv.Orig == nil || tr.presolveEnv.Reduced != p {
-		return true
+		return nil, nil, true
 	}
 	origRP, ok := buildVIPRRatProblem(tr.presolveEnv.Orig)
 	if !ok {
-		return true
+		return nil, nil, true
 	}
 	if stop != nil && stop() {
-		return false
+		return nil, nil, false
 	}
 	inst, ok := origRP.buildInstanceJSON(stop)
 	if !ok {
-		return false
+		return nil, nil, false
 	}
-	tr.cert.Orig = &inst
+	var steps []viprPresolveStepJSON
 	if len(tr.presolveEnv.Steps) > 0 {
-		steps := make([]viprPresolveStepJSON, len(tr.presolveEnv.Steps))
+		steps = make([]viprPresolveStepJSON, len(tr.presolveEnv.Steps))
 		for i, st := range tr.presolveEnv.Steps {
 			steps[i] = marshalVIPRPresolveStep(st)
 		}
-		tr.cert.Presolve = steps
-	} else {
-		tr.cert.Presolve = nil
 	}
-	return true
+	return &inst, steps, true
 }
 
 // RecordPresolveInfeasibleEnvelope records a complete presolve-enveloped
@@ -2027,24 +2029,26 @@ type babVIPRRecorder struct {
 	rcfFixingsCertified    int
 	unbTightCertified      int
 	orbitBranchesCertified int
-	// finalDeadline keeps the solve deadline after finalize clears deadline for exact refinement,
-	// so certificate emission still stops when the deadline passes; it stays zero unless
-	// emitStopsAtDeadline is set.
-	finalDeadline       time.Time
-	emitStopsAtDeadline bool
+	// emitDeadline is the deadline at which certificate emission stops: the solve deadline in a
+	// certified solve and zero otherwise. finalize clears deadline for exact refinement but
+	// keeps this one.
+	emitDeadline time.Time
 }
 
 // setDeadline records the solve deadline and cancellation channel. certified says whether the
-// certified layer checks this trace: only then may finalize stop emitting the certificate at the
-// deadline, since that layer turns a missing certificate into StatusTimeLimit with the trivial
-// bound, whereas an uncertified traced solve would return Optimal without its certificate.
+// certified layer checks this trace: only then does emission stop at the deadline, since that
+// layer turns a missing certificate into StatusTimeLimit with the trivial bound, whereas an
+// uncertified traced solve would return Optimal without its certificate.
 func (r *babVIPRRecorder) setDeadline(deadline time.Time, done <-chan struct{}, certified bool) {
 	if r == nil {
 		return
 	}
 	r.deadline = deadline
 	r.done = done
-	r.emitStopsAtDeadline = certified
+	r.emitDeadline = time.Time{}
+	if certified {
+		r.emitDeadline = deadline
+	}
 }
 
 func newBabVIPRRecorder(tr *VIPRTrace, p *CompiledProblem, disableSIMD bool) *babVIPRRecorder {
@@ -5870,7 +5874,7 @@ func (em *viprEmitter) canceled() bool {
 // certified layer returns the trivial bound; an uncertified traced solve has no such layer, so
 // its emission ignores the deadline (see setDeadline).
 func (r *babVIPRRecorder) finalizeStopped() bool {
-	return stopRequested(r.finalDeadline, r.done)
+	return stopRequested(r.emitDeadline, r.done)
 }
 
 func viprMergeAsms(lists ...[]int) []int {
@@ -6679,12 +6683,8 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 	defer r.close()
 
-	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion. In a
-	// certified solve, keep it in finalDeadline so emission stops between steps once it passes.
-	r.finalDeadline = time.Time{}
-	if r.emitStopsAtDeadline {
-		r.finalDeadline = r.deadline
-	}
+	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion;
+	// emission still stops at emitDeadline.
 	r.deadline = time.Time{}
 	if r.baseScratchLP != nil {
 		r.baseScratchLP.Deadline = time.Time{}
@@ -6809,11 +6809,14 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		}
 		cert.Steps = em.steps
 		cert.RootStep = rootID - rp.m
-		r.trace.cert = cert
-		if !r.trace.attachPresolveEnvelopeStop(rp.p, r.finalizeStopped) {
-			r.trace.cert = viprCertJSON{}
+		orig, steps, okEnv := r.trace.presolveEnvelopeStop(rp.p, r.finalizeStopped)
+		if !okEnv {
 			return
 		}
+		if orig != nil {
+			cert.Orig, cert.Presolve = orig, steps
+		}
+		r.trace.cert = cert
 		r.trace.targetLB = nil
 		r.trace.hasCert = true
 		return
@@ -6843,11 +6846,14 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		lbPay := viprBigRatToPayload(targetLB)
 		cert.TargetLB = &lbPay
 	}
-	r.trace.cert = cert
-	if !r.trace.attachPresolveEnvelopeStop(rp.p, r.finalizeStopped) {
-		r.trace.cert = viprCertJSON{}
+	orig, steps, okEnv := r.trace.presolveEnvelopeStop(rp.p, r.finalizeStopped)
+	if !okEnv {
 		return
 	}
+	if orig != nil {
+		cert.Orig, cert.Presolve = orig, steps
+	}
+	r.trace.cert = cert
 	r.trace.targetLB = targetLB
 	r.trace.hasCert = true
 }
