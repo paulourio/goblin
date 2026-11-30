@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -687,5 +688,47 @@ func TestVIPRJSONObjectDuplicateKeysMatchJSONText(t *testing.T) {
 	}
 	if cases < 200 || rejected < 100 {
 		t.Fatalf("weak coverage: %d objects, %d with a repeated key", cases, rejected)
+	}
+}
+
+// TestVIPRJSONStringScannersAgree checks the contract of scanVIPRJSONStringBytes: a string
+// without escapes takes its own loop, an escaped one falls back to scanVIPRJSONString, and both
+// accept the same inputs and decode them to the same bytes. The strings mix plain bytes, every
+// JSON escape, \u sequences with and without surrogates, malformed escapes, control bytes, and
+// truncation, and over half of them reach the fallback.
+func TestVIPRJSONStringScannersAgree(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewPCG(0x57, 0x2a))
+	pieces := []string{
+		"a", "z", " ", "\u00e9", "é", "\\", "\\\"", "\\/", "\\b", "\\f", "\\n", "\\r", "\\t",
+		"\\u0041", "\\u00E9", "\\ud83d\\ude00", "\\ud83d", "\\ude00", "\\u12", "\\x", "\\",
+		"\x01", "\x1f", "\"", "\xff",
+	}
+	agreed, escaped := 0, 0
+	for range 50_000 {
+		var sb strings.Builder
+		sb.WriteByte('"')
+		for range rng.IntN(8) {
+			sb.WriteString(pieces[rng.IntN(len(pieces))])
+		}
+		if rng.IntN(5) > 0 {
+			sb.WriteByte('"')
+		}
+		b := []byte(sb.String())
+		if rng.IntN(10) == 0 {
+			b = b[:rng.IntN(len(b)+1)]
+		}
+		got, gotNext, gotOK := scanVIPRJSONStringBytes(b, 0)
+		want, wantNext, wantOK := scanVIPRJSONString(b, 0)
+		if gotOK != wantOK || (gotOK && (gotNext != wantNext || string(got) != want)) {
+			t.Fatalf("%q: bytes scanner (%q, %d, %v), string scanner (%q, %d, %v)", b, got, gotNext, gotOK, want, wantNext, wantOK)
+		}
+		agreed++
+		if strings.Contains(string(b), "\\") {
+			escaped++
+		}
+	}
+	if escaped < agreed/2 {
+		t.Fatalf("weak coverage: %d of %d strings hold an escape", escaped, agreed)
 	}
 }
