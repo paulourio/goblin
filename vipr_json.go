@@ -535,34 +535,33 @@ func openVIPRJSONComposite(raw viprRawJSON, open byte) (int, bool) {
 }
 
 func viprUnmarshalRawArrayPoll(raw viprRawJSON, pl *viprPoller) ([]viprRawJSON, bool) {
-	t := raw
-	i, ok := openVIPRJSONComposite(t, '[')
+	i, ok := openVIPRJSONComposite(raw, '[')
 	if !ok {
 		return nil, false
 	}
-	i = skipVIPRJSONWS(t, i)
-	if i < len(t) && t[i] == ']' {
-		return []viprRawJSON{}, skipVIPRJSONWS(t, i+1) == len(t)
+	i = skipVIPRJSONWS(raw, i)
+	if i < len(raw) && raw[i] == ']' {
+		return []viprRawJSON{}, skipVIPRJSONWS(raw, i+1) == len(raw)
 	}
 	var elems []viprRawJSON
 	for {
-		st := skipVIPRJSONWS(t, i)
-		end, okV := scanVIPRJSONValuePoll(t, st, 1, pl)
+		st := skipVIPRJSONWS(raw, i)
+		end, okV := scanVIPRJSONValuePoll(raw, st, 1, pl)
 		if !okV {
 			return nil, false
 		}
-		elems = append(elems, t[st:end])
-		i = skipVIPRJSONWS(t, end)
-		if i >= len(t) {
+		elems = append(elems, raw[st:end])
+		i = skipVIPRJSONWS(raw, end)
+		if i >= len(raw) {
 			return nil, false
 		}
-		if t[i] == ']' {
-			if skipVIPRJSONWS(t, i+1) != len(t) {
+		if raw[i] == ']' {
+			if skipVIPRJSONWS(raw, i+1) != len(raw) {
 				return nil, false
 			}
 			return elems, true
 		}
-		if t[i] != ',' {
+		if raw[i] != ',' {
 			return nil, false
 		}
 		i++
@@ -629,20 +628,19 @@ func viprJSONKeyString(key []byte) string {
 }
 
 func viprScanObjectPoll(raw viprRawJSON, pl *viprPoller, onField func(key string, val viprRawJSON) bool) bool {
-	t := raw
-	i, ok := openVIPRJSONComposite(t, '{')
+	i, ok := openVIPRJSONComposite(raw, '{')
 	if !ok {
 		return false
 	}
-	i = skipVIPRJSONWS(t, i)
-	if i < len(t) && t[i] == '}' {
-		return skipVIPRJSONWS(t, i+1) == len(t)
+	i = skipVIPRJSONWS(raw, i)
+	if i < len(raw) && raw[i] == '}' {
+		return skipVIPRJSONWS(raw, i+1) == len(raw)
 	}
 	var smallKeys [viprSmallObjectKeys][]byte
 	keys := smallKeys[:0]
 	var seen map[string]struct{}
 	for {
-		keyBytes, next, okK := scanVIPRJSONStringBytes(t, i)
+		keyBytes, next, okK := scanVIPRJSONStringBytes(raw, i)
 		if !okK {
 			return false
 		}
@@ -668,29 +666,29 @@ func viprScanObjectPoll(raw viprRawJSON, pl *viprPoller, onField func(key string
 			}
 		}
 		key := viprJSONKeyString(keyBytes)
-		i = skipVIPRJSONWS(t, next)
-		if i >= len(t) || t[i] != ':' {
+		i = skipVIPRJSONWS(raw, next)
+		if i >= len(raw) || raw[i] != ':' {
 			return false
 		}
-		valSt := skipVIPRJSONWS(t, i+1)
-		valEnd, okV := scanVIPRJSONValuePoll(t, valSt, 1, pl)
+		valSt := skipVIPRJSONWS(raw, i+1)
+		valEnd, okV := scanVIPRJSONValuePoll(raw, valSt, 1, pl)
 		if !okV {
 			return false
 		}
-		if !onField(key, t[valSt:valEnd]) {
+		if !onField(key, raw[valSt:valEnd]) {
 			return false
 		}
-		i = skipVIPRJSONWS(t, valEnd)
-		if i >= len(t) {
+		i = skipVIPRJSONWS(raw, valEnd)
+		if i >= len(raw) {
 			return false
 		}
-		if t[i] == '}' {
-			return skipVIPRJSONWS(t, i+1) == len(t)
+		if raw[i] == '}' {
+			return skipVIPRJSONWS(raw, i+1) == len(raw)
 		}
-		if t[i] != ',' {
+		if raw[i] != ',' {
 			return false
 		}
-		i = skipVIPRJSONWS(t, i+1)
+		i = skipVIPRJSONWS(raw, i+1)
 	}
 }
 
