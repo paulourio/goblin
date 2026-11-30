@@ -1865,7 +1865,10 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 				break
 			}
 		}
-		if hasInfInt && !b.stopRootAtTimeLimit() {
+		if hasInfInt {
+			if b.stopRootAtTimeLimit() {
+				return Result{}, false
+			}
 			candLB := slices.Clone(baseLB)
 			candUB := slices.Clone(baseUB)
 			tightenUnboundedIntCols(p, candLB, candUB, b.bestObjMin, b.searchShift)
@@ -1925,9 +1928,10 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		}
 	}
 
-	switch {
-	case b.stopRootAtTimeLimit():
+	if b.stopRootAtTimeLimit() {
 		return Result{}, false
+	}
+	switch {
 	case b.hitIterLimit || b.iterLeft() <= 0:
 		b.hitIterLimit = true
 		b.unsolvedMinBound = b.rootCutMin
