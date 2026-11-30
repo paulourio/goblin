@@ -155,6 +155,7 @@ Review rejected the following changes. Reopen one only with new evidence.
 - **A central tolerance table or a test that bans literals**: R9 explains why.
 - **Splitting `Model.compile`**: its flags accumulate in one linear pass.
 - **A second parser for the sparse rows that the certificate writer emits**: a byte-level fast path for `{"terms":[{"col":j,"coeff":{...}},...]}` beside the full decoder. Ported onto `c2debb2`, it removed 6.9% of the instructions and 1.0% of the allocations of `CertifiedMILPDeadline/t3_mad_g4_i1000/no_limit` and nothing measurable on `t2_mkp_30`, too little to give the certificate checker a second parser of one format again after `0fceeee` reduced it to one.
+- **Comparing integer rationals by their numerators in the certificate checker**: helpers that skip `big.Rat.Cmp`, which allocates even when both denominators are 1. On top of `96bde74` they removed 2.8% of the allocations and about 1.8% of the instructions of `CertifiedMILPDeadline/t3_mad_g4_i1000/no_limit`, yet no benchmark changed its time significantly, so they would add code to the checker without a measured speedup.
 
 ## Appendix: AB/BA Procedure
 
