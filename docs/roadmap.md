@@ -14,7 +14,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 | R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
 | R19 | P3 | Split LP presolve by reduction rule | Code structure |
-| R21 | P3 | Separate record-only certificate branches in `exploreTree` (optional) | Code structure |
 
 ## P1: Before the Next Merge
 
@@ -128,19 +127,13 @@ The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three
 - **Next step**: turn each rule into a method on a presolve state struct and keep the pass loop as the coordinator, splitting along these rule boundaries and never by line count. Run the appendix procedure on the change.
 - **Done when**: each rule reads as one method with its own locals, and the Lean differential tests pass unchanged.
 
-### R21. Record-Only Certificate Branches in `exploreTree`
-
-The search loop in `exploreTree` (`bab.go:1805`) checks `b.vipr` against nil 19 times, weaving certificate recording into the general search. Some branches only record a step for the VIPR certificate. Others change the search, such as turning off parallel workers and the unbounded-column tightening under tracing.
-
-- **Next step**: let a nil recorder accept the record-only calls so the loop reads without those branches, and keep each branch that changes the search with a comment that says why. This entry is optional, and it touches the hot loop, so it needs the appendix procedure.
-- **Done when**: every remaining `b.vipr` check in `exploreTree` changes the search.
-
 ## Rejected Changes
 
 Review rejected the following changes. Reopen one only with new evidence.
 
-- **Splitting `exploreTree` by phase**: the function already delegates to helpers with request structs, such as `selectBranchVar`, `createChildNodesWithOrbit`, `solveNodeLP`, and `shouldPruneNode`. Cutting the remaining loop by execution order would be temporal decomposition; its real costs were the scattered limit exits, which `recordLimit` now decides, and the record-only branches that R21 targets.
-- **Line-count limits such as `funlen`**: length alone does not make a function hard to read, so R19 and R21 target the entanglement instead.
+- **Splitting `exploreTree` by phase**: the function already delegates to helpers with request structs, such as `selectBranchVar`, `createChildNodesWithOrbit`, `solveNodeLP`, and `shouldPruneNode`. Cutting the remaining loop by execution order would be temporal decomposition; its real costs were the scattered limit exits, which `recordLimit` now decides, and the certificate branches that changed the search without saying why, which now say so.
+- **Line-count limits such as `funlen`**: length alone does not make a function hard to read, so R19 targets the entanglement instead.
+- **A nil recorder that accepts the record-only calls in `exploreTree`**: the search reaches the VIPR recorder through the `babVIPRHook` interface so that Go's linker drops `vipr_trace.go` from binaries that never trace, and a nil interface cannot take a call. A concrete pointer type would let the nil calls through but link the recorder into every binary, and wrappers would only move the five nil checks. The checks that change the search say why instead.
 - **Restructuring the simplex loops and LU kernels**: they run on the hottest paths under the codegen invariants in `AGENTS.md`, and their length follows from the algorithms.
 - **Editing `hasPotentialCancellation`**: Track 5 proves properties of its compiled ARM64 code (`assign/solver.go:658`), so any edit forces re-extraction.
 - **Merging `solveDP` and `certifyDP`**: the two share control flow over different arithmetic, and a generic layer over float and exact dyadic arithmetic would be shallow and slow the float path. The reference DP and the Lean checker stay independent by design.

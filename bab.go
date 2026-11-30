@@ -1815,6 +1815,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 	b.sym = initNodeSymmetry(p)
 	var symPtr *nodeSymmetry
 	var rootVN *viprTreeNode
+	// Traced strong branching runs without symmetry: after pruning the up branch of a binary it
+	// would also fix the column's orbit to zero, and the certificate records only its own split.
 	if b.vipr == nil {
 		symPtr = &b.sym
 	} else {
@@ -1832,10 +1834,14 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		if b.runNodeRCF(&rootVN, curLPRes, b.rootCutMin, baseLB, baseUB) {
 			return Result{}, false
 		}
+		// Traced fixings live in the certificate node, which keeps only those it could prove, so the
+		// float bounds take its exact bounds, rounded outward.
 		if b.vipr != nil && len(b.rcScratch) > 0 {
 			b.vipr.fillNodeBoundsFloat(rootVN, baseLB, baseUB)
 		}
 	}
+	// An untraced search bounds unbounded integer columns from the incumbent at once; a traced
+	// search keeps only the bounds that it proves against the cutoff.
 	if b.vipr == nil {
 		tightenUnboundedIntCols(p, baseLB, baseUB, b.bestObjMin, b.searchShift)
 	} else if !math.IsInf(b.bestObjMin, 1) && (b.bestPrimal != nil || b.opts.hasCutoff) {
@@ -1882,6 +1888,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		return Result{}, false
 	}
 	rootPropConv := false
+	// A traced search propagates on the certificate node in exact arithmetic, recording each
+	// deduction, where an untraced search propagates in floating point.
 	if b.vipr != nil {
 		if b.opts.EnablePresolve {
 			var rootFeas bool
@@ -1904,6 +1912,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 	curLB := slices.Clone(baseLB)
 	curUB := slices.Clone(baseUB)
 	if row, conflict := hasExactIntRowActivityConflict(p, b.exactIntRows, curLB, curUB); conflict {
+		// A traced search prunes on a row activity conflict only with a Farkas proof for the row.
 		if b.vipr == nil || b.vipr.certifyRowActivityFarkas(rootVN, row) {
 			return Result{}, false
 		}
@@ -1985,6 +1994,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			curUB[d.col] = baseUB[d.col]
 			b.touchedCols = append(b.touchedCols, d.col)
 		}
+		// Traced strong-branching fixings live in the certificate node: take its exact bounds, then
+		// check them for a conflict and propagate them exactly.
 		if b.vipr != nil {
 			b.vipr.fillNodeBoundsFloat(rootVN, baseLB, baseUB)
 			if b.vipr.checkNodeBoundConflict(rootVN) {
@@ -2081,6 +2092,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		isContLinked = b.contLinkedIntCols()
 	}
 	for len(b.pq) > 0 || b.plungeNode != nil {
+		// A traced search stops once the exact dual bound of the root reaches the incumbent.
 		if b.vipr != nil && b.vipr.exactNodeGapClosed(b.vipr.rootNode(), b.bestPrimal) {
 			break
 		}
@@ -2097,6 +2109,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		}) != StatusNotSolved {
 			break
 		}
+		// The VIPR trace is single-threaded, so a traced search never hands nodes to workers.
 		if b.opts.Workers > 1 && !b.opts.isSubMIP && b.vipr == nil {
 			openCount := len(b.pq)
 			if b.plungeNode != nil {
@@ -2137,6 +2150,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			node = b.pq.pop()
 		}
 
+		// A traced search prunes by bound on the float gap only when a gap tolerance is set and an
+		// incumbent exists; otherwise an exact dual bound in the certificate must reach the incumbent.
 		if b.gapClosed(node.lowerBound, b.bestObjMin, pruneRelTol) &&
 			(b.vipr == nil || (!b.strictExactVIPRGap() && b.bestPrimal != nil) || b.vipr.exactSubtreeGapClosed(node.viprNode, b.bestPrimal)) {
 			b.prunedMinBound = min(b.prunedMinBound, node.lowerBound)
@@ -2145,6 +2160,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 
 		b.nodesExplored++
 
+		// A traced node takes its bounds from its certificate node, then checks them for a conflict
+		// and propagates them exactly.
 		if b.vipr != nil {
 			b.vipr.fillNodeBoundsFloat(node.viprNode, curLB, curUB)
 			if b.vipr.checkNodeBoundConflict(node.viprNode) {
@@ -2162,6 +2179,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			continue
 		}
 		if row, conflict := hasExactIntRowActivityConflict(p, b.exactIntRows, curLB, curUB); conflict {
+			// A traced search prunes on a row activity conflict only with a Farkas proof for the row.
 			if b.vipr == nil || b.vipr.certifyRowActivityFarkas(node.viprNode, row) {
 				continue
 			}
@@ -2195,6 +2213,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			}
 			continue
 		}
+		// A traced search records the exact dual bound of the node and raises the node's bound to it.
 		if b.vipr != nil {
 			b.vipr.recordNodeDual(node.viprNode, b.lpSolver, nodeRes)
 			if f, ok := b.vipr.exactDualSearchMinFloor(node.viprNode, b.searchShift); ok && f > nodeMin {
@@ -2273,6 +2292,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			}
 			if len(b.rcScratch) > 0 {
 				node.base = append(slices.Clip(node.base), b.rcScratch...)
+				// Traced fixings live in the certificate node: take its bounds, check them for a
+				// conflict, and propagate them exactly.
 				if b.vipr != nil {
 					b.vipr.fillNodeBoundsFloat(node.viprNode, curLB, curUB)
 					if b.vipr.checkNodeBoundConflict(node.viprNode) {
@@ -2346,6 +2367,8 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 				node.viprNode = b.vipr.recordSBFix(node.viprNode, sb.prunedCol, sb.prunedSplit, sb.downPruned)
 			}
 			node.base = append(slices.Clip(node.base), sb.fixedDeltas...)
+			// Traced strong-branching fixings live in the certificate node: take its bounds, then
+			// check them for a conflict and propagate them exactly.
 			if b.vipr != nil {
 				b.vipr.fillNodeBoundsFloat(node.viprNode, curLB, curUB)
 				if b.vipr.checkNodeBoundConflict(node.viprNode) {
