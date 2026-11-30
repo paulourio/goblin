@@ -3275,7 +3275,72 @@ func certTermAt(n int, terms []certRatTerm, col int) *big.Rat {
 	return terms[idx].val
 }
 
+// certTermsCanonical reports whether terms lists distinct columns of [0, n) in increasing order,
+// each with a nonzero value, the form canonicalCertTerms and decodeVIPRVecTerms produce.
+func certTermsCanonical(n int, terms []certRatTerm) bool {
+	prev := -1
+	for _, t := range terms {
+		if t.col <= prev || t.col >= n || t.val == nil || t.val.Sign() == 0 {
+			return false
+		}
+		prev = t.col
+	}
+	return true
+}
+
+// certFindTerm returns the value of the term on col in terms, whose columns increase strictly, or
+// nil when no term has that column.
+func certFindTerm(terms []certRatTerm, col int) *big.Rat {
+	for len(terms) > 0 {
+		h := len(terms) >> 1
+		switch c := terms[h].col; {
+		case c < col:
+			terms = terms[h+1:]
+		case c > col:
+			terms = terms[:h]
+		default:
+			return terms[h].val
+		}
+	}
+	return nil
+}
+
+// certCoeffsPermMatch reports whether dst[j] = src[perm[j]], or dst[j] = -src[perm[j]] when
+// negate, for every column j < n, reading absent terms as zero. perm must be a bijection of
+// [0, n), which both callers check first. When both term lists are canonical, a bijection maps the
+// support of dst onto the support of src exactly when every dst term matches the src term at its
+// image and the two supports have the same size, so walking the dst terms gives the verdict of
+// the n-column scan in certCoeffsPermMatchDense without reading the absent columns. Other term
+// lists take that scan.
 func certCoeffsPermMatch(n int, dst, src []certRatTerm, perm []int, negate bool) bool {
+	if len(perm) != n {
+		return false
+	}
+	if !certTermsCanonical(n, dst) || !certTermsCanonical(n, src) {
+		return certCoeffsPermMatchDense(n, dst, src, perm, negate)
+	}
+	if len(dst) != len(src) {
+		return false
+	}
+	var negVal big.Rat
+	for _, t := range dst {
+		sv := certFindTerm(src, perm[t.col])
+		if sv == nil {
+			return false
+		}
+		if negate {
+			negVal.Neg(sv)
+			if t.val.Cmp(&negVal) != 0 {
+				return false
+			}
+		} else if t.val.Cmp(sv) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func certCoeffsPermMatchDense(n int, dst, src []certRatTerm, perm []int, negate bool) bool {
 	if len(perm) != n {
 		return false
 	}

@@ -8,10 +8,12 @@ import (
 	"errors"
 	"math"
 	"math/big"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -2617,5 +2619,187 @@ func TestCertifiedLargeUniqueEqualitySolution(t *testing.T) {
 	res, err := SolveCompiled(t.Context(), p, WithPureGo(), WithTimeLimit(5*time.Second))
 	if err != nil || res.Status != StatusNumericalError {
 		t.Fatalf("default solve = %v err=%v, want NumericalError", res.Status, err)
+	}
+}
+
+// permMatchOutcome runs f and reports its result, or that it panicked, so the sparse and dense
+// checks can be compared on inputs where the dense scan panics.
+func permMatchOutcome(f func() bool) (res, panicked bool) {
+	defer func() {
+		if recover() != nil {
+			panicked = true
+		}
+	}()
+	return f(), false
+}
+
+func randPermMatchBijection(rng *rand.Rand, n int) []int {
+	perm := make([]int, n)
+	for i := range perm {
+		perm[i] = i
+	}
+	if rng.IntN(2) == 0 {
+		// An involution made of random disjoint swaps, as symBreakLe steps carry.
+		idx := rng.Perm(n)
+		for k := 0; k+1 < len(idx); k += 2 {
+			if rng.IntN(3) > 0 {
+				a, b := idx[k], idx[k+1]
+				perm[a], perm[b] = b, a
+			}
+		}
+		return perm
+	}
+	rng.Shuffle(n, func(i, j int) { perm[i], perm[j] = perm[j], perm[i] })
+	return perm
+}
+
+func randPermMatchRat(rng *rand.Rand) *big.Rat {
+	vals := []int64{-3, -2, -1, 1, 2, 3}
+	return big.NewRat(vals[rng.IntN(len(vals))], int64(1+rng.IntN(2)))
+}
+
+func randPermMatchTerms(rng *rand.Rand, n int) []certRatTerm {
+	var out []certRatTerm
+	for j := range n {
+		if rng.IntN(3) == 0 {
+			out = append(out, certRatTerm{col: j, val: randPermMatchRat(rng)})
+		}
+	}
+	return out
+}
+
+// permMatchImage returns the terms s with s[perm[j]] = dst[j], negated when negate is set, so that
+// certCoeffsPermMatch(n, dst, s, perm, negate) holds.
+func permMatchImage(dst []certRatTerm, perm []int, negate bool) []certRatTerm {
+	out := make([]certRatTerm, 0, len(dst))
+	for _, t := range dst {
+		v := new(big.Rat).Set(t.val)
+		if negate {
+			v.Neg(v)
+		}
+		out = append(out, certRatTerm{col: perm[t.col], val: v})
+	}
+	slices.SortFunc(out, func(a, b certRatTerm) int { return a.col - b.col })
+	return out
+}
+
+// perturbPermMatchTerms applies one random edit to terms: a changed value, a dropped or added term,
+// or an edit that leaves the canonical form (a zero value, an unsorted pair, a repeated column, or
+// a column outside [0, n)), which must take the dense scan.
+func perturbPermMatchTerms(rng *rand.Rand, n int, terms []certRatTerm) []certRatTerm {
+	terms = slices.Clone(terms)
+	switch rng.IntN(8) {
+	case 0:
+		if len(terms) > 0 {
+			k := rng.IntN(len(terms))
+			terms[k].val = new(big.Rat).Add(terms[k].val, big.NewRat(1, 1))
+		}
+	case 1:
+		if len(terms) > 0 {
+			k := rng.IntN(len(terms))
+			terms = slices.Delete(terms, k, k+1)
+		}
+	case 2:
+		if n > 0 {
+			col := rng.IntN(n)
+			if !slices.ContainsFunc(terms, func(t certRatTerm) bool { return t.col == col }) {
+				terms = append(terms, certRatTerm{col: col, val: randPermMatchRat(rng)})
+				slices.SortFunc(terms, func(a, b certRatTerm) int { return a.col - b.col })
+			}
+		}
+	case 3:
+		if len(terms) > 0 {
+			terms[rng.IntN(len(terms))].val = new(big.Rat)
+		}
+	case 4:
+		if len(terms) > 1 {
+			k := rng.IntN(len(terms) - 1)
+			terms[k], terms[k+1] = terms[k+1], terms[k]
+		}
+	case 5:
+		if len(terms) > 0 {
+			k := rng.IntN(len(terms))
+			terms = slices.Insert(terms, k, certRatTerm{col: terms[k].col, val: randPermMatchRat(rng)})
+		}
+	case 6:
+		col := n + rng.IntN(3)
+		if rng.IntN(2) == 0 {
+			col = -1 - rng.IntN(3)
+			terms = slices.Insert(terms, 0, certRatTerm{col: col, val: randPermMatchRat(rng)})
+		} else {
+			terms = append(terms, certRatTerm{col: col, val: randPermMatchRat(rng)})
+		}
+	}
+	return terms
+}
+
+// TestCertCoeffsPermMatchSparseMatchesDense checks the support walk of certCoeffsPermMatch against
+// the n-column scan it replaces, over random bijections, matching and perturbed term lists, and
+// term lists outside the canonical form.
+func TestCertCoeffsPermMatchSparseMatchesDense(t *testing.T) {
+	rng := rand.New(rand.NewPCG(0x5eed, 0xc0ffee))
+	var agreeTrue, agreeFalse, fallback int
+	for iter := range 200_000 {
+		n := rng.IntN(10)
+		perm := randPermMatchBijection(rng, n)
+		dst := randPermMatchTerms(rng, n)
+		negImage := rng.IntN(2) == 0
+		var src []certRatTerm
+		switch rng.IntN(3) {
+		case 0:
+			src = permMatchImage(dst, perm, negImage)
+		case 1:
+			src = perturbPermMatchTerms(rng, n, permMatchImage(dst, perm, negImage))
+		default:
+			src = randPermMatchTerms(rng, n)
+		}
+		if rng.IntN(6) == 0 {
+			dst = perturbPermMatchTerms(rng, n, dst)
+		}
+		same := rng.IntN(10) == 0
+		if same {
+			src = dst
+		}
+		if !certTermsCanonical(n, dst) || !certTermsCanonical(n, src) {
+			fallback++
+		}
+		for _, negate := range []bool{false, true} {
+			got, gotPanic := permMatchOutcome(func() bool { return certCoeffsPermMatch(n, dst, src, perm, negate) })
+			want, wantPanic := permMatchOutcome(func() bool { return certCoeffsPermMatchDense(n, dst, src, perm, negate) })
+			if got != want || gotPanic != wantPanic {
+				t.Fatalf("iter %d: n=%d perm=%v negate=%v dst=%v src=%v: sparse (%v, panic %v), dense (%v, panic %v)",
+					iter, n, perm, negate, dst, src, got, gotPanic, want, wantPanic)
+			}
+			if want {
+				agreeTrue++
+			} else {
+				agreeFalse++
+			}
+		}
+	}
+	if agreeTrue < 10_000 || agreeFalse < 10_000 || fallback < 10_000 {
+		t.Fatalf("weak coverage: %d true, %d false, %d dense fallbacks", agreeTrue, agreeFalse, fallback)
+	}
+}
+
+// TestCertCoeffsPermMatchSkipsAbsentColumns checks that comparing two canonical rows costs the same
+// allocations however many columns the instance has, whereas the n-column scan allocated a zero
+// for every absent column.
+func TestCertCoeffsPermMatchSkipsAbsentColumns(t *testing.T) {
+	allocsAt := func(n int) float64 {
+		perm := make([]int, n)
+		for i := range perm {
+			perm[i] = i
+		}
+		perm[1], perm[2] = 2, 1
+		dst := []certRatTerm{{col: 1, val: big.NewRat(3, 1)}, {col: 7, val: big.NewRat(-2, 5)}}
+		src := []certRatTerm{{col: 2, val: big.NewRat(3, 1)}, {col: 7, val: big.NewRat(-2, 5)}}
+		if !certCoeffsPermMatch(n, dst, src, perm, false) || certCoeffsPermMatch(n, dst, src, perm, true) {
+			t.Fatalf("n=%d: wrong verdict on the permuted row", n)
+		}
+		return testing.AllocsPerRun(10, func() { certCoeffsPermMatch(n, dst, src, perm, false) })
+	}
+	if small, large := allocsAt(16), allocsAt(4096); small != large {
+		t.Fatalf("allocations grow with the column count: %v at n=16, %v at n=4096", small, large)
 	}
 }
