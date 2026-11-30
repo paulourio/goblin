@@ -2803,3 +2803,128 @@ func TestCertCoeffsPermMatchSkipsAbsentColumns(t *testing.T) {
 		t.Fatalf("allocations grow with the column count: %v at n=16, %v at n=4096", small, large)
 	}
 }
+
+// viprRatFuzzInput builds a rational payload around the writer's canonical form, with random
+// integers and random edits that keep it valid JSON, change its meaning, or break it.
+func viprRatFuzzInput(rng *rand.Rand) []byte {
+	digits := func() string {
+		n := rng.IntN(24)
+		if rng.IntN(4) == 0 {
+			n = rng.IntN(4)
+		}
+		b := make([]byte, n)
+		for i := range b {
+			b[i] = byte('0' + rng.IntN(10))
+		}
+		if rng.IntN(3) == 0 && n > 0 {
+			b[0] = '0'
+		}
+		return string(b)
+	}
+	signed := func() string {
+		s := digits()
+		switch rng.IntN(5) {
+		case 0:
+			return "-" + s
+		case 1:
+			return "+" + s
+		}
+		return s
+	}
+	num, den := signed(), signed()
+	if rng.IntN(3) == 0 {
+		den = "1"
+	}
+	val := func(s string) string {
+		switch rng.IntN(12) {
+		case 0:
+			return s
+		case 1:
+			if len(s) > 0 {
+				return `"\u003` + s[:1] + s[1:] + `"`
+			}
+		case 2:
+			return `null`
+		}
+		return `"` + s + `"`
+	}
+	numKey, denKey := `"num"`, `"den"`
+	switch rng.IntN(20) {
+	case 0:
+		denKey = `"num"`
+	case 1:
+		numKey = `"nu\u006d"`
+	case 2:
+		denKey = `"Den"`
+	}
+	fields := []string{numKey + ":" + val(num), denKey + ":" + val(den)}
+	switch rng.IntN(10) {
+	case 0:
+		fields[0], fields[1] = fields[1], fields[0]
+	case 1:
+		fields = append(fields, `"extra":[1,{"a":2}]`)
+	case 2:
+		fields = append(fields, `"num":"3"`)
+	case 3:
+		fields = fields[:1]
+	}
+	s := []byte("{" + strings.Join(fields, ",") + "}")
+	for range rng.IntN(3) {
+		switch op := rng.IntN(9); {
+		case op < 3 && len(s) > 0:
+			k := rng.IntN(len(s) + 1)
+			ws := []string{" ", "\t", "\n", "\r"}[rng.IntN(4)]
+			s = append(s[:k:k], append([]byte(ws), s[k:]...)...)
+		case op == 3 && len(s) > 0:
+			s = s[:rng.IntN(len(s))]
+		case op == 4:
+			s = append(s, '}')
+		case op == 5 && len(s) > 0:
+			s[rng.IntN(len(s))] = byte(rng.IntN(256))
+		case op == 6:
+			s = append([]byte(" "), s...)
+		}
+	}
+	return s
+}
+
+// TestParseVIPRRatValueMatchesFullParse checks parseVIPRRatValue, whose canonical-form fast path
+// skips the generic JSON scan, against parseVIPRRatValueFull, the parse it short-cuts, on random
+// payloads near the canonical form and on fixed edge cases.
+func TestParseVIPRRatValueMatchesFullParse(t *testing.T) {
+	fixed := []string{
+		`{"num":"0","den":"1"}`, `{"num":"-0","den":"1"}`, `{"num":"007","den":"0010"}`,
+		`{"num":"-1000","den":"1"}`, `{"num":"6","den":"4"}`, `{"num":"-6","den":"-4"}`,
+		`{"num":"1","den":"0"}`, `{"num":"1","den":"-0"}`, `{"num":"","den":"1"}`, `{"num":"-","den":"1"}`,
+		`{"num":"999999999999999999","den":"999999999999999998"}`,
+		`{"num":"-999999999999999999","den":"1"}`,
+		`{"num":"1000000000000000000","den":"1"}`, `{"num":"1","den":"1000000000000000000"}`,
+		`{"num":"1","den":"1"} `, ` {"num":"1","den":"1"}`, `{"num":"1","den":"1"}}`, `{"num":"1","den":"1"`,
+		`{"num":"1","den":"1","den":"2"}`, `{"den":"1","num":"1"}`, `{"num":1,"den":1}`, `"3/4"`, `-2.5e3`,
+	}
+	check := func(raw []byte) {
+		got, okGot := parseVIPRRatValue(raw)
+		want, okWant := parseVIPRRatValueFull(raw)
+		if okGot != okWant {
+			t.Fatalf("%q: ok %v, full parse ok %v", raw, okGot, okWant)
+		}
+		if okGot && (got.Cmp(want) != 0 || got.Num().Cmp(want.Num()) != 0 || got.Denom().Cmp(want.Denom()) != 0) {
+			t.Fatalf("%q: got %v, full parse %v", raw, got, want)
+		}
+	}
+	for _, s := range fixed {
+		check([]byte(s))
+	}
+	rng := rand.New(rand.NewPCG(0x7a71, 0x0bad))
+	accepted := 0
+	for range 300_000 {
+		raw := viprRatFuzzInput(rng)
+		if _, ok := parseVIPRRatCanonical(raw); ok {
+			accepted++
+		}
+		check(raw)
+	}
+	if accepted < 10_000 {
+		t.Fatalf("weak coverage: the fast path accepted %d inputs", accepted)
+	}
+}

@@ -2475,7 +2475,76 @@ func withinVIPRJSONExpBound(s string) bool {
 	return exp10 >= -maxVIPRJSONExp && exp10 <= maxVIPRJSONExp
 }
 
+// viprCanonicalRatDigits bounds the digits parseVIPRRatCanonical reads per integer, so every value it
+// accepts fits in an int64.
+const viprCanonicalRatDigits = 18
+
+// parseVIPRCanonicalInt reads the decimal integer at b[pos:] that a closing quote ends: an optional
+// minus sign when allowNeg is set, then 1 to viprCanonicalRatDigits digits. It returns the value
+// and the offset just past the quote.
+func parseVIPRCanonicalInt(b []byte, pos int, allowNeg bool) (int64, int, bool) {
+	neg := false
+	if allowNeg && pos < len(b) && b[pos] == '-' {
+		neg = true
+		pos++
+	}
+	var v int64
+	digits := 0
+	for ; pos < len(b) && b[pos] >= '0' && b[pos] <= '9'; pos++ {
+		if digits == viprCanonicalRatDigits {
+			return 0, 0, false
+		}
+		v = 10*v + int64(b[pos]-'0')
+		digits++
+	}
+	if digits == 0 || pos >= len(b) || b[pos] != '"' {
+		return 0, 0, false
+	}
+	if neg {
+		v = -v
+	}
+	return v, pos + 1, true
+}
+
+// parseVIPRRatCanonical parses raw when it is exactly the form appendVIPRRatPayload writes,
+// {"num":"N","den":"D"} without whitespace, where N is an optionally negative and D a positive
+// decimal integer of at most viprCanonicalRatDigits digits; it reports false for every other input,
+// which parseVIPRRatValue then parses in full. On the inputs it accepts it returns the value of the
+// full parse, since such raw is a valid JSON object with the two distinct keys num and den whose
+// strings pass isStrictVIPRDecimalInt, both integers lie far below maxVIPRRatBits, and the
+// denominator is positive.
+func parseVIPRRatCanonical(raw viprRawJSON) (*big.Rat, bool) {
+	const numKey, denKey = `{"num":"`, `,"den":"`
+	if len(raw) < len(numKey) || string(raw[:len(numKey)]) != numKey {
+		return nil, false
+	}
+	num, i, okN := parseVIPRCanonicalInt(raw, len(numKey), true)
+	if !okN || len(raw)-i < len(denKey) || string(raw[i:i+len(denKey)]) != denKey {
+		return nil, false
+	}
+	den, j, okD := parseVIPRCanonicalInt(raw, i+len(denKey), false)
+	if !okD || den == 0 || j != len(raw)-1 || raw[j] != '}' {
+		return nil, false
+	}
+	if den == 1 {
+		return new(big.Rat).SetInt64(num), true
+	}
+	return new(big.Rat).SetFrac64(num, den), true
+}
+
+// parseVIPRRatValue parses a rational payload: the {"num", "den"} object, a quoted integer or
+// fraction, or a JSON number. The writer's canonical object takes parseVIPRRatCanonical, and every
+// other input the full parse.
 func parseVIPRRatValue(raw viprRawJSON) (*big.Rat, bool) {
+	if r, ok := parseVIPRRatCanonical(raw); ok {
+		return r, true
+	}
+	return parseVIPRRatValueFull(raw)
+}
+
+// parseVIPRRatValueFull is the full parse behind parseVIPRRatValue, which validates raw as JSON
+// before it reads the rational.
+func parseVIPRRatValueFull(raw viprRawJSON) (*big.Rat, bool) {
 	t, okT := trimVIPRJSON(raw)
 	if !okT {
 		return nil, false
