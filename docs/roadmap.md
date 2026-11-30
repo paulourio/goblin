@@ -145,7 +145,7 @@ The search loop in `exploreTree` (`bab.go:1807`) checks `b.vipr` against nil 19 
 
 ## Rejected Changes
 
-Review rejected the following refactors. Reopen one only with new evidence.
+Review rejected the following changes. Reopen one only with new evidence.
 
 - **Splitting `exploreTree` by phase**: the function already delegates to helpers with request structs, such as `selectBranchVar`, `createChildNodesWithOrbit`, `solveNodeLP`, and `shouldPruneNode`. Cutting the remaining loop by execution order would be temporal decomposition; R10 and R21 target its real costs.
 - **Line-count limits such as `funlen`**: length alone does not make a function hard to read, so R10, R19, and R21 target the entanglement instead.
@@ -154,6 +154,7 @@ Review rejected the following refactors. Reopen one only with new evidence.
 - **Merging `solveDP` and `certifyDP`**: the two share control flow over different arithmetic, and a generic layer over float and exact dyadic arithmetic would be shallow and slow the float path. The reference DP and the Lean checker stay independent by design.
 - **A central tolerance table or a test that bans literals**: R9 explains why.
 - **Splitting `Model.compile`**: its flags accumulate in one linear pass.
+- **A second parser for the sparse rows that the certificate writer emits**: a byte-level fast path for `{"terms":[{"col":j,"coeff":{...}},...]}` beside the full decoder. Ported onto `c2debb2`, it removed 6.9% of the instructions and 1.0% of the allocations of `CertifiedMILPDeadline/t3_mad_g4_i1000/no_limit` and nothing measurable on `t2_mkp_30`, too little to give the certificate checker a second parser of one format again after `0fceeee` reduced it to one.
 
 ## Appendix: AB/BA Procedure
 
