@@ -1,6 +1,7 @@
 package bench
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"maps"
@@ -654,8 +655,37 @@ def helperWithString : String := "-- theorem notAComment"
 		t.Fatalf("unexpected kernel/lock counts: kernel=(%d+%d=%d) locks=%d",
 			inv.LeanGoblinKernel, inv.LeanAppsKernel, inv.LeanTotalKernel, inv.AxiomLocks)
 	}
-	if len(inv.ProdCertFiles) != 6 || inv.ProdCertLOC != 21783 {
-		t.Fatalf("unexpected prod cert files=%d loc=%d", len(inv.ProdCertFiles), inv.ProdCertLOC)
+	if len(inv.ProdCertFiles) != 6 {
+		t.Fatalf("unexpected prod cert files=%d", len(inv.ProdCertFiles))
+	}
+	// Recount the production certification files line by line instead of pinning their total,
+	// which every edit of those files would change.
+	recounted := 0
+	for _, f := range inv.ProdCertFiles {
+		fh, err := os.Open(filepath.Join("..", filepath.FromSlash(f.RelPath)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sc := bufio.NewScanner(fh)
+		sc.Buffer(make([]byte, 0, 1<<16), 1<<20)
+		lines := 0
+		for sc.Scan() {
+			lines++
+		}
+		errScan := sc.Err()
+		if err := fh.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if errScan != nil {
+			t.Fatal(errScan)
+		}
+		if lines != f.LOC {
+			t.Fatalf("%s: inventory counts %d lines, the file has %d", f.RelPath, f.LOC, lines)
+		}
+		recounted += lines
+	}
+	if inv.ProdCertLOC != recounted {
+		t.Fatalf("prod cert LOC=%d, recounted %d", inv.ProdCertLOC, recounted)
 	}
 	if len(inv.FormalTestFiles) != 22 || inv.TotalGoTestFiles != 33 {
 		t.Fatalf("unexpected Go test file counts: formal=%d total=%d", len(inv.FormalTestFiles), inv.TotalGoTestFiles)
