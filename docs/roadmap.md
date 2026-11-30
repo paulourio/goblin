@@ -138,7 +138,7 @@ The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three
 
 ### R21. Record-Only Certificate Branches in `exploreTree`
 
-The search loop in `exploreTree` (`bab.go:1807`) checks `b.vipr` against nil 19 times, weaving certificate recording into the general search. Some branches only record a step for the VIPR certificate. Others change the search, such as turning off parallel workers and the unbounded-column tightening under tracing.
+The search loop in `exploreTree` (`bab.go:1824`) checks `b.vipr` against nil 19 times, weaving certificate recording into the general search. Some branches only record a step for the VIPR certificate. Others change the search, such as turning off parallel workers and the unbounded-column tightening under tracing.
 
 - **Next step**: let a nil recorder accept the record-only calls so the loop reads without those branches, and keep each branch that changes the search with a comment that says why. This entry is optional, and it touches the hot loop, so it needs the appendix procedure.
 - **Done when**: every remaining `b.vipr` check in `exploreTree` changes the search.
