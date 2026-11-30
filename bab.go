@@ -272,6 +272,8 @@ type sbOutcome struct {
 
 // babEngine holds the orchestration state for a single Branch-and-Cut solve.
 type babEngine struct {
+	searchLimits
+
 	p                  *CompiledProblem
 	opts               Options
 	startTime          time.Time
@@ -291,9 +293,6 @@ type babEngine struct {
 	bestPrimal         []float64
 	cutsAdded          int
 	postCutSubMIPFound bool
-	hitTimeLimit       bool
-	hitIterLimit       bool
-	hitNodeLimit       bool
 	hitLPLimitStatus   Status
 	unsolvedMinBound   float64
 	prunedMinBound     float64
@@ -993,9 +992,7 @@ func (b *babEngine) runFeasibilityPump(primal []float64, lbMin float64, hs *LPSo
 		isContLinked:  isContLinked,
 	})
 	b.totalLPIters += usedIt
-	if b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter {
-		b.hitIterLimit = true
-	}
+	b.recordLimit(limitSignals{iter: b.iterLeft() <= 0})
 	if ok {
 		b.acceptIncumbent(sol, objMin)
 	}
@@ -1029,9 +1026,7 @@ func (b *babEngine) runRootSubMIP(primal []float64, hs *LPSolver, isContLinked [
 	})
 	b.nodesExplored += usedN
 	b.totalLPIters += usedIt
-	if b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter {
-		b.hitIterLimit = true
-	}
+	b.recordLimit(limitSignals{iter: b.iterLeft() <= 0})
 	return ok && b.acceptIncumbent(sol, objMin)
 }
 
@@ -1042,9 +1037,7 @@ func (b *babEngine) runPropagatedRounding(primal, curLB, curUB []float64, hs *LP
 	}
 	sol, objMin, usedIt, ok := tryPropagatedRounding(b.p, primal, curLB, curUB, hs, b.searchShift, isContLinked, remIter)
 	b.totalLPIters += usedIt
-	if b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter {
-		b.hitIterLimit = true
-	}
+	b.recordLimit(limitSignals{iter: b.iterLeft() <= 0})
 	return ok && b.acceptIncumbent(sol, objMin)
 }
 
@@ -1068,9 +1061,7 @@ func (b *babEngine) runFractionalDiving(primal []float64, hs *LPSolver, isContLi
 		isContLinked:  isContLinked,
 	})
 	b.totalLPIters += usedIt
-	if b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter {
-		b.hitIterLimit = true
-	}
+	b.recordLimit(limitSignals{iter: b.iterLeft() <= 0})
 	if ok {
 		b.acceptIncumbent(sol, objMin)
 	}
@@ -1217,7 +1208,7 @@ func (b *babEngine) runRootCutLoop(rootRes LPResult) LPResult {
 			}
 		}
 		if !b.capLPIter(lpSolver, b.defaultLPIter) {
-			b.hitIterLimit = true
+			b.recordLimit(limitSignals{iter: true})
 			break
 		}
 		prevObj := curMin
@@ -1251,12 +1242,10 @@ func (b *babEngine) runRootCutLoop(rootRes LPResult) LPResult {
 			if b.vipr != nil {
 				b.vipr.restoreActiveCuts(curCutSnap)
 			}
-			switch {
-			case nextRes.Status == StatusTimeLimit:
-				b.hitTimeLimit = true
-			case nextRes.Status == StatusIterationLimit && b.budgetBound(lpSolver):
-				b.hitIterLimit = true
-			}
+			b.recordLimit(limitSignals{
+				time: nextRes.Status == StatusTimeLimit,
+				iter: nextRes.Status == StatusIterationLimit && b.budgetBound(lpSolver),
+			})
 			break
 		}
 		b.cutsAdded += addedBatch
@@ -1508,7 +1497,7 @@ func (b *babEngine) tryInTreeCuts(
 	if !b.capLPIter(b.lpSolver, b.defaultLPIter) {
 		node.lowerBound = max(node.lowerBound, *nodeMin)
 		b.pq.push(node)
-		b.hitIterLimit = true
+		b.recordLimit(limitSignals{iter: true})
 		return false, true
 	}
 	snap := b.lpSolver.snapshot()
@@ -1544,11 +1533,7 @@ func (b *babEngine) tryInTreeCuts(
 		}
 		node.lowerBound = max(node.lowerBound, *nodeMin)
 		b.pq.push(node)
-		if nextRes.Status == StatusTimeLimit {
-			b.hitTimeLimit = true
-		} else {
-			b.hitIterLimit = true
-		}
+		b.recordLPStop(nextRes.Status)
 		return false, true
 	}
 	nextMin := b.lpSearchMin(nextRes)
@@ -1653,11 +1638,7 @@ func (b *babEngine) resolveRootLP(
 ) (earlyRes Result, doneEarly, abort bool) {
 	reRes, stop := solveNodeLP(b.lpSolver, curLB, curUB, b.defaultLPIter, b.capLPIter, b.budgetBound, &b.totalLPIters)
 	if stop != StatusNotSolved {
-		if stop == StatusTimeLimit {
-			b.hitTimeLimit = true
-		} else {
-			b.hitIterLimit = true
-		}
+		b.recordLPStop(stop)
 		b.unsolvedMinBound = *rootNodeMin
 		return Result{}, false, true
 	}
@@ -1714,11 +1695,7 @@ func (b *babEngine) resolveNodeAfterFix(
 	if stop != StatusNotSolved {
 		node.lowerBound = max(node.lowerBound, *nodeMin)
 		b.pq.push(node)
-		if stop == StatusTimeLimit {
-			b.hitTimeLimit = true
-		} else {
-			b.hitIterLimit = true
-		}
+		b.recordLPStop(stop)
 		return postFixLimitStop
 	}
 	if infeas {
@@ -1808,15 +1785,19 @@ func applyAndPropagateNodeBounds(
 	return true
 }
 
-// stopRootAtTimeLimit records a time-limit exit before the tree search starts, keeping the root
-// cut bound open, and reports whether the limit has passed.
-func (b *babEngine) stopRootAtTimeLimit() bool {
-	if !b.hitTimeLimit && !b.timeExpired() {
+// stopRootAtLimit records a limit exit before the tree search starts, keeping the root cut bound
+// open, and reports whether one of the limits in seen has tripped.
+func (b *babEngine) stopRootAtLimit(seen limitSignals) bool {
+	if b.recordLimit(seen) == StatusNotSolved {
 		return false
 	}
-	b.hitTimeLimit = true
 	b.unsolvedMinBound = b.rootCutMin
 	return true
+}
+
+// stopRootAtTimeLimit is stopRootAtLimit for the time limit alone.
+func (b *babEngine) stopRootAtTimeLimit() bool {
+	return b.stopRootAtLimit(limitSignals{time: b.hitTimeLimit || b.timeExpired()})
 }
 
 // exploreTree runs best-bound search interleaved with child plunging, returning early only if
@@ -1928,17 +1909,11 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		}
 	}
 
-	if b.stopRootAtTimeLimit() {
-		return Result{}, false
-	}
-	switch {
-	case b.hitIterLimit || b.iterLeft() <= 0:
-		b.hitIterLimit = true
-		b.unsolvedMinBound = b.rootCutMin
-		return Result{}, false
-	case b.opts.MaxNodes > 0 && b.nodesExplored >= b.opts.MaxNodes:
-		b.hitNodeLimit = true
-		b.unsolvedMinBound = b.rootCutMin
+	if b.stopRootAtLimit(limitSignals{
+		time:  b.hitTimeLimit || b.timeExpired(),
+		iter:  b.hitIterLimit || b.iterLeft() <= 0,
+		nodes: b.nodesLeft() <= 0,
+	}) {
 		return Result{}, false
 	}
 
@@ -2072,16 +2047,10 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			}
 		}
 		b.unsolvedMinBound = rootNodeMin
-		switch {
-		case !leafOK && (leafRes.Status == StatusTimeLimit || b.timeExpired()):
-			b.hitTimeLimit = true
-		case !leafOK && (leafRes.Status == StatusIterationLimit || (b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter)):
-			b.hitIterLimit = true
-		case b.timeExpired():
-			b.hitTimeLimit = true
-		case b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter:
-			b.hitIterLimit = true
-		default:
+		if b.recordLimit(limitSignals{
+			time: (!leafOK && leafRes.Status == StatusTimeLimit) || b.timeExpired(),
+			iter: (!leafOK && leafRes.Status == StatusIterationLimit) || b.iterLeft() <= 0,
+		}) == StatusNotSolved {
 			b.hitLPLimitStatus = StatusNumericalError
 		}
 		return Result{}, false
@@ -2118,26 +2087,14 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		if b.opts.RelGapTol > 1.0 && b.bestPrimal != nil && b.gapClosed(b.currentGlobalBound(), b.bestObjMin, b.opts.RelGapTol) {
 			break
 		}
-		if b.opts.isSubMIP {
-			if b.bestPrimal != nil && b.nodesExplored-lastIncumbentNode >= subMIPStagnantNodeCap {
-				b.hitNodeLimit = true
-				break
-			}
-			if b.bestPrimal == nil && b.nodesExplored >= subMIPNoIncumbentNodeCap {
-				b.hitNodeLimit = true
-				break
-			}
-		}
-		if b.opts.MaxNodes > 0 && b.nodesExplored >= b.opts.MaxNodes {
-			b.hitNodeLimit = true
-			break
-		}
-		if b.timeExpired() {
-			b.hitTimeLimit = true
-			break
-		}
-		if b.iterLeft() <= 0 {
-			b.hitIterLimit = true
+		subMIPCapped := b.opts.isSubMIP &&
+			((b.bestPrimal != nil && b.nodesExplored-lastIncumbentNode >= subMIPStagnantNodeCap) ||
+				(b.bestPrimal == nil && b.nodesExplored >= subMIPNoIncumbentNodeCap))
+		if b.recordLimit(limitSignals{
+			time:  b.timeExpired(),
+			iter:  b.iterLeft() <= 0,
+			nodes: subMIPCapped || b.nodesLeft() <= 0,
+		}) != StatusNotSolved {
 			break
 		}
 		if b.opts.Workers > 1 && !b.opts.isSubMIP && b.vipr == nil {
@@ -2214,11 +2171,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		if stop != StatusNotSolved {
 			// The node was not evaluated: keep it open so its bound stays in the global bound.
 			b.pq.push(node)
-			if stop == StatusTimeLimit {
-				b.hitTimeLimit = true
-			} else {
-				b.hitIterLimit = true
-			}
+			b.recordLPStop(stop)
 			break
 		}
 		if nodeRes.Status == StatusInfeasible {
@@ -2461,19 +2414,11 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 			// Nothing can be branched on: keep the node's bound so the final status
 			// never claims an optimal proof over an unexplored region.
 			b.unsolvedMinBound = min(b.unsolvedMinBound, nodeMin)
-			switch {
-			case !leafOK && (leafRes.Status == StatusTimeLimit || b.timeExpired()):
-				b.hitTimeLimit = true
-			case !leafOK && (leafRes.Status == StatusIterationLimit || (b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter)):
-				b.hitIterLimit = true
-			case b.timeExpired():
-				b.hitTimeLimit = true
-			case b.opts.MaxIter > 0 && b.totalLPIters >= b.opts.MaxIter:
-				b.hitIterLimit = true
-			default:
-				if b.hitLPLimitStatus == StatusNotSolved {
-					b.hitLPLimitStatus = StatusNumericalError
-				}
+			if b.recordLimit(limitSignals{
+				time: (!leafOK && leafRes.Status == StatusTimeLimit) || b.timeExpired(),
+				iter: (!leafOK && leafRes.Status == StatusIterationLimit) || b.iterLeft() <= 0,
+			}) == StatusNotSolved && b.hitLPLimitStatus == StatusNotSolved {
+				b.hitLPLimitStatus = StatusNumericalError
 			}
 			if b.hitTimeLimit || b.hitIterLimit {
 				break
@@ -2513,6 +2458,8 @@ const (
 )
 
 type parCoordinator struct {
+	searchLimits
+
 	b              *babEngine
 	baseLB         []float64
 	baseUB         []float64
@@ -2535,9 +2482,6 @@ type parCoordinator struct {
 	nodesExplored    int
 	unsolvedMinBound float64
 	prunedMinBound   float64
-	hitTimeLimit     bool
-	hitIterLimit     bool
-	hitNodeLimit     bool
 	hitLPLimitStatus Status
 
 	bestObjBits  atomic.Uint64
@@ -2661,11 +2605,7 @@ func (c *parCoordinator) abortOnLimit(workerID int, node *searchNode, stop Statu
 		c.pq.push(node)
 	}
 	c.activeBounds[workerID] = math.Inf(1)
-	if stop == StatusTimeLimit {
-		c.hitTimeLimit = true
-	} else {
-		c.hitIterLimit = true
-	}
+	c.recordLPStop(stop)
 	c.stopAll.Store(true)
 	c.cond.Broadcast()
 	c.mu.Unlock()
@@ -2708,23 +2648,12 @@ func (c *parCoordinator) nextNode(
 			c.cond.Broadcast()
 			return nil, false
 		}
-		if c.b.opts.MaxNodes > 0 && c.nodesExplored >= c.b.opts.MaxNodes {
+		if c.recordLimit(limitSignals{
+			time:  c.b.timeExpired(),
+			iter:  c.iterLeft(0) <= 0,
+			nodes: c.b.opts.MaxNodes > 0 && c.nodesExplored >= c.b.opts.MaxNodes,
+		}) != StatusNotSolved {
 			parkPlunge()
-			c.hitNodeLimit = true
-			c.stopAll.Store(true)
-			c.cond.Broadcast()
-			return nil, false
-		}
-		if c.b.timeExpired() {
-			parkPlunge()
-			c.hitTimeLimit = true
-			c.stopAll.Store(true)
-			c.cond.Broadcast()
-			return nil, false
-		}
-		if c.iterLeft(0) <= 0 {
-			parkPlunge()
-			c.hitIterLimit = true
 			c.stopAll.Store(true)
 			c.cond.Broadcast()
 			return nil, false
@@ -3298,9 +3227,7 @@ func (b *babEngine) exploreTreeParallel(req *parallelTreeReq) (Result, bool) {
 		nodesExplored:    b.nodesExplored,
 		unsolvedMinBound: b.unsolvedMinBound,
 		prunedMinBound:   b.prunedMinBound,
-		hitTimeLimit:     b.hitTimeLimit,
-		hitIterLimit:     b.hitIterLimit,
-		hitNodeLimit:     b.hitNodeLimit,
+		searchLimits:     b.searchLimits,
 		hitLPLimitStatus: b.hitLPLimitStatus,
 	}
 	for i := range coord.activeBounds {
@@ -3376,9 +3303,7 @@ func (b *babEngine) exploreTreeParallel(req *parallelTreeReq) (Result, bool) {
 	b.bestPrimal = coord.bestPrimal
 	b.unsolvedMinBound = coord.unsolvedMinBound
 	b.prunedMinBound = coord.prunedMinBound
-	b.hitTimeLimit = coord.hitTimeLimit
-	b.hitIterLimit = coord.hitIterLimit
-	b.hitNodeLimit = coord.hitNodeLimit
+	b.searchLimits = coord.searchLimits
 	b.hitLPLimitStatus = coord.hitLPLimitStatus
 	return Result{}, false
 }
@@ -3442,6 +3367,45 @@ func propagateFromCols(p *CompiledProblem, lb, ub []float64, startCols []int, qu
 	}
 	*queue = q[:0]
 	return true
+}
+
+// searchLimits records which limits ended a search. The sequential engine and the parallel
+// coordinator each hold one, and recordLimit is the only code that raises its flags.
+type searchLimits struct {
+	hitTimeLimit bool
+	hitIterLimit bool
+	hitNodeLimit bool
+}
+
+// limitSignals holds the limits that one check of the search saw trip. Each check tests only the
+// limits that matter at its point of the search.
+type limitSignals struct {
+	time, iter, nodes bool
+}
+
+// recordLimit decides which tripped limit in seen ends the search, records it, and returns its
+// status, or StatusNotSolved when none tripped. It prefers time to LP iterations and iterations
+// to nodes, the order in which limitStatus reports them, so a search that trips several limits at
+// once reports the same one wherever it notices them.
+func (l *searchLimits) recordLimit(seen limitSignals) Status {
+	switch {
+	case seen.time:
+		l.hitTimeLimit = true
+		return StatusTimeLimit
+	case seen.iter:
+		l.hitIterLimit = true
+		return StatusIterationLimit
+	case seen.nodes:
+		l.hitNodeLimit = true
+		return StatusNodeLimit
+	}
+	return StatusNotSolved
+}
+
+// recordLPStop records the limit behind stop, the status of an LP solve that a limit cut short:
+// the time limit for StatusTimeLimit and the LP iteration limit for any other status.
+func (l *searchLimits) recordLPStop(stop Status) {
+	l.recordLimit(limitSignals{time: stop == StatusTimeLimit, iter: stop != StatusTimeLimit})
 }
 
 func (b *babEngine) limitStatus() Status {

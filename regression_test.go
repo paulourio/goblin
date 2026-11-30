@@ -3373,3 +3373,37 @@ func TestPhase1ResumesWhenPhase2CannotStep(t *testing.T) {
 		}
 	}
 }
+
+// TestNodeAndIterationLimitsTripTogether checks which limit the branch-and-bound engine reports
+// when the node limit and the LP iteration limit trip at the same check. Each node limit n runs
+// once alone and once more with the LP iteration limit set to the iterations that run used, so
+// both limits are spent when the node loop next tests them. Heuristics, cuts, and combinatorial
+// search are off, so that no other check spends or tests the iteration budget first. Where the
+// second run explores the same n nodes in the same iterations, it must report the iteration
+// limit, which the engine ranks above the node limit.
+func TestNodeAndIterationLimitsTripTogether(t *testing.T) {
+	t.Parallel()
+	p := corpusLookup(t)["t1_knapsack_12"].Compile()
+	solve := func(limits ...gb.Option) gb.Result {
+		opts := []gb.Option{gb.WithWorkers(1), gb.WithHeuristics(false), gb.WithCuts(false), gb.WithCombinatorialSearch(false)}
+		return mustSolveCompiled(t, p, append(opts, limits...)...)
+	}
+	ties := 0
+	for n := 1; n <= 12; n++ {
+		alone := solve(gb.WithMaxNodes(n))
+		if alone.Status != gb.StatusNodeLimit {
+			continue
+		}
+		both := solve(gb.WithMaxNodes(n), gb.WithMaxIter(alone.Iterations))
+		if both.Nodes != n || both.Iterations != alone.Iterations {
+			continue
+		}
+		ties++
+		if both.Status != gb.StatusIterationLimit {
+			t.Errorf("MaxNodes %d, MaxIter %d: status %v, want %v", n, alone.Iterations, both.Status, gb.StatusIterationLimit)
+		}
+	}
+	if ties < 2 {
+		t.Fatalf("the limits tripped together for %d node limits, want at least 2", ties)
+	}
+}

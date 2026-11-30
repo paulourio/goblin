@@ -9,7 +9,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | R24 | P2 | Take traced optima's objective and root bounds from the certificate | Certified B&B |
 | R25 | P2 | Certify LP optima whose float duality gap looks open | Certified LP |
 | R9 | P3 | Give tolerances that must agree one definition | Numerics |
-| R10 | P3 | Decide and record branch-and-bound limit exits in one place | Code structure |
 | R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
@@ -94,13 +93,6 @@ The solver names its tolerances by role next to the code that uses them, such as
 - **Next step**: for each tolerance fix in the bug ledger, find every check that must agree with the fixed one, and give each such group one definition, or a comment at each site that says why the values differ.
 - **Done when**: every tolerance group named in a ledger fix has one definition or a stated reason for differing.
 
-### R10. Branch-and-Bound Limit Bookkeeping
-
-The decision that records which limit stopped the search is written out at 37 sites in `bab.go`, counted as the assignments that set `hitTimeLimit`, `hitIterLimit`, or `hitNodeLimit` to true: 17 in `exploreTree`, for example at lines 1936, 2077, 2132, and 2466, and 20 more in 11 other functions, among them the cut loops, the LP re-solves, the heuristics, and `stopRootAtTimeLimit`. The sites disagree on precedence. The root check tests time, then iterations, then nodes; the node loop tests nodes, then time, then iterations; the leaf path looks at the LP status first. The helpers `iterLeft`, `nodesLeft`, and `timeExpired` exist, yet some sites repeat their tests inline, as at lines 2082 and 2131. When two limits trip together, the reported status depends on which site noticed.
-
-- **Next step**: add one function that checks the limits in a single documented order and records the result, and call it from every site while each site keeps its own control flow. The change touches the branch-and-bound engine, so it needs the appendix procedure.
-- **Done when**: a single function in `bab.go` decides and records limit exits for both the sequential engine and the parallel coordinator.
-
 ### R12. Guarantees in the Formal Guide as Tables
 
 At `7992f02`, `docs/formal-verification.md` has a median sentence length of 29 words, 24 sentences over 60 words, and a longest sentence of 147 words, counting each code span as one word; `docs/solver-internals.md` has a median of 27. Length did not hide the overclaims corrected in `453082f` and `7b6ef73`, though: they sat in sentences of 21 to 58 words. A claim shows that it outruns its proof only when it stands next to the exact statement of that proof, which a table row with theorem and assumption columns forces.
@@ -138,7 +130,7 @@ The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three
 
 ### R21. Record-Only Certificate Branches in `exploreTree`
 
-The search loop in `exploreTree` (`bab.go:1824`) checks `b.vipr` against nil 19 times, weaving certificate recording into the general search. Some branches only record a step for the VIPR certificate. Others change the search, such as turning off parallel workers and the unbounded-column tightening under tracing.
+The search loop in `exploreTree` (`bab.go:1805`) checks `b.vipr` against nil 19 times, weaving certificate recording into the general search. Some branches only record a step for the VIPR certificate. Others change the search, such as turning off parallel workers and the unbounded-column tightening under tracing.
 
 - **Next step**: let a nil recorder accept the record-only calls so the loop reads without those branches, and keep each branch that changes the search with a comment that says why. This entry is optional, and it touches the hot loop, so it needs the appendix procedure.
 - **Done when**: every remaining `b.vipr` check in `exploreTree` changes the search.
@@ -147,8 +139,8 @@ The search loop in `exploreTree` (`bab.go:1824`) checks `b.vipr` against nil 19 
 
 Review rejected the following changes. Reopen one only with new evidence.
 
-- **Splitting `exploreTree` by phase**: the function already delegates to helpers with request structs, such as `selectBranchVar`, `createChildNodesWithOrbit`, `solveNodeLP`, and `shouldPruneNode`. Cutting the remaining loop by execution order would be temporal decomposition; R10 and R21 target its real costs.
-- **Line-count limits such as `funlen`**: length alone does not make a function hard to read, so R10, R19, and R21 target the entanglement instead.
+- **Splitting `exploreTree` by phase**: the function already delegates to helpers with request structs, such as `selectBranchVar`, `createChildNodesWithOrbit`, `solveNodeLP`, and `shouldPruneNode`. Cutting the remaining loop by execution order would be temporal decomposition; its real costs were the scattered limit exits, which `recordLimit` now decides, and the record-only branches that R21 targets.
+- **Line-count limits such as `funlen`**: length alone does not make a function hard to read, so R19 and R21 target the entanglement instead.
 - **Restructuring the simplex loops and LU kernels**: they run on the hottest paths under the codegen invariants in `AGENTS.md`, and their length follows from the algorithms.
 - **Editing `hasPotentialCancellation`**: Track 5 proves properties of its compiled ARM64 code (`assign/solver.go:658`), so any edit forces re-extraction.
 - **Merging `solveDP` and `certifyDP`**: the two share control flow over different arithmetic, and a generic layer over float and exact dyadic arithmetic would be shallow and slow the float path. The reference DP and the Lean checker stay independent by design.
