@@ -1,8 +1,11 @@
 package goblin
 
 import (
+	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"math/big"
+	"strings"
 	"testing"
 )
 
@@ -632,5 +635,57 @@ func TestDecodeVIPRVecTermsContract(t *testing.T) {
 		if _, _, ok := decodeVIPRVec(tc.n, viprRawJSON(tc.raw)); ok {
 			t.Fatalf("%s: decodeVIPRVec(%d, %s) accepted", tc.name, tc.n, tc.raw)
 		}
+	}
+}
+
+// TestVIPRJSONObjectDuplicateKeysMatchJSONText checks the duplicate-key check of both object
+// scanners against encoding/json/jsontext, which rejects a repeated member name by default. The
+// objects hold 1 to 40 keys and repeat a key among the first viprSmallObjectKeys keys, which the
+// scanners compare linearly, at the next key, where they move the keys into a map, and past it.
+func TestVIPRJSONObjectDuplicateKeysMatchJSONText(t *testing.T) {
+	t.Parallel()
+	build := func(n, dupAt, dupOf int) string {
+		var sb strings.Builder
+		sb.WriteByte('{')
+		for i := range n {
+			if i > 0 {
+				sb.WriteByte(',')
+			}
+			k := i
+			if i == dupAt {
+				k = dupOf
+			}
+			fmt.Fprintf(&sb, `"k%d":%d`, k, i)
+		}
+		sb.WriteByte('}')
+		return sb.String()
+	}
+	cases, rejected := 0, 0
+	for _, n := range []int{1, 2, 3, 4, 15, 16, 17, 18, 40} {
+		for dupAt := -1; dupAt < n; dupAt++ {
+			dupOfs := []int{0, dupAt - 1}
+			if dupAt <= 0 {
+				dupOfs = []int{-1}
+			}
+			for _, dupOf := range dupOfs {
+				obj := build(n, dupAt, dupOf)
+				want := jsontext.Value(obj).IsValid()
+				for _, raw := range []string{obj, "[" + obj + "]"} {
+					if _, got := trimVIPRJSON(viprRawJSON(raw)); got != want {
+						t.Fatalf("trimVIPRJSON(%s) = %v, jsontext %v", raw, got, want)
+					}
+				}
+				if got := viprScanObject(viprRawJSON(obj), func(string, viprRawJSON) bool { return true }); got != want {
+					t.Fatalf("viprScanObject(%s) = %v, jsontext %v", obj, got, want)
+				}
+				cases++
+				if !want {
+					rejected++
+				}
+			}
+		}
+	}
+	if cases < 200 || rejected < 100 {
+		t.Fatalf("weak coverage: %d objects, %d with a repeated key", cases, rejected)
 	}
 }
