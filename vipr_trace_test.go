@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -2763,22 +2764,26 @@ func TestVIPRPresolveReplayStopsInsideSymmetryStep(t *testing.T) {
 }
 
 // TestVIPRBaseCertStopsBetweenRows guards the stoppable base-certificate builder that finalize
-// uses: it gives up once stop fires and builds the full certificate when stop never fires.
+// uses: it asks stop once before each row and gives up at the first true answer, and when stop
+// never fires it builds the certificate that buildBaseCert builds.
 func TestVIPRBaseCertStopsBetweenRows(t *testing.T) {
 	p, _ := symBreakPresolveCertForTest(t)
 	rp, ok := buildVIPRRatProblem(p)
 	if !ok || rp.m < 2 {
 		t.Fatalf("buildVIPRRatProblem: ok=%v m=%d", ok, rp.m)
 	}
+	for k := 1; k <= rp.m; k++ {
+		calls := 0
+		if _, ok := rp.buildBaseCertStop(viprModeOptimal, func() bool { calls++; return calls == k }); ok || calls != k {
+			t.Fatalf("stop firing at check %d: ok=%v after %d checks, want a stop after exactly %d", k, ok, calls, k)
+		}
+	}
 	calls := 0
-	if _, ok := rp.buildBaseCertStop(viprModeOptimal, func() bool { calls++; return calls > 1 }); ok {
-		t.Fatal("buildBaseCertStop finished although stop fired before the second row")
+	full, ok := rp.buildBaseCertStop(viprModeOptimal, func() bool { calls++; return false })
+	if !ok || calls != rp.m || len(full.BaseRows) != rp.m {
+		t.Fatalf("buildBaseCertStop without a stop: ok=%v after %d checks, %d rows, want %d of each", ok, calls, len(full.BaseRows), rp.m)
 	}
-	full, ok := rp.buildBaseCertStop(viprModeOptimal, func() bool { return false })
-	if !ok || len(full.BaseRows) != rp.m {
-		t.Fatalf("buildBaseCertStop without a stop: ok=%v rows=%d, want %d", ok, len(full.BaseRows), rp.m)
-	}
-	if want := rp.buildBaseCert(viprModeOptimal); len(want.BaseRows) != len(full.BaseRows) || want.N != full.N {
-		t.Fatal("buildBaseCert and buildBaseCertStop disagree")
+	if want := rp.buildBaseCert(viprModeOptimal); !reflect.DeepEqual(want, full) {
+		t.Fatal("buildBaseCertStop with a stop that never fires differs from buildBaseCert")
 	}
 }
