@@ -468,7 +468,7 @@ func presolveWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Ti
 			if s.extreme || s.maxInfCount > 0 {
 				continue
 			}
-			binTol := max(presolveFeasTol*min(1.0, s.domainMaxAbs()), presolveRelScaleTol*max(math.Abs(r.rhs), s.l1Max))
+			binTol := s.infeasTol(max(math.Abs(r.rhs), s.l1Max))
 			surplusLo := -s.deficitHi
 			surplusHi := -s.deficitLo
 			if surplusLo > binTol {
@@ -498,7 +498,7 @@ func presolveWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Ti
 							if s.extreme || s.maxInfCount > 0 {
 								break
 							}
-							binTol = max(presolveFeasTol*min(1.0, s.domainMaxAbs()), presolveRelScaleTol*max(math.Abs(r.rhs), s.l1Max))
+							binTol = s.infeasTol(max(math.Abs(r.rhs), s.l1Max))
 							surplusLo = -s.deficitHi
 							surplusHi = -s.deficitLo
 							if surplusLo <= binTol {
@@ -518,7 +518,7 @@ func presolveWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Ti
 							if s.extreme || s.maxInfCount > 0 {
 								break
 							}
-							binTol = max(presolveFeasTol*min(1.0, s.domainMaxAbs()), presolveRelScaleTol*max(math.Abs(r.rhs), s.l1Max))
+							binTol = s.infeasTol(max(math.Abs(r.rhs), s.l1Max))
 							surplusLo = -s.deficitHi
 							surplusHi = -s.deficitLo
 							if surplusLo <= binTol {
@@ -556,6 +556,10 @@ func buildCompiledDirect(orig *CompiledProblem, rows []presolveWorkRow, lb, ub [
 	return red, droppedEmpty, infeas
 }
 
+// emptyRowInfeasible reports whether a row whose terms are all fixed is violated. Presolve drops
+// the row whenever it reports false, so it judges the residual by primalTol, the tolerance that
+// the simplex would hold the row to had presolve kept it, and not by the looser
+// rowActivitySummary.infeasTol, which only has to catch rows that no point of the domain meets.
 func emptyRowInfeasible(sense ConstraintSense, rhs, rowMaxA, fixedL1 float64) bool {
 	emptyTol := 0.0
 	if rowMaxA > 0 || fixedL1 > 0 {
@@ -1249,8 +1253,7 @@ func runActivityTightening(
 			}
 
 			rowActScale := max(math.Abs(r.rhs), max(s.l1Min, s.l1Max))
-			domScale := min(1.0, s.domainMaxAbs())
-			rowFeasTol := max(presolveFeasTol*domScale, presolveRelScaleTol*rowActScale)
+			rowFeasTol := s.infeasTol(rowActScale)
 
 			if hasUpper && s.minInfCount == 0 && s.slackHi < -rowFeasTol {
 				return tightened, removedRows, true, false
@@ -1298,8 +1301,7 @@ func runActivityTightening(
 					continue
 				}
 				rowActScale = max(math.Abs(r.rhs), s.l1Max)
-				domScale = min(1.0, s.domainMaxAbs())
-				rowFeasTol = max(presolveFeasTol*domScale, presolveRelScaleTol*rowActScale)
+				rowFeasTol = s.infeasTol(rowActScale)
 				if s.maxInfCount == 0 && s.deficitLo > rowFeasTol {
 					return tightened, removedRows, true, false
 				}
@@ -1353,6 +1355,15 @@ type rowActivitySummary struct {
 	useWideSlack         bool
 	useWideDeficit       bool
 	extreme              bool
+}
+
+// infeasTol is the shortfall past which no point of the domain satisfies a row with this
+// summary: presolveFeasTol, scaled down by domainMaxAbs when it is below 1 so that it never
+// dwarfs the row's coefficients, and at least presolveRelScaleTol times actScale, the magnitude
+// of the row's activity. MIP presolve, LP presolve, binary strengthening, and node propagation
+// decide row infeasibility with it.
+func (s *rowActivitySummary) infeasTol(actScale float64) float64 {
+	return max(presolveFeasTol*min(1.0, s.domainMaxAbs()), presolveRelScaleTol*actScale)
 }
 
 func (s *rowActivitySummary) domainMaxAbs() float64 {
@@ -3951,8 +3962,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 				early := evalRowActivitySummaryInto(&s, r.cols, r.vals, lb, ub, r.rhs, true, true, true)
 				if !early && !s.extreme {
 					rowActScale := max(math.Abs(r.rhs), max(max(s.l1Min, s.l1Max), rowFixedL1[i]))
-					domScale := min(1.0, s.domainMaxAbs())
-					infeasTol := max(presolveFeasTol*domScale, presolveRelScaleTol*rowActScale)
+					infeasTol := s.infeasTol(rowActScale)
 					redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
 					if s.minInfCount == 0 && s.slackHi < -infeasTol {
 						return LPPresolveResult{Infeasible: true}
@@ -3970,8 +3980,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 				early := evalRowActivitySummaryInto(&s, r.cols, r.vals, lb, ub, r.rhs, true, true, true)
 				if !early && !s.extreme {
 					rowActScale := max(math.Abs(r.rhs), max(max(s.l1Min, s.l1Max), rowFixedL1[i]))
-					domScale := min(1.0, s.domainMaxAbs())
-					infeasTol := max(presolveFeasTol*domScale, presolveRelScaleTol*rowActScale)
+					infeasTol := s.infeasTol(rowActScale)
 					redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
 					if s.maxInfCount == 0 && s.deficitLo > infeasTol {
 						return LPPresolveResult{Infeasible: true}

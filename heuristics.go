@@ -176,8 +176,7 @@ func propagateRow(p *CompiledProblem, i int, lb, ub []float64, pushCol func(col 
 
 	rowScale := max(1.0, max(sum.l1Min, sum.l1Max))
 	rowFeasTol := max(intFeasTol, presolveRelScaleTol*rowScale)
-	domScale := min(1.0, sum.domainMaxAbs())
-	infeasTol := max(intFeasTol*domScale, presolveRelScaleTol*max(sum.l1Min, sum.l1Max))
+	infeasTol := sum.infeasTol(max(sum.l1Min, sum.l1Max))
 
 	if hasUB && sum.minInfCount == 0 && sum.slackHi < -infeasTol {
 		return false, false
@@ -205,8 +204,7 @@ func propagateRow(p *CompiledProblem, i int, lb, ub []float64, pushCol func(col 
 		}
 		rowScale = max(1.0, sum.l1Max)
 		rowFeasTol = max(intFeasTol, presolveRelScaleTol*rowScale)
-		domScale = min(1.0, sum.domainMaxAbs())
-		infeasTol = max(intFeasTol*domScale, presolveRelScaleTol*sum.l1Max)
+		infeasTol = sum.infeasTol(sum.l1Max)
 		if sum.maxInfCount == 0 && sum.deficitLo > infeasTol {
 			return false, false
 		}
