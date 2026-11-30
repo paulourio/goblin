@@ -1943,10 +1943,10 @@ func TestPrimalUnboundedSubTolZeroNoise(t *testing.T) {
 	}
 }
 
-// TestPrimalStepBlocksSubTolFiniteFlip verifies that cross-ratio ill-conditioned 2x2 LPs
+// TestFormalPrimalStepBlocksSubTolFiniteFlip verifies that cross-ratio ill-conditioned 2x2 LPs
 // (where off-diagonal/diagonal ratio drops below pivotTol) solve cleanly to Optimal or
 // Infeasible with exact duals and VIPR certificates rather than StatusNumericalError.
-func TestPrimalStepBlocksSubTolFiniteFlip(t *testing.T) {
+func TestFormalPrimalStepBlocksSubTolFiniteFlip(t *testing.T) {
 	t.Parallel()
 
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
@@ -2034,11 +2034,11 @@ func TestPrimalStepBlocksSubTolFiniteFlip(t *testing.T) {
 	})
 }
 
-// TestDualCancellationPricingAndCertification verifies that extreme dual
+// TestFormalDualCancellationPricingAndCertification verifies that extreme dual
 // cancellation (2e11 vs -2e11 rows) neither cycles primal pricing against
 // compensated phase-2 pricing nor falsely certifies a suboptimal basis in dual
 // residual checks.
-func TestDualCancellationPricingAndCertification(t *testing.T) {
+func TestFormalDualCancellationPricingAndCertification(t *testing.T) {
 	t.Parallel()
 
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
@@ -2108,10 +2108,10 @@ func TestDualCancellationPricingAndCertification(t *testing.T) {
 	}
 }
 
-// TestSlackDualSignViolationLargeRowSpan verifies that a wrong-sign dual on a
+// TestFormalSlackDualSignViolationLargeRowSpan verifies that a wrong-sign dual on a
 // large-span inequality slack neither passes warm-start dual feasibility checks
 // nor is masked by global dual scaling noise in optimality certification.
-func TestSlackDualSignViolationLargeRowSpan(t *testing.T) {
+func TestFormalSlackDualSignViolationLargeRowSpan(t *testing.T) {
 	t.Parallel()
 
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
@@ -2250,9 +2250,9 @@ func TestPolishIncumbentTightSkipTol(t *testing.T) {
 	}
 }
 
-// TestVIPRNodeFarkasAfterStrippedFixedSubLP verifies that an infeasible fixed-variable B&B node
+// TestFormalVIPRNodeFarkasAfterStrippedFixedSubLP verifies that an infeasible fixed-variable B&B node
 // resolved via solveStrippedFixedSubLP still yields a complete VIPR Farkas certificate.
-func TestVIPRNodeFarkasAfterStrippedFixedSubLP(t *testing.T) {
+func TestFormalVIPRNodeFarkasAfterStrippedFixedSubLP(t *testing.T) {
 	t.Parallel()
 
 	m := NewModel("vipr_stripped_farkas", Minimize)
@@ -2342,10 +2342,10 @@ func TestRootPruneMatchesIsGapClosedBoundary(t *testing.T) {
 	}
 }
 
-// TestPolishIncumbentRepairsContinuousULPOvershoot verifies that nearest-float64 LP
+// TestFormalPolishIncumbentRepairsContinuousULPOvershoot verifies that nearest-float64 LP
 // rounding on a large-coefficient inequality constraint is nudged by ULP repair into
 // an exact-feasible incumbent rather than triggering leaf StatusNumericalError.
-func TestPolishIncumbentRepairsContinuousULPOvershoot(t *testing.T) {
+func TestFormalPolishIncumbentRepairsContinuousULPOvershoot(t *testing.T) {
 	t.Parallel()
 
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"

@@ -123,7 +123,7 @@ func generateFuzzMatrix(rng *rand.Rand, family int) (rows, cols int, cost []floa
 	return rows, cols, cost, sense
 }
 
-func TestRandomFuzzAssignment(t *testing.T) {
+func TestFormalRandomFuzzAssignment(t *testing.T) {
 	rng := rand.New(rand.NewPCG(20261023, 9918273))
 	const numInstances = 420
 
@@ -460,7 +460,7 @@ func exactInt64Hungarian(rows, cols int, cost []int64, forbid []bool) (int64, bo
 	return total, true
 }
 
-func TestExactIntegerHungarianParity(t *testing.T) {
+func TestFormalExactIntegerHungarianParity(t *testing.T) {
 	rng := rand.New(rand.NewPCG(777111, 222333))
 	for trial := range 80 {
 		n := 25 + rng.IntN(45)

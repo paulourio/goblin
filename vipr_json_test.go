@@ -112,7 +112,7 @@ func TestVIPRLinConCorruptedCoeffsRepro(t *testing.T) {
 	}
 }
 
-func TestVIPRJSONParserParityWithLean(t *testing.T) {
+func TestFormalVIPRJSONParserParityWithLean(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {

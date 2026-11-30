@@ -34,7 +34,7 @@ func buildDD47Model() *Model {
 	return m
 }
 
-func TestVIPRFixedLeafDD47Regression(t *testing.T) {
+func TestFormalVIPRFixedLeafDD47Regression(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	m := buildDD47Model()
@@ -226,7 +226,7 @@ func TestVIPRFixedLeafExtractNodeElasticPhase1FarkasDD47(t *testing.T) {
 	}
 }
 
-func TestVIPRFixedLeafExactFeasibleContinuousPolish(t *testing.T) {
+func TestFormalVIPRFixedLeafExactFeasibleContinuousPolish(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
@@ -300,7 +300,7 @@ func TestVIPRFixedLeafExactFeasibleContinuousPolish(t *testing.T) {
 	}
 }
 
-func TestVIPRFixedLeafMinimizeShiftAndNonSingletonInt(t *testing.T) {
+func TestFormalVIPRFixedLeafMinimizeShiftAndNonSingletonInt(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 

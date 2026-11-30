@@ -40,7 +40,7 @@ func randomDyadicLP(rows, cols int, seed uint64) *gb.Model {
 }
 
 // BenchmarkCertifiedLP times certified LP solves: the LPs of
-// TestCertifiedLPExactOutcomesBehindFloatRounding, whose outcome float64 rounding hides, and two
+// TestFormalCertifiedLPExactOutcomesBehindFloatRounding, whose outcome float64 rounding hides, and two
 // generated LPs. The certified metric reports whether certification succeeded.
 func BenchmarkCertifiedLP(b *testing.B) {
 	cases := []struct {

@@ -390,7 +390,7 @@ func killOneIdleWorkerForTest(exeName string) bool {
 	}
 }
 
-func TestOraclePoolOfflineHelpers(t *testing.T) {
+func TestFormalOraclePoolOfflineHelpers(t *testing.T) {
 	t.Parallel()
 
 	if !formalFuzzEnabled() && oracleSpawnCount.Load() != 0 {
@@ -541,7 +541,7 @@ func TestFormalVIPRBoundMode(t *testing.T) {
 	}
 }
 
-func TestOraclePoolConcurrentAndBatchAllCLIs(t *testing.T) {
+func TestFormalOraclePoolConcurrentAndBatchAllCLIs(t *testing.T) {
 	t.Parallel()
 	requireFormalEnv(t)
 

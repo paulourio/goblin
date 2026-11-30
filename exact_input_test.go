@@ -271,7 +271,7 @@ func TestExactRatDeferredErrorsAndOverflow(t *testing.T) {
 	}
 }
 
-func TestExactDecimalEquationCertificationQ10(t *testing.T) {
+func TestFormalExactDecimalEquationCertificationQ10(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
@@ -544,7 +544,7 @@ func TestExactDecimalEquationCertificationQ10(t *testing.T) {
 	}
 }
 
-func TestExactIntegerBoundTighteningAndVIPR(t *testing.T) {
+func TestFormalExactIntegerBoundTighteningAndVIPR(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	appliedCert := gb.ApplyOptions(gb.WithCertified(true))
@@ -613,7 +613,7 @@ func TestExactIntegerBoundTighteningAndVIPR(t *testing.T) {
 	}
 }
 
-func TestExactPuLPJSONFlugplCertifiedAndFormalVIPR(t *testing.T) {
+func TestFormalExactPuLPJSONFlugplCertifiedAndFormalVIPR(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	appliedCert := gb.ApplyOptions(gb.WithCertified(true))
@@ -775,11 +775,11 @@ func TestExactBasisSolutionAfterSetStructuralBoundsRegression(t *testing.T) {
 	}
 }
 
-// TestCertifiedLPExactOutcomesBehindFloatRounding locks certified LP outcomes that float64
+// TestFormalCertifiedLPExactOutcomesBehindFloatRounding locks certified LP outcomes that float64
 // rounding hides: equalities that hold only after rounding are infeasible over Q and must be
 // certified by an exact Farkas ray, and equalities that force a non-dyadic vertex need an
 // exactly polished basis. Each case once failed closed with ErrCertificationFailed.
-func TestCertifiedLPExactOutcomesBehindFloatRounding(t *testing.T) {
+func TestFormalCertifiedLPExactOutcomesBehindFloatRounding(t *testing.T) {
 	t.Parallel()
 
 	twoThirds := big.NewRat(2, 3)

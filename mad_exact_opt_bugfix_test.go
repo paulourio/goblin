@@ -38,7 +38,7 @@ func verifyRootLPBothModes(t *testing.T, tag string, p *gb.CompiledProblem, want
 	}
 }
 
-func TestExactOptMADRegression96(t *testing.T) {
+func TestFormalExactOptMADRegression96(t *testing.T) {
 	t.Parallel()
 	seeds := []struct {
 		id       string
@@ -95,7 +95,7 @@ func TestExactOptMADRegression96(t *testing.T) {
 	}
 }
 
-func TestAdvMADRegression103(t *testing.T) {
+func TestFormalAdvMADRegression103(t *testing.T) {
 	t.Parallel()
 	seeds := []struct {
 		id         string
@@ -245,9 +245,9 @@ func TestDualResidualConnectedComponentRegression(t *testing.T) {
 	})
 }
 
-// TestStruct62c646Phase1Regression covers seed 62c646cb3f1af6db from FuzzStructLPAndMILP,
+// TestFormalStruct62c646Phase1Regression covers seed 62c646cb3f1af6db from FuzzStructLPAndMILP,
 // where phase-1 simplex must accept sub-1e-7 reduced costs and sub-pivotTol exact FTRAN blockers.
-func TestStruct62c646Phase1Regression(t *testing.T) {
+func TestFormalStruct62c646Phase1Regression(t *testing.T) {
 	t.Parallel()
 
 	m := gb.NewModel("struct_62c646cb3f1af6db", gb.Minimize)

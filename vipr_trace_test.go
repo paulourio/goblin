@@ -261,7 +261,7 @@ func TestVIPRTraceNilAndParity(t *testing.T) {
 	}
 }
 
-func TestVIPRTraceGCDInfeasible(t *testing.T) {
+func TestFormalVIPRTraceGCDInfeasible(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -309,7 +309,7 @@ func TestVIPRTraceGCDInfeasible(t *testing.T) {
 	}
 }
 
-func TestVIPRTraceLPAndMultiNodeInfeasible(t *testing.T) {
+func TestFormalVIPRTraceLPAndMultiNodeInfeasible(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -375,7 +375,7 @@ func TestVIPRTraceLPAndMultiNodeInfeasible(t *testing.T) {
 	}
 }
 
-func TestVIPRTraceRootAndMultiNodeOptimal(t *testing.T) {
+func TestFormalVIPRTraceRootAndMultiNodeOptimal(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -456,7 +456,7 @@ func TestVIPRTraceRootAndMultiNodeOptimal(t *testing.T) {
 	}
 }
 
-func TestVIPRTraceEarlyNodeLimitBound(t *testing.T) {
+func TestFormalVIPRTraceEarlyNodeLimitBound(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -657,7 +657,7 @@ func TestFormalExportHelpers(t *testing.T) {
 	})
 }
 
-func TestVIPRTraceEdgeCasesAndRandomizedSweep(t *testing.T) {
+func TestFormalVIPRTraceEdgeCasesAndRandomizedSweep(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 
@@ -802,7 +802,7 @@ func TestVIPRTraceEdgeCasesAndRandomizedSweep(t *testing.T) {
 	}
 }
 
-func TestVIPRTraceRootCutsVUBAndCover(t *testing.T) {
+func TestFormalVIPRTraceRootCutsVUBAndCover(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -979,7 +979,7 @@ func TestVIPRTraceRootCutsVUBAndCover(t *testing.T) {
 	})
 }
 
-func TestVIPRTraceInTreeCutsAndPurge(t *testing.T) {
+func TestFormalVIPRTraceInTreeCutsAndPurge(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -1178,7 +1178,7 @@ func TestVIPRTraceInTreeCutsAndPurge(t *testing.T) {
 	})
 }
 
-func TestVIPRTraceReducedCostFixingAndUnboundedInt(t *testing.T) {
+func TestFormalVIPRTraceReducedCostFixingAndUnboundedInt(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -1353,7 +1353,7 @@ func TestVIPRTraceReducedCostFixingAndUnboundedInt(t *testing.T) {
 	})
 }
 
-func TestVIPRTraceRaisedCapsAndLargeSplitBounds(t *testing.T) {
+func TestFormalVIPRTraceRaisedCapsAndLargeSplitBounds(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -1565,7 +1565,7 @@ func buildSymmetricColoringMIP(numColors int) *Model {
 	return m
 }
 
-func TestVIPRTraceOrbitalSymmetryBranching(t *testing.T) {
+func TestFormalVIPRTraceOrbitalSymmetryBranching(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -1896,7 +1896,7 @@ func TestVIPRTraceOrbitalSymmetryBranching(t *testing.T) {
 	})
 }
 
-func TestVIPRTracePresolveEnvelopeEndToEnd(t *testing.T) {
+func TestFormalVIPRTracePresolveEnvelopeEndToEnd(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -2166,7 +2166,7 @@ func TestVIPRTracePresolveEnvelopeEndToEnd(t *testing.T) {
 	})
 }
 
-func TestVIPRTraceOrbitAndPresolveNegativeControls(t *testing.T) {
+func TestFormalVIPRTraceOrbitAndPresolveNegativeControls(t *testing.T) {
 	t.Parallel()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
 	var viprExe string
@@ -2439,7 +2439,7 @@ func TestVIPRTraceOrbitAndPresolveNegativeControls(t *testing.T) {
 	})
 }
 
-func TestVIPRTraceTinyScaledKnapsackAndStrictBounds(t *testing.T) {
+func TestFormalVIPRTraceTinyScaledKnapsackAndStrictBounds(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
@@ -2516,7 +2516,7 @@ func TestVIPRTraceTinyScaledKnapsackAndStrictBounds(t *testing.T) {
 	}
 }
 
-func TestVIPRTraceExactOrigIntTighteningAndFinding3(t *testing.T) {
+func TestFormalVIPRTraceExactOrigIntTighteningAndFinding3(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	formalOn := os.Getenv("GOBLIN_FORMAL") == "1"
