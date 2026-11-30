@@ -39,10 +39,8 @@ func certifiedSolveStop(ctx context.Context, opt Options, start time.Time) exact
 // returns StatusTimeLimit with the trivial dual bound, plus the search incumbent and its
 // objective when the incumbent verifies exactly; it never uses the certificate.
 func certifiedStoppedResult(ctx context.Context, p *CompiledProblem, opt Options, res Result, backend Backend, start time.Time) (Result, error) {
-	if ctx != nil {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
-		}
+	if err := ctxErr(ctx); err != nil {
+		return Result{}, err
 	}
 	triv := trivialDualBound(p.sense)
 	out := Result{
@@ -228,8 +226,9 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 		*w = CertifiedWitness{}
 	}
 	opt.RelGapTol, opt.AbsGapTol = opt.effectiveGapTols()
-	var deadline time.Time
-	if opt.TimeLimit < 0 {
+	// A time limit that has already passed leaves no time to search: report it with the trivial
+	// bound, which finalizeCertifiedSolve checks like any other result.
+	timedOut := func() (Result, error) {
 		trivBnd := trivialDualBound(p.sense)
 		res := Result{
 			modelID:      p.modelID,
@@ -246,34 +245,22 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 		}
 		return finalizeCertifiedSolve(ctx, p, opt, optVIPRTrace(opt), wit, res, start)
 	}
+	var deadline time.Time
+	if opt.TimeLimit < 0 {
+		return timedOut()
+	}
 	if opt.TimeLimit > 0 {
 		deadline = start.Add(opt.TimeLimit)
 		if !start.Before(deadline) {
-			trivBnd := trivialDualBound(p.sense)
-			res := Result{
-				modelID:      p.modelID,
-				Backend:      opt.Backend,
-				Status:       StatusTimeLimit,
-				BestBound:    trivBnd,
-				RootLPBound:  trivBnd,
-				RootCutBound: trivBnd,
-				SolveTime:    time.Since(start),
-			}
-			var wit *lpCertWitness
-			if !p.isMIP {
-				wit = &lpCertWitness{}
-			}
-			return finalizeCertifiedSolve(ctx, p, opt, optVIPRTrace(opt), wit, res, start)
+			return timedOut()
 		}
 	}
 
 	if p.isMIP {
 		if opt.Backend == BackendCBC && !CBCAvailable() {
 			res := solveCBC(ctx, p, opt, start, deadline, done)
-			if ctx != nil {
-				if err := ctx.Err(); err != nil {
-					return Result{}, err
-				}
+			if err := ctxErr(ctx); err != nil {
+				return Result{}, err
 			}
 			return finalizeCertifiedSolve(ctx, p, opt, optVIPRTrace(opt), nil, res, start)
 		}
@@ -283,8 +270,8 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 			if combRes, handled := trySolveCombinatorialMADCertified(ctx, p, opt, start, deadline); handled {
 				return combRes, nil
 			}
-			if ctx != nil && ctx.Err() != nil {
-				return Result{}, ctx.Err()
+			if err := ctxErr(ctx); err != nil {
+				return Result{}, err
 			}
 		}
 
@@ -311,71 +298,35 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 
 		stop := exactStop{deadline: deadline, done: done}
 		res := solveCompensatedEngine(ctx, p, execOpt, opt.Backend, start, deadline, done)
-		if ctx != nil {
-			if err := ctx.Err(); err != nil {
-				return Result{}, err
-			}
+		if err := ctxErr(ctx); err != nil {
+			return Result{}, err
 		}
 
-		var mipWit *lpCertWitness
-		switch res.Status {
-		case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
-			polishMIPResultFromTrace(stop, p, trace, &res)
-		case StatusInfeasible:
-			scrubNonFiniteRootBounds(&res)
-		case StatusUnbounded:
-			scrubNonFiniteRootBounds(&res)
-			certUnb, okUnb := extractUnboundedCertificateStop(stop, p, nil, res.Values)
-			mipWit = &lpCertWitness{unbounded: certUnb, hasUnbounded: okUnb}
-		}
+		mipWit := finishMIPSearch(stop, p, trace, &res)
 
 		var verdict *certMIPVerdict
 		if execOpt.EnablePresolve && !stop.canceled() &&
-			res.Status != StatusTimeLimit && res.Status != StatusNodeLimit && res.Status != StatusIterationLimit {
+			!isLimitStatus(res.Status) {
 			cw, errV := verifyCertifiedMIPDetail(stop, p, trace, mipWit, res, opt, true)
 			verdict = &certMIPVerdict{cw: cw, err: errV}
 			if retryWithoutPresolve(errV) {
 				noPreOpt := execOpt
 				noPreOpt.EnablePresolve = false
-				canRetry := true
-				if noPreOpt.MaxIter > 0 {
-					if rem := noPreOpt.MaxIter - res.Iterations; rem > 0 {
-						noPreOpt.MaxIter = rem
-					} else {
-						canRetry = false
-					}
-				}
-				if noPreOpt.MaxNodes > 0 {
-					if remNodes := noPreOpt.MaxNodes - res.Nodes; remNodes > 0 {
-						noPreOpt.MaxNodes = remNodes
-					} else {
-						canRetry = false
-					}
-				}
-				if canRetry {
+				var iterLeft, nodesLeft bool
+				noPreOpt.MaxIter, iterLeft = remainingLimit(noPreOpt.MaxIter, res.Iterations)
+				noPreOpt.MaxNodes, nodesLeft = remainingLimit(noPreOpt.MaxNodes, res.Nodes)
+				if iterLeft && nodesLeft {
 					// The retry changes the trace and the result, so finalize checks them again.
 					verdict = nil
 					prevNodes, prevIters := res.Nodes, res.Iterations
 					trace.reset(p)
-					mipWit = nil
 					res = solveCompensatedEngine(ctx, p, noPreOpt, opt.Backend, start, deadline, done)
-					if ctx != nil {
-						if err := ctx.Err(); err != nil {
-							return Result{}, err
-						}
+					if err := ctxErr(ctx); err != nil {
+						return Result{}, err
 					}
 					res.Nodes += prevNodes
 					res.Iterations += prevIters
-					switch res.Status {
-					case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
-						polishMIPResultFromTrace(stop, p, trace, &res)
-					case StatusInfeasible:
-						scrubNonFiniteRootBounds(&res)
-					case StatusUnbounded:
-						scrubNonFiniteRootBounds(&res)
-						certUnb, okUnb := extractUnboundedCertificateStop(stop, p, nil, res.Values)
-						mipWit = &lpCertWitness{unbounded: certUnb, hasUnbounded: okUnb}
-					}
+					mipWit = finishMIPSearch(stop, p, trace, &res)
 				}
 			}
 		}
@@ -388,34 +339,26 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 	} else {
 		res = solveCompensatedEngine(ctx, p, opt, BackendGo, start, deadline, done)
 	}
-	if ctx != nil {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
-		}
+	if err := ctxErr(ctx); err != nil {
+		return Result{}, err
 	}
 
 	stop := exactStop{deadline: deadline, done: done}
 	lpWit := buildCertifiedLPWitness(stop, p, opt, &res)
-	if ctx != nil {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
-		}
+	if err := ctxErr(ctx); err != nil {
+		return Result{}, err
 	}
 	if lpWit == nil && opt.Backend != BackendCBC && opt.EnablePresolve && !stop.canceled() &&
-		res.Status != StatusTimeLimit && res.Status != StatusNodeLimit && res.Status != StatusIterationLimit {
+		!isLimitStatus(res.Status) {
 		noPreOpt := opt
 		noPreOpt.EnablePresolve = false
 		res = solveCompensatedEngine(ctx, p, noPreOpt, BackendGo, start, deadline, done)
-		if ctx != nil {
-			if err := ctx.Err(); err != nil {
-				return Result{}, err
-			}
+		if err := ctxErr(ctx); err != nil {
+			return Result{}, err
 		}
 		lpWit = buildCertifiedLPWitness(stop, p, opt, &res)
-		if ctx != nil {
-			if err := ctx.Err(); err != nil {
-				return Result{}, err
-			}
+		if err := ctxErr(ctx); err != nil {
+			return Result{}, err
 		}
 	}
 	trace := optVIPRTrace(opt)
@@ -429,6 +372,43 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 		}
 	}
 	return finalizeCertifiedSolve(ctx, p, opt, trace, lpWit, res, start)
+}
+
+// finishMIPSearch completes the result of a certified MILP search: it polishes an optimum or a
+// limit result from the trace, scrubs non-finite root bounds of an infeasible or unbounded one,
+// and returns the unbounded certificate's witness, which only an unbounded result has.
+func finishMIPSearch(stop exactStop, p *CompiledProblem, trace *VIPRTrace, res *Result) *lpCertWitness {
+	switch res.Status {
+	case StatusOptimal, StatusTimeLimit, StatusNodeLimit, StatusIterationLimit:
+		polishMIPResultFromTrace(stop, p, trace, res)
+	case StatusInfeasible:
+		scrubNonFiniteRootBounds(res)
+	case StatusUnbounded:
+		scrubNonFiniteRootBounds(res)
+		certUnb, okUnb := extractUnboundedCertificateStop(stop, p, nil, res.Values)
+		return &lpCertWitness{unbounded: certUnb, hasUnbounded: okUnb}
+	}
+	return nil
+}
+
+// remainingLimit returns what is left of limit after used units, where a nonpositive limit means
+// no limit, and reports false when a positive limit is spent.
+func remainingLimit(limit, used int) (int, bool) {
+	if limit <= 0 {
+		return limit, true
+	}
+	if rem := limit - used; rem > 0 {
+		return rem, true
+	}
+	return 0, false
+}
+
+// ctxErr returns the error of ctx, or nil for a nil ctx.
+func ctxErr(ctx context.Context) error {
+	if ctx == nil {
+		return nil
+	}
+	return ctx.Err()
 }
 
 // certMIPVerdict holds a finished check of a certified MILP result, so finalizeCertifiedSolveWith
