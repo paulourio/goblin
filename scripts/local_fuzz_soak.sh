@@ -162,7 +162,7 @@ if [[ "${LIST_TARGETS}" -eq 0 && "${FORMAL}" == "1" ]]; then
         (
             cd "${GOBLIN_ROOT}/formal"
             if command -v flock >/dev/null 2>&1; then
-                flock /tmp/goblin-formal-lake.lock lake build lp-check cuts-check rules-check vipr-check lsap-check
+                flock "${TMPDIR:-/tmp}/goblin-formal-lake.lock" lake build lp-check cuts-check rules-check vipr-check lsap-check
             else
                 lake build lp-check cuts-check rules-check vipr-check lsap-check
             fi
@@ -313,12 +313,12 @@ cleanup() {
         kill -TERM "${pid}" 2>/dev/null || true
     done
     wait 2>/dev/null || true
-    rm -rf "${BIN_DIR}"
+    rm -rf -- "${BIN_DIR:?}"
     exit 130
 }
 
 cleanup_exit() {
-    rm -rf "${BIN_DIR}"
+    rm -rf -- "${BIN_DIR:?}"
 }
 
 trap cleanup INT TERM

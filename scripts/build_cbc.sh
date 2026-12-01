@@ -29,7 +29,7 @@ done
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/goblin_coinor_build.XXXXXX")"
 if [ "${KEEP_WORK}" -eq 0 ]; then
-    trap 'rm -rf "${WORK_DIR}"' EXIT
+    trap 'rm -rf -- "${WORK_DIR:?}"' EXIT
 else
     echo "retaining build workspace at ${WORK_DIR}"
 fi
@@ -45,7 +45,14 @@ if [ -f "${THIRD_PARTY}/VERSIONS" ]; then
 fi
 
 if [ "${CLEAN}" -eq 1 ]; then
-    rm -rf "${PREFIX}"
+    prefix_norm="${PREFIX%/}"
+    home_norm="${HOME:-}"
+    home_norm="${home_norm%/}"
+    if [ -z "${prefix_norm}" ] || [ "${PREFIX}" = "/" ] || { [ -n "${home_norm}" ] && [ "${prefix_norm}" = "${home_norm}" ]; }; then
+        echo "ERROR: refusing --clean on unsafe PREFIX='${PREFIX}'" >&2
+        exit 2
+    fi
+    rm -rf -- "${PREFIX:?}"
 fi
 
 mkdir -p "${WORK_DIR}/build" "${PREFIX}"

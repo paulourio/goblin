@@ -26,7 +26,7 @@ PROJECT="${GCP_PROJECT:-}"
 REGION="${GCP_REGION:-}"
 ZONE_AMD64="${GCP_ZONE_AMD64:-${GCP_ZONE:-}}"
 ZONE_ARM64="${GCP_ZONE_ARM64:-}"
-STAGE_DIR="/tmp/goblin-silicon-stage"
+STAGE_DIR="${TMPDIR:-/tmp}/goblin-silicon-stage"
 OUT_DIR="bench/results/target_silicon"
 KEEP_STAGE=0
 SKIP_BUILD=0
@@ -307,7 +307,7 @@ build_suite_profile() {
 ARM64_SIMD_COMPILES=0
 if [[ "${SKIP_BUILD}" -eq 0 ]]; then
     echo "=== Step A: Cross-compiling static CGO_ENABLED=0 target-silicon bundles ==="
-    rm -rf "${STAGE_REAL:?}/amd64" "${STAGE_REAL:?}/arm64" "${STAGE_REAL:?}/bundle" \
+    rm -rf -- "${STAGE_REAL:?}/amd64" "${STAGE_REAL:?}/arm64" "${STAGE_REAL:?}/bundle" \
         "${STAGE_REAL:?}/amd64_bin.tar.gz" "${STAGE_REAL:?}/arm64_bin.tar.gz" \
         "${STAGE_REAL:?}/raw_amd64" "${STAGE_REAL:?}/raw_arm64"
     mkdir -p "${STAGE_REAL}/amd64/bin" "${STAGE_REAL}/arm64/bin" "${STAGE_REAL}/logs"
@@ -369,7 +369,7 @@ if [[ "${SKIP_BUILD}" -eq 0 ]]; then
         bench/results/goblin_cbc.json | tar -C "${BUNDLE_ROOT}" -xf -
 
     tar -C "${BUNDLE_ROOT}" --owner=0 --group=0 -czf "${STAGE_REAL}/testdata_bundle.tar.gz" .
-    rm -rf "${BUNDLE_ROOT}"
+    rm -rf -- "${BUNDLE_ROOT:?}"
 else
     if [[ -f "${STAGE_REAL}/arm64/simd_compiles.txt" ]]; then
         ARM64_SIMD_COMPILES="$(cat "${STAGE_REAL}/arm64/simd_compiles.txt")"
@@ -384,7 +384,7 @@ write_remote_scripts() {
 set -euo pipefail
 
 WORK="/tmp/goblin-silicon-work"
-rm -rf "${WORK}"
+rm -rf -- "${WORK:?}"
 mkdir -p "${WORK}/out" "${WORK}/bin"
 tar -C "${WORK}" -xzf /tmp/goblin-silicon-testdata.tar.gz
 tar -C "${WORK}/bin" -xzf /tmp/goblin-silicon-amd64-bin.tar.gz
@@ -540,7 +540,7 @@ set -euo pipefail
 
 HAS_SIMD_BIN="${1:-0}"
 WORK="/tmp/goblin-silicon-work"
-rm -rf "${WORK}"
+rm -rf -- "${WORK:?}"
 mkdir -p "${WORK}/out" "${WORK}/bin"
 tar -C "${WORK}" -xzf /tmp/goblin-silicon-testdata.tar.gz
 tar -C "${WORK}/bin" -xzf /tmp/goblin-silicon-arm64-bin.tar.gz
@@ -735,7 +735,7 @@ provision_vm_across_zones() {
             --no-service-account \
             --no-scopes \
             --quiet > /dev/null 2>"${err_file}"; then
-            rm -f "${err_file}"
+            rm -f -- "${err_file:?}"
             printf '%s\n' "${z}" > "${out_zone_file}"
             return 0
         fi
@@ -743,13 +743,13 @@ provision_vm_across_zones() {
         msg="$(tr '\n' ' ' < "${err_file}")"
         if grep -Eqi 'PERMISSION_DENIED|Required .* permission|not authorized|Invalid value for field' "${err_file}"; then
             echo "error: non-retryable failure creating ${mtype}: ${msg}" >&2
-            rm -f "${err_file}"
+            rm -f -- "${err_file:?}"
             return 2
         fi
         echo "  [provision] ${mtype} unavailable in candidate #${tried}, retrying next region..." >&2
     done
     echo "  [provision] exhausted ${tried} zone attempts for ${mtype}: $(tail -n 3 "${err_file}" | tr '\n' ' ')" >&2
-    rm -f "${err_file}"
+    rm -f -- "${err_file:?}"
     return 1
 }
 
@@ -1416,7 +1416,7 @@ if run_arm64:
 PYEOF
 
 if [[ "${KEEP_STAGE}" -eq 0 ]]; then
-    rm -rf "${STAGE_REAL}"
+    rm -rf -- "${STAGE_REAL:?}"
 fi
 
 echo "=== Target-silicon verification completed cleanly ==="

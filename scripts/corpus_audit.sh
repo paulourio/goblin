@@ -303,11 +303,11 @@ cleanup() {
         return 0
     fi
     if [[ "${AUTO_WORK_DIR}" -eq 1 || "${CREATED_WORK_DIR}" -eq 1 ]]; then
-        rm -rf "${WORK_DIR}"
+        rm -rf -- "${WORK_DIR:?}"
     else
-        rm -rf "${STAGE_DIR}" "${PROFILE_DIR}" "${LOG_DIR}"
+        rm -rf -- "${STAGE_DIR:?}" "${PROFILE_DIR:?}" "${LOG_DIR:?}"
         if [[ "${SYNCED_GCS}" -eq 1 ]]; then
-            rm -rf "${CORPUS_DIR}"
+            rm -rf -- "${CORPUS_DIR:?}"
         fi
     fi
 }
@@ -416,7 +416,7 @@ stage_and_run_target() {
     esac
 
     local stage_fuzz_dir="${STAGE_DIR}/${pkg_rel}testdata/fuzz/${t}"
-    rm -rf "${stage_fuzz_dir}"
+    rm -rf -- "${stage_fuzz_dir:?}"
     mkdir -p "${stage_fuzz_dir}"
     if [[ -d "${REPO_ROOT}/${pkg_rel}testdata/fuzz/${t}" ]]; then
         find "${REPO_ROOT}/${pkg_rel}testdata/fuzz/${t}" -maxdepth 1 -type f -exec cp -f -t "${stage_fuzz_dir}" {} +
@@ -508,7 +508,7 @@ wait_one() {
     fi
 
     if [[ "${KEEP}" -eq 0 && -n "${stage_fuzz_dir}" ]]; then
-        rm -rf "${stage_fuzz_dir}"
+        rm -rf -- "${stage_fuzz_dir:?}"
     fi
 }
 

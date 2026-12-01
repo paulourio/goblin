@@ -6,7 +6,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel)"
 cd "${REPO_ROOT}"
-unset $(git rev-parse --local-env-vars)
+declare -a git_vars=()
+mapfile -t git_vars < <(git rev-parse --local-env-vars)
+if [ "${#git_vars[@]}" -gt 0 ]; then
+    unset "${git_vars[@]}"
+fi
 
 if ! command -v lake >/dev/null 2>&1; then
     if [ -n "${HOME:-}" ] && [ -x "${HOME}/.elan/bin/lake" ]; then
@@ -147,7 +151,7 @@ check_empty_batch_rejected() {
 export LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-16}"
 log_step "1/5 Building Lean 4 proofs, axiom audit, and ELF byte extractors (LEAN_NUM_THREADS=${LEAN_NUM_THREADS})..."
 if command -v flock >/dev/null 2>&1; then
-    (cd formal && flock /tmp/goblin-formal-lake.lock bash -c 'lake build --wfail && lake lint')
+    (cd formal && flock "${TMPDIR:-/tmp}/goblin-formal-lake.lock" bash -c 'lake build --wfail && lake lint')
 else
     (cd formal && lake build --wfail && lake lint)
 fi
@@ -174,11 +178,7 @@ open Lean Elab Command in
         counts := counts.insert mn (counts.getD mn 0 + 1)
   for (m, c) in counts.toList do
     IO.println s!"{m}={c}"
-  let appMods : List Name := [
-    `Apps.Common, `Apps.BinCheck, `Apps.CutsCheck, `Apps.LpCheck,
-    `Apps.LsapCheck, `Apps.MadCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
-  ]
-  for modName in appMods do
+  for modName in GoblinFormal.AxiomAudit.appMods do
     let mEnv ← importModules #[{ module := modName }] {}
     let mut c := 0
     for (declName, cinfo) in mEnv.constants.toList do
@@ -191,12 +191,11 @@ open Lean Elab Command in
     IO.println s!"{modName}={c}"
 EOF
 ) | PYTHONDONTWRITEBYTECODE=1 python3 -c '
-import pathlib, re, sys
-docgen_src = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-m = re.search(r"var leanKernelTheoremCounts = map\[string\]int\{(.*?)\n\}", docgen_src, re.S)
-if not m:
-    raise SystemExit("ERROR: missing leanKernelTheoremCounts in bench/docgen.go")
-expected = {k: int(v) for k, v in re.findall(r"\"([^\"]+)\":\s*(\d+)", m.group(1))}
+import json, pathlib, sys
+manifest = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+expected = manifest.get("kernel_theorem_counts")
+if not isinstance(expected, dict) or not expected:
+    raise SystemExit("ERROR: missing kernel_theorem_counts in formal/manifest.json")
 actual = {}
 for line in sys.stdin.read().splitlines():
     if "=" in line:
@@ -205,12 +204,12 @@ for line in sys.stdin.read().splitlines():
 for k, exp in sorted(expected.items()):
     got = actual.get(k, 0)
     if got != exp:
-        raise SystemExit(f"ERROR: Lean TheoremInfo drift for {k}: docgen={exp} vs live={got}")
+        raise SystemExit(f"ERROR: Lean TheoremInfo drift for {k}: manifest={exp} vs live={got}")
 extra = {k: v for k, v in actual.items() if k not in expected and v > 0}
 if extra:
     raise SystemExit(f"ERROR: untracked Lean TheoremInfo modules in live env: {extra}")
 print(f"Verified Lean TheoremInfo manifest ({sum(expected.values())} declarations across {len(expected)} modules).")
-' bench/docgen.go
+' formal/manifest.json
 PYTHONDONTWRITEBYTECODE=1 python3 scripts/extract_elf_track5.py --verify
 PYTHONDONTWRITEBYTECODE=1 python3 scripts/extract_amd64_track5e.py --verify
 
@@ -450,10 +449,10 @@ BIN_DIR="${REPO_ROOT}/formal/.lake/build/bin"
         '{"functions":[{"name":"pkg.intelOpmask","insns":[{"addr":"0x0","op":"kmovw","args":"k1, eax"},{"addr":"0x4","op":"vaddpd","args":"%zmm0, %zmm1, %zmm2{k1}"},{"addr":"0xa","op":"ret","args":""}]}]}'
 )
 
-log_step "3/5 Running Go formal differential and certified tests (default build)..."
+log_step "3/5 Running Go ^TestFormal tests in . and ./assign (default build)..."
 GOBLIN_FORMAL=1 go test -count=1 -v -run '^TestFormal' . ./assign
 
-log_step "4/5 Running Go formal differential and certified tests (GOEXPERIMENT=simd)..."
+log_step "4/5 Running Go ^TestFormal tests in . and ./assign (GOEXPERIMENT=simd)..."
 GOEXPERIMENT=simd GOBLIN_FORMAL=1 go test -count=1 -v -run '^TestFormal' . ./assign
 
 log_step "5/5 Running Go formal fuzz seed corpora across all packages (GOEXPERIMENT=simd)..."

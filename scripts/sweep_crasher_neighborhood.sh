@@ -146,13 +146,13 @@ esac
 
 cleanup() {
     if [[ "${KEEP}" -eq 0 && "${CREATED_WORK_DIR}" -eq 1 ]]; then
-        rm -rf "${ABS_WORK}"
+        rm -rf -- "${ABS_WORK:?}"
     fi
 }
 trap cleanup EXIT
 
 OVERLAY_REPO="${ABS_WORK}/repo"
-rm -rf "${OVERLAY_REPO}"
+rm -rf -- "${OVERLAY_REPO:?}"
 mkdir -p "${OVERLAY_REPO}"
 
 PKG_SUBDIR=""

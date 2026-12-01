@@ -21,7 +21,7 @@ cleanup() {
             kill "${pid}" 2>/dev/null || true
         fi
     done
-    rm -rf "${TMP_DIR}"
+    rm -rf -- "${TMP_DIR:?}"
 }
 trap cleanup EXIT INT TERM
 
@@ -336,9 +336,13 @@ fi
 
 run_lake_build() {
     (
-        unset $(git rev-parse --local-env-vars)
+        local -a git_vars=()
+        mapfile -t git_vars < <(git rev-parse --local-env-vars)
+        if [ "${#git_vars[@]}" -gt 0 ]; then
+            unset "${git_vars[@]}"
+        fi
         if command -v flock >/dev/null 2>&1; then
-            (cd formal && flock /tmp/goblin-formal-lake.lock bash -c 'lake build --wfail && lake lint')
+            (cd formal && flock "${TMPDIR:-/tmp}/goblin-formal-lake.lock" bash -c 'lake build --wfail && lake lint')
         else
             (cd formal && lake build --wfail && lake lint)
         fi
@@ -347,7 +351,11 @@ run_lake_build() {
 
 run_formal_short() {
     (
-        unset $(git rev-parse --local-env-vars)
+        local -a git_vars=()
+        mapfile -t git_vars < <(git rev-parse --local-env-vars)
+        if [ "${#git_vars[@]}" -gt 0 ]; then
+            unset "${git_vars[@]}"
+        fi
         env GOBLIN_FORMAL=1 go test "$@" -short -run '^TestFormal' . ./assign
     )
 }
@@ -363,7 +371,11 @@ run_formal_fuzz_seeds() {
     local shard="$1"
     shift
     (
-        unset $(git rev-parse --local-env-vars)
+        local -a git_vars=()
+        mapfile -t git_vars < <(git rev-parse --local-env-vars)
+        if [ "${#git_vars[@]}" -gt 0 ]; then
+            unset "${git_vars[@]}"
+        fi
         local -a selection
         case "${shard}" in
             a) selection=(-run "${formal_fuzz_shard_a}" .) ;;

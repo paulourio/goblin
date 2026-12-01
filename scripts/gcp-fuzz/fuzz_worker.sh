@@ -228,7 +228,7 @@ LOCAL_WORK="${LOCAL_BASE}/work"
 LOCAL_CACHE="${LOCAL_BASE}/cache"
 LOCAL_LOG="${LOCAL_BASE}/worker.log"
 LOCAL_STATE="${LOCAL_BASE}/fuzzwatch_state.json"
-rm -rf "${LOCAL_BASE}"
+rm -rf -- "${LOCAL_BASE:?}"
 mkdir -p "${LOCAL_WORK}" "${LOCAL_CACHE}"
 if [[ -d "${SRC_WORKDIR}/testdata" ]]; then
     cp -a "${SRC_WORKDIR}/testdata" "${LOCAL_WORK}/testdata"
@@ -442,7 +442,7 @@ for ((s = SLICES_DONE + 1; s <= SLICES; s++)); do
             # Remove local crasher file(s) so subsequent slices keep fuzzing past this seed.
             if [[ -n "${NEW_CRASH_FILES}" ]]; then
                 while IFS= read -r newf; do
-                    [[ -n "${newf}" ]] && rm -f "${LOCAL_WORK}/testdata/fuzz/${TARGET}/${newf}"
+                    [[ -n "${newf}" ]] && rm -f -- "${LOCAL_WORK:?}/testdata/fuzz/${TARGET:?}/${newf:?}"
                 done <<< "${NEW_CRASH_FILES}"
             fi
             echo "CRASHED_${CRASH_COUNT}" > "${STATUS_FILE}"
