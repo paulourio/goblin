@@ -113,6 +113,7 @@ type MADBenchResult struct {
 	GoVersion          string          `json:"go_version,omitempty"`
 	SourceFingerprint  string          `json:"source_fingerprint,omitempty"`
 	CPUAffinity        string          `json:"cpu_affinity,omitempty"`
+	HostTopology       *HostTopology   `json:"host_topology,omitempty"`
 	UnameRelease       string          `json:"uname_release,omitempty"`
 	MeasuredAt         string          `json:"measured_at,omitempty"`
 }

@@ -164,15 +164,16 @@ func goAMD64Level() string {
 }
 
 type runProvenance struct {
-	gitCommit   string
-	gitDirty    bool
-	fingerprint string
-	cpuModel    string
-	goAMD64     string
-	cpuAffinity string
-	goVersion   string
-	kernelRel   string
-	measuredAt  string
+	gitCommit    string
+	gitDirty     bool
+	fingerprint  string
+	cpuModel     string
+	goAMD64      string
+	cpuAffinity  string
+	hostTopology *bench.HostTopology
+	goVersion    string
+	kernelRel    string
+	measuredAt   string
 }
 
 func collectRunProvenance(ctx context.Context) (runProvenance, error) {
@@ -181,16 +182,19 @@ func collectRunProvenance(ctx context.Context) (runProvenance, error) {
 	if err != nil {
 		return runProvenance{}, fmt.Errorf("source fingerprint: %w", err)
 	}
+	model := cpuModelName()
+	aff := cpuAffinity()
 	return runProvenance{
-		gitCommit:   gitCommit,
-		gitDirty:    gitDirty,
-		fingerprint: fingerprint,
-		cpuModel:    cpuModelName(),
-		goAMD64:     goAMD64Level(),
-		cpuAffinity: cpuAffinity(),
-		goVersion:   runtime.Version(),
-		kernelRel:   unameRelease(),
-		measuredAt:  time.Now().UTC().Format(time.RFC3339),
+		gitCommit:    gitCommit,
+		gitDirty:     gitDirty,
+		fingerprint:  fingerprint,
+		cpuModel:     model,
+		goAMD64:      goAMD64Level(),
+		cpuAffinity:  aff,
+		hostTopology: bench.CollectHostTopology(ctx, model, aff),
+		goVersion:    runtime.Version(),
+		kernelRel:    unameRelease(),
+		measuredAt:   time.Now().UTC().Format(time.RFC3339),
 	}, nil
 }
 
@@ -426,6 +430,7 @@ func buildAssignResult(ac bench.AssignCorpusCase, simdActive bool, acc *assignTr
 		GoVersion:         prov.goVersion,
 		SourceFingerprint: prov.fingerprint,
 		CPUAffinity:       prov.cpuAffinity,
+		HostTopology:      prov.hostTopology,
 		UnameRelease:      prov.kernelRel,
 		MeasuredAt:        prov.measuredAt,
 	}
@@ -924,6 +929,7 @@ func runMADBenchSuite(outPath string, defaultTrials int, noSIMD bool) {
 			GoVersion:          prov.goVersion,
 			SourceFingerprint:  prov.fingerprint,
 			CPUAffinity:        prov.cpuAffinity,
+			HostTopology:       prov.hostTopology,
 			UnameRelease:       prov.kernelRel,
 			MeasuredAt:         prov.measuredAt,
 		}
@@ -1347,6 +1353,7 @@ func buildMILPBenchResult(
 		GoVersion:         prov.goVersion,
 		SourceFingerprint: prov.fingerprint,
 		CPUAffinity:       prov.cpuAffinity,
+		HostTopology:      prov.hostTopology,
 		UnameRelease:      prov.kernelRel,
 		MeasuredAt:        prov.measuredAt,
 		RootLPTimeMS:      medianDurationMS(acc.lpTimes),

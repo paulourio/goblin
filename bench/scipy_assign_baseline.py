@@ -219,6 +219,7 @@ def benchmark_case(
         "scipy_version": str(scipy.__version__),
         "numpy_version": str(np.__version__),
         "cpu_affinity": cpu_affinity(),
+        "host_topology": prov.get("host_topology"),
         "git_commit": prov.get("git_commit", ""),
         "git_dirty": bool(prov.get("git_dirty", True)),
         "source_fingerprint": prov.get("source_fingerprint", ""),

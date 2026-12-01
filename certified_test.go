@@ -2975,7 +2975,7 @@ func TestReviewBatch1And2Regressions(t *testing.T) {
 		defer rec.close()
 		rec.setDeadline(time.Now().Add(-time.Hour), nil, true)
 		rec.rootCutsCertified = 77
-		rec.finalize(Result{Status: StatusOptimal, Objective: 1.5, Values: []float64{1, 0.5}})
+		_ = rec.finalize(Result{Status: StatusOptimal, Objective: 1.5, Values: []float64{1, 0.5}})
 		if tr.rootCutsCertified != 0 || tr.HasCertificate() {
 			t.Fatalf("finalize ran past emitDeadline: rootCuts=%d hasCert=%v", tr.rootCutsCertified, tr.HasCertificate())
 		}

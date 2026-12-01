@@ -6700,12 +6700,12 @@ func (r *babVIPRRecorder) emitRootDualFallback() (*viprEmitter, int, *big.Rat, b
 	return em, rootID, rootRHS, true
 }
 
-func (r *babVIPRRecorder) finalize(res Result) {
+func (r *babVIPRRecorder) finalize(res Result) Result {
 	if r == nil || r.trace == nil || r.rp == nil || r.root == nil || r.finalizeStopped() {
-		return
+		return res
 	}
 	if r.invalid && (!isLimitStatus(res.Status) || r.root.bestDualRHS == nil) {
-		return
+		return res
 	}
 	defer r.close()
 
@@ -6743,7 +6743,7 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		r.polishNearClosedLeavesExact(incObjNoConst)
 	}
 	if r.finalizeStopped() {
-		return
+		return res
 	}
 
 	var em *viprEmitter
@@ -6798,20 +6798,20 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 
 	if r.finalizeStopped() {
-		return
+		return res
 	}
 	if !ok {
 		if isLimitStatus(res.Status) || r.root.bestDualRHS != nil {
 			fbEm, fbID, fbRHS, fbOK := r.emitRootDualFallback()
 			if !fbOK {
-				return
+				return res
 			}
 			em = fbEm
 			rootID = fbID
 			rootUnsat = false
 			rootRHS = fbRHS
 		} else {
-			return
+			return res
 		}
 	} else if !rootUnsat && r.root.bestDualRHS != nil && rootRHS.Cmp(r.root.bestDualRHS) <= 0 {
 		if fbEm, fbID, fbRHS, fbOK := r.emitRootDualFallback(); fbOK && fbRHS.Cmp(rootRHS) >= 0 {
@@ -6822,18 +6822,18 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 
 	if r.finalizeStopped() {
-		return
+		return res
 	}
 	if rootUnsat {
 		cert, okCert := rp.buildBaseCertStop(viprModeInfeasible, r.finalizeStopped)
 		if !okCert {
-			return
+			return res
 		}
 		cert.Steps = em.steps
 		cert.RootStep = rootID - rp.m
 		orig, steps, okEnv := r.trace.presolveEnvelopeStop(rp.p, r.finalizeStopped)
 		if !okEnv {
-			return
+			return res
 		}
 		if orig != nil {
 			cert.Orig, cert.Presolve = orig, steps
@@ -6841,7 +6841,7 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		r.trace.cert = cert
 		r.trace.targetLB = nil
 		r.trace.hasCert = true
-		return
+		return res
 	}
 
 	targetLB := new(big.Rat).Add(rp.objConst, rootRHS)
@@ -6853,7 +6853,7 @@ func (r *babVIPRRecorder) finalize(res Result) {
 
 	cert, okCert := rp.buildBaseCertStop(mode, r.finalizeStopped)
 	if !okCert {
-		return
+		return res
 	}
 	cert.Steps = em.steps
 	cert.RootStep = rootID - rp.m
@@ -6870,7 +6870,7 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 	orig, steps, okEnv := r.trace.presolveEnvelopeStop(rp.p, r.finalizeStopped)
 	if !okEnv {
-		return
+		return res
 	}
 	if orig != nil {
 		cert.Orig, cert.Presolve = orig, steps
@@ -6878,6 +6878,36 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	r.trace.cert = cert
 	r.trace.targetLB = targetLB
 	r.trace.hasCert = true
+
+	// Project traced optimal/limit results onto the exact certificate so float64
+	// cancellation in Objective or RootLPBound/RootCutBound cannot disagree with
+	// the certified bound (never moving BestBound toward a float objective, and
+	// preserving ULP-repaired float64 res.Values).
+	if rp.p != nil {
+		if hasExactInc && len(res.Values) == rp.n && !isLimitStatus(res.Status) {
+			objUser := new(big.Rat).Add(rp.objConst, incObjNoConst)
+			if rp.p.sense == Maximize {
+				objUser.Neg(objUser)
+			}
+			res.Objective = exactRatToFloat(objUser)
+		}
+		if res.Status == StatusOptimal || isLimitStatus(res.Status) {
+			bf := exactRatToOutwardBound(rp.p.sense, userBoundFromMinRat(rp.p, targetLB))
+			if mode == viprModeOptimal && res.Status == StatusOptimal {
+				res.BestBound = bf
+			} else if isNonFinite(res.BestBound) ||
+				(rp.p.sense == Maximize && res.BestBound < bf) ||
+				(rp.p.sense == Minimize && res.BestBound > bf) {
+				res.BestBound = bf
+			}
+			if hasExactInc && !isNonFinite(res.Objective) {
+				res.BestBound = clampBestBoundToObj(rp.p.sense, res.BestBound, res.Objective)
+			}
+			res.RootLPBound = clampRootBoundToBestBound(rp.p.sense, res.RootLPBound, res.BestBound)
+			res.RootCutBound = clampRootBoundToBestBound(rp.p.sense, res.RootCutBound, res.BestBound)
+		}
+	}
+	return res
 }
 
 func (r *babVIPRRecorder) certifyRootInfeasible(s *LPSolver, lpRes LPResult) {
@@ -6885,7 +6915,7 @@ func (r *babVIPRRecorder) certifyRootInfeasible(s *LPSolver, lpRes LPResult) {
 		return
 	}
 	r.certifyNodeFarkas(r.root, s, lpRes)
-	r.finalize(Result{Status: StatusInfeasible})
+	_ = r.finalize(Result{Status: StatusInfeasible})
 }
 
 func (tr *VIPRTrace) recordRootInfeasibleEqRow(p *CompiledProblem) {
@@ -7004,13 +7034,13 @@ func (tr *VIPRTrace) recordPresolveInfeasible(p *CompiledProblem, disableSIMD bo
 		return
 	}
 	if rec.checkNodeBoundConflict(rec.root) {
-		rec.finalize(Result{Status: StatusInfeasible})
+		_ = rec.finalize(Result{Status: StatusInfeasible})
 		if tr.hasCert {
 			return
 		}
 	}
 	if feas, _ := rec.propagateNode(rec.root, nil, nil, rootPropPasses); !feas {
-		rec.finalize(Result{Status: StatusInfeasible})
+		_ = rec.finalize(Result{Status: StatusInfeasible})
 		if tr.hasCert {
 			return
 		}
@@ -7026,7 +7056,7 @@ func (tr *VIPRTrace) recordPresolveInfeasible(p *CompiledProblem, disableSIMD bo
 	lpRes := sc.Solve()
 	if lpRes.Status == StatusInfeasible {
 		rec.certifyNodeFarkas(rec.root, sc, lpRes)
-		rec.finalize(Result{Status: StatusInfeasible})
+		_ = rec.finalize(Result{Status: StatusInfeasible})
 	}
 }
 

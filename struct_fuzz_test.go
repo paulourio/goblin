@@ -1002,6 +1002,8 @@ func FuzzStructLPAndMILP(f *testing.F) {
 	f.Add([]byte{1, 0, 3, 2, 1, 0, 0, 17, 1, 1, 18, 2, 19, 3, 20, 0, 2, 0, 17, 1, 18, 0, 0, 1, 1, 2, 2, 19, 3, 20, 0, 1, 0})
 	f.Add([]byte{2, 0, 2, 1, 0, 0, 5, 0, 5, 0, 4, 5, 2, 3, 2, 2, 0, 8, 1, 5, 0, 0, 0}) // Profile 2 extreme 5e11+5e-6 (-5e11*x0 + 5e-6*x1 == 0)
 	f.Add([]byte("2010002000000217000"))                                               // Profile 2 extreme-scale LP NumericalError certification boundary
+	f.Add([]byte("20c00200000000000817010217111121000"))                               // R24: 1e20 cancellation drops -1e12 from float objective on traced optimum
+	f.Add([]byte("21AX91711010001070107210107102A1100"))                               // R24: float Objective and RootLPBound disagree with exact certificate BestBound
 
 	f.Fuzz(func(t *testing.T, data []byte) {
 		c := &structByteCursor{data: data}
@@ -1019,6 +1021,54 @@ func FuzzStructLPAndMILP(f *testing.F) {
 		}
 		checkStructSpecResult(t, label, &spec)
 	})
+}
+
+// TestTracedOptimaProjectFromExactCertificate checks the two R24 models whose float64
+// objective and root bounds cancel. Uncertified traced solves must project Objective,
+// BestBound, RootLPBound, and RootCutBound from the certificate so VerifyVIPRTrace passes.
+func TestTracedOptimaProjectFromExactCertificate(t *testing.T) {
+	t.Parallel()
+	seeds := []struct {
+		name string
+		raw  string
+	}{
+		{"cancel_1e20_min", "20c00200000000000817010217111121000"},
+		{"cancel_1e12_max", "21AX91711010001070107210107102A1100"},
+	}
+	for _, tc := range seeds {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := &structByteCursor{data: []byte(tc.raw)}
+			spec := decodeGeneralStructSpec(c)
+			m, _ := compileStructModelSpec(&spec, false)
+			p := m.Compile()
+			for _, pre := range []bool{false, true} {
+				tr := gb.NewVIPRTrace()
+				opts := []gb.Option{
+					gb.WithPureGo(),
+					gb.WithPresolve(pre),
+					gb.WithCuts(true),
+					gb.WithHeuristics(true),
+					gb.WithRelGapTol(1e-6),
+					gb.WithAbsGapTol(1e-6),
+					gb.WithMaxNodes(600),
+					gb.WithTimeLimit(700 * time.Millisecond),
+					gb.WithVIPRTrace(tr),
+				}
+				res, err := gb.SolveCompiled(t.Context(), p, opts...)
+				if err != nil {
+					t.Fatalf("presolve=%v: SolveCompiled: %v", pre, err)
+				}
+				if res.Status != gb.StatusOptimal {
+					t.Fatalf("presolve=%v: status=%v, want Optimal", pre, res.Status)
+				}
+				if err := gb.VerifyVIPRTrace(p, tr, res, gb.ApplyOptions(opts...)); err != nil {
+					t.Fatalf("presolve=%v: VerifyVIPRTrace rejected traced optimum (obj=%.17g bnd=%.17g rlp=%.17g rcut=%.17g): %v",
+						pre, res.Objective, res.BestBound, res.RootLPBound, res.RootCutBound, err)
+				}
+			}
+		})
+	}
 }
 
 type publicBaseEntry struct {

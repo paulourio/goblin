@@ -63,6 +63,93 @@ def cpu_affinity() -> str:
     return ",".join(ranges)
 
 
+def cpu_model_name() -> str:
+    """Return the first model name from /proc/cpuinfo, matching cmd/goblin-bench."""
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("model name") and ":" in line:
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return "unknown"
+
+
+def host_topology(affinity: str) -> dict[str, Any] | None:
+    """Parse `lscpu -e=CPU,CORE,ONLINE,MAXMHZ` into the canonical HostTopology schema."""
+    try:
+        raw = subprocess.check_output(
+            ["lscpu", "-e=CPU,CORE,ONLINE,MAXMHZ"], text=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+    cpus: list[dict[str, Any]] = []
+    online_count = 0
+    for line in raw.splitlines():
+        fields = line.split()
+        if len(fields) < 3 or not fields[0].isdigit():
+            continue
+        cpu_id = int(fields[0])
+        core_id = int(fields[1]) if fields[1] != "-" and fields[1].isdigit() else -1
+        online = fields[2].lower() in ("yes", "1")
+        if online:
+            online_count += 1
+        entry: dict[str, Any] = {
+            "cpu": cpu_id,
+            "core": core_id,
+            "online": online,
+        }
+        if len(fields) >= 4 and fields[3] != "-":
+            try:
+                mhz = round(float(fields[3]))
+                if mhz > 0:
+                    entry["max_mhz"] = mhz
+            except ValueError:
+                pass
+        cpus.append(entry)
+
+    if not cpus:
+        return None
+    cpus.sort(key=lambda item: int(item["cpu"]))
+
+    pinned_sibling = ""
+    aff = affinity.strip()
+    if aff.isdigit():
+        pinned_cpu = int(aff)
+        pinned_core = -1
+        has_offline = False
+        for c in cpus:
+            if not c["online"]:
+                has_offline = True
+            if c["cpu"] == pinned_cpu and c["online"]:
+                pinned_core = int(c["core"])
+        if pinned_core < 0:
+            pinned_sibling = "unknown"
+        else:
+            sibs = [
+                str(c["cpu"])
+                for c in cpus
+                if c["online"] and c["core"] == pinned_core and c["cpu"] != pinned_cpu
+            ]
+            if sibs:
+                pinned_sibling = ",".join(sibs)
+            elif has_offline:
+                pinned_sibling = "offline"
+            else:
+                pinned_sibling = "none"
+
+    topo: dict[str, Any] = {
+        "cpu_model": cpu_model_name(),
+        "arch": platform.machine() or "unknown",
+        "online_cpus": online_count,
+        "cpus": cpus,
+    }
+    if pinned_sibling:
+        topo["pinned_sibling"] = pinned_sibling
+    return topo
+
+
 def repo_provenance() -> dict[str, Any]:
     """Collect git revision, dirty status, source fingerprint, kernel release, and UTC timestamp."""
     git_commit = "unknown"
@@ -88,13 +175,18 @@ def repo_provenance() -> dict[str, Any]:
         timeout=30,
     ).strip()
 
-    return {
+    aff = cpu_affinity()
+    prov: dict[str, Any] = {
         "git_commit": git_commit,
         "git_dirty": git_dirty,
         "source_fingerprint": fingerprint,
         "uname_release": platform.uname().release,
         "measured_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    topo = host_topology(aff)
+    if topo is not None:
+        prov["host_topology"] = topo
+    return prov
 
 
 def detect_pulp_version() -> str:

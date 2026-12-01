@@ -10,7 +10,10 @@ import (
 )
 
 // incumbentTol is the largest bound, row, or integer residual allowed when a
-// rounded LP point becomes an incumbent.
+// rounded LP point becomes an incumbent. Callers intentionally step tighter in
+// three narrower roles: 0 (exact float fast-screen before exactMIPFeasibleRat),
+// polishSkipTol = 1e-11 (re-polish whenever cut residuals exceed 1e-11), and
+// primalTol = 1e-7 in heuristics (10x margin before incumbent acceptance).
 const (
 	incumbentTol             = 1e-6
 	nodeQueueCmpTol          = 1e-7
@@ -351,7 +354,7 @@ type branchNodeReq struct {
 type babVIPRHook interface {
 	close()
 	setDeadline(deadline time.Time, done <-chan struct{}, certified bool)
-	finalize(res Result)
+	finalize(res Result) Result
 	rootNode() *viprTreeNode
 	recordRootInfeasibleEqRow(p *CompiledProblem)
 	newDisabledOrbitSubTrace() viprTraceHook
@@ -426,7 +429,7 @@ func (b *babEngine) cutsEnabled() bool {
 
 func (b *babEngine) finishVIPR(res Result) Result {
 	if b.vipr != nil {
-		b.vipr.finalize(res)
+		return b.vipr.finalize(res)
 	}
 	return res
 }

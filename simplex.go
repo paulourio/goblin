@@ -17,8 +17,13 @@ const (
 	pivotTol  = 1e-8
 	harrisTol = 1e-9
 	// minScaledPrimalTol floors the column-normalized primal tolerance on unscaled models.
-	minScaledPrimalTol     = 1e-12
-	minRuizPrimalTol       = 1e-15
+	minScaledPrimalTol = 1e-12
+	minRuizPrimalTol   = 1e-15
+	// Dual-noise multipliers for combineDualNoiseTol scale by check sensitivity:
+	// boxed complementarity (4x), phase-2 pricing (8x), and unbounded rays/slacks (16x).
+	dualNoiseBoxMult       = 4.0
+	dualNoisePriceMult     = 8.0
+	dualNoiseUnboundedMult = 16.0
 	defaultMinMaxIter      = 2000
 	defaultIterMult        = 20
 	minStaysFeasPivot      = 1e-3
@@ -158,6 +163,12 @@ func (s *LPSolver) axpy64(dst, src []float64, a float64) {
 // minScaledPrimalTol. Without this, a basic big-M indicator resting 5e-8 outside its bound
 // (inside an absolute 1e-7 tolerance) shifts its row by 0.05 once the value is reported.
 // Slack columns are unit columns and use primalTol.
+// scaledSlackTol computes the Ruiz-scaled primal feasibility tolerance of a slack column
+// so base rows, appended cuts, and restored snapshots share one threshold formula.
+func scaledSlackTol(rowScale float64) float64 {
+	return max(primalTol*min(1.0, rowScale), minRuizPrimalTol)
+}
+
 func (s *LPSolver) feasTol(k int) float64 {
 	if k < len(s.colTol) {
 		return s.colTol[k]
@@ -509,7 +520,7 @@ func buildScaledLP(p *CompiledProblem) *scaledLPData {
 	for i := range m {
 		rs := math.Ldexp(1.0, rowExp[i])
 		rowScale[i] = rs
-		slackTol[i] = max(primalTol*min(1.0, rs), minRuizPrimalTol)
+		slackTol[i] = scaledSlackTol(rs)
 	}
 	colScale := make([]float64, n)
 	invColScale := make([]float64, n)
@@ -1609,7 +1620,7 @@ func (s *LPSolver) addCutRows(rows []dynamicRow) {
 			if rs <= 0 {
 				rs = 1.0
 			}
-			s.slackTol = append(s.slackTol, max(primalTol*min(1.0, rs), minRuizPrimalTol))
+			s.slackTol = append(s.slackTol, scaledSlackTol(rs))
 		}
 	}
 
@@ -1736,7 +1747,7 @@ func (s *LPSolver) restore(snap lpSnapshot) {
 			if rs <= 0 {
 				rs = 1.0
 			}
-			s.slackTol = append(s.slackTol, max(primalTol*min(1.0, rs), minRuizPrimalTol))
+			s.slackTol = append(s.slackTol, scaledSlackTol(rs))
 		}
 	} else if len(snap.origLB) == n {
 		restLB, restUB = snap.origLB, snap.origUB
@@ -7311,7 +7322,7 @@ func (s *LPSolver) hasImprovingUnboundedColumn(cost []float64) bool {
 			if !dotOK {
 				return true
 			}
-			noiseTol := combineDualNoiseTol(eb, d2s, yds, maxBasisDualRel, 8.0)
+			noiseTol := combineDualNoiseTol(eb, d2s, yds, maxBasisDualRel, dualNoisePriceMult)
 			if -dj > noiseTol && (k < n || s.slackCanMoveUnbounded(k-n, true)) {
 				return true
 			}
@@ -7323,7 +7334,7 @@ func (s *LPSolver) hasImprovingUnboundedColumn(cost []float64) bool {
 			if !dotOK {
 				return true
 			}
-			noiseTol := combineDualNoiseTol(eb, d2s, yds, maxBasisDualRel, 8.0)
+			noiseTol := combineDualNoiseTol(eb, d2s, yds, maxBasisDualRel, dualNoisePriceMult)
 			if dj > noiseTol && (k < n || s.slackCanMoveUnbounded(k-n, false)) {
 				return true
 			}
@@ -7332,7 +7343,7 @@ func (s *LPSolver) hasImprovingUnboundedColumn(cost []float64) bool {
 			if !dotOK {
 				return true
 			}
-			noiseTol := combineDualNoiseTol(eb, d2s, yds, maxBasisDualRel, 8.0)
+			noiseTol := combineDualNoiseTol(eb, d2s, yds, maxBasisDualRel, dualNoisePriceMult)
 			if math.Abs(dj) > noiseTol {
 				return true
 			}
@@ -7369,7 +7380,7 @@ func (s *LPSolver) priceCompensatedPhase2Fallback(bland bool) (int, float64) {
 			continue
 		}
 		dj := djC[k]
-		noiseTol := combineDualNoiseTol(djE[k], dy2Sc[k], yDotSc[k], maxBasisDualRel, 8.0)
+		noiseTol := combineDualNoiseTol(djE[k], dy2Sc[k], yDotSc[k], maxBasisDualRel, dualNoisePriceMult)
 		switch st {
 		case statusAtLower:
 			if math.IsInf(ws.ub[k], 1) {
@@ -8474,7 +8485,7 @@ func (s *LPSolver) dualResidualsEval(
 				d2Abs*0x1p-32,
 				(math.Abs(yMin[i])+d1Abs)*0x1p-32,
 				maxBasisDualRel,
-				4.0,
+				dualNoiseBoxMult,
 			)
 		}
 		if isBase && hasCachedRowRes {
@@ -8535,7 +8546,7 @@ func (s *LPSolver) dualResidualsEval(
 					d2Abs*0x1p-32,
 					(math.Abs(yMin[i])+d1Abs)*0x1p-32,
 					maxBasisDualRel,
-					16.0,
+					dualNoiseUnboundedMult,
 				)
 			}
 		} else if slackBasic && math.Abs(yiSum) > signTol {
@@ -8643,9 +8654,9 @@ func (s *LPSolver) dualResidualsEval(
 		} else {
 			var infNoise float64
 			if strictUnrefined {
-				infNoise = 16.0 * djErr[j]
+				infNoise = dualNoiseUnboundedMult * djErr[j]
 			} else {
-				infNoise = combineDualNoiseTol(djErr[j], dy2Sc[j], yDotSc[j], maxBasisDualRel, 16.0)
+				infNoise = combineDualNoiseTol(djErr[j], dy2Sc[j], yDotSc[j], maxBasisDualRel, dualNoiseUnboundedMult)
 			}
 			if math.IsInf(ubj, 1) && dj < -infNoise {
 				return false
@@ -8661,7 +8672,7 @@ func (s *LPSolver) dualResidualsEval(
 				return false
 			}
 		}
-		boxNoise := combineDualNoiseTol(djErr[j], dy2Sc[j], yDotSc[j], maxBasisDualRel, 4.0)
+		boxNoise := combineDualNoiseTol(djErr[j], dy2Sc[j], yDotSc[j], maxBasisDualRel, dualNoiseBoxMult)
 		if !math.IsInf(ubj, 1) && pj < ubj {
 			if dj < -boxNoise {
 				compGap += scaledGap(-dj-boxNoise, ubj, pj)

@@ -1480,9 +1480,6 @@ func certifyFloatOptimalExactInfeasible(stop exactStop, p *CompiledProblem, res 
 // buildCertifiedLPOptimalWitness builds an exact primal-dual witness for a float-optimal LP and
 // projects res onto it, returning nil when no exact witness closes the gap.
 func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Options, res *Result) *lpCertWitness {
-	if !approxLPPrimalDualValid(p, *res, opt) {
-		return nil
-	}
 	if p.numVars == 0 {
 		emptyX := make([]*big.Rat, p.numVars)
 		if !verifyExactPrimalRat(p, emptyX, false) {
@@ -1492,8 +1489,10 @@ func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Opti
 		for i := range p.numConstraints {
 			zeroDuals[i] = new(big.Rat)
 		}
-		for i := range res.Duals {
-			res.Duals[i] = 0
+		if len(res.Duals) != p.numConstraints {
+			res.Duals = make([]float64, p.numConstraints)
+		} else {
+			clear(res.Duals)
 		}
 		res.ReducedCosts = nil
 		if objU, okO := evalExactUserObjRat(p, emptyX); okO {
@@ -1509,33 +1508,42 @@ func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Opti
 	}
 
 	relTol, absTol := opt.effectiveGapTols()
-	xDirect, okP := exactPrimalIfFeasible(p, res.Values, false)
-	yDirect, okY := userDualsToCanonicalMinRat(p, res.Duals)
-	if okP && okY {
-		if safeBnd, okS := ExactSafeDualBound(p, yDirect); okS && exactGapClosedRat(p, xDirect, safeBnd, relTol, absTol) {
-			objU, okO := evalExactUserObjRat(p, xDirect)
-			rcUser, okRC := exactUserReducedCosts(p, yDirect)
-			if okO && okRC {
-				res.Objective = exactRatToFloat(objU)
-				res.BestBound = exactRatToOutwardBound(p.sense, userBoundFromMinRat(p, safeBnd))
-				res.BestBound = clampBestBoundToObj(p.sense, res.BestBound, res.Objective)
-				res.RootLPBound = res.BestBound
-				res.RootCutBound = res.BestBound
-				neg := p.sense == Maximize
-				for i, yi := range yDirect {
-					f := exactRatToFloat(yi)
-					if neg && f != 0 {
-						f = -f
+	var xDirect []*big.Rat
+	var okP bool
+	// A failed float primal/dual check only skips the direct witness built from res;
+	// nearly duplicate rows can make the float dual bound look open even at an exact optimum,
+	// so fall through to exact basis polishing, which verifyCertifiedLP re-checks over Q.
+	if approxLPPrimalDualValid(p, *res, opt) {
+		var yDirect []*big.Rat
+		var okY bool
+		xDirect, okP = exactPrimalIfFeasible(p, res.Values, false)
+		yDirect, okY = userDualsToCanonicalMinRat(p, res.Duals)
+		if okP && okY {
+			if safeBnd, okS := ExactSafeDualBound(p, yDirect); okS && exactGapClosedRat(p, xDirect, safeBnd, relTol, absTol) {
+				objU, okO := evalExactUserObjRat(p, xDirect)
+				rcUser, okRC := exactUserReducedCosts(p, yDirect)
+				if okO && okRC {
+					res.Objective = exactRatToFloat(objU)
+					res.BestBound = exactRatToOutwardBound(p.sense, userBoundFromMinRat(p, safeBnd))
+					res.BestBound = clampBestBoundToObj(p.sense, res.BestBound, res.Objective)
+					res.RootLPBound = res.BestBound
+					res.RootCutBound = res.BestBound
+					neg := p.sense == Maximize
+					for i, yi := range yDirect {
+						f := exactRatToFloat(yi)
+						if neg && f != 0 {
+							f = -f
+						}
+						res.Duals[i] = f
 					}
-					res.Duals[i] = f
+					if len(res.ReducedCosts) != p.numVars {
+						res.ReducedCosts = make([]float64, p.numVars)
+					}
+					for j, r := range rcUser {
+						res.ReducedCosts[j] = exactRatToFloat(r)
+					}
+					return &lpCertWitness{primal: xDirect, dualMin: yDirect, polished: true}
 				}
-				if len(res.ReducedCosts) != p.numVars {
-					res.ReducedCosts = make([]float64, p.numVars)
-				}
-				for j, r := range rcUser {
-					res.ReducedCosts[j] = exactRatToFloat(r)
-				}
-				return &lpCertWitness{primal: xDirect, dualMin: yDirect, polished: true}
 			}
 		}
 	}
@@ -1560,8 +1568,14 @@ func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Opti
 	// exact optimum, as 1e-8 x0 + x1 <= 0 at x0 = 10 does. verifyCertifiedLP re-checks the witness.
 	if sol, okSol := exactPolishBasisSolutionStop(stop, lp); okSol {
 		solObjF := exactRatToFloat(sol.ObjectiveUser)
+		if len(res.Values) != p.numVars {
+			res.Values = make([]float64, p.numVars)
+		}
 		for j, r := range sol.Primal {
 			res.Values[j] = exactRatToFloat(r)
+		}
+		if len(res.Duals) != p.numConstraints {
+			res.Duals = make([]float64, p.numConstraints)
 		}
 		for i, r := range sol.DualUser {
 			res.Duals[i] = exactRatToFloat(r)

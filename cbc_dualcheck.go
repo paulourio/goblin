@@ -9,6 +9,18 @@ import (
 	"time"
 )
 
+// CBC verification tolerances sit looser than pure-Go primalTol/dualTol (1e-7) because
+// COIN-OR CBC/CLP postsolves in its own scaling and returns up to ~1e-4 row/bound residuals
+// and ~1e-3 integrality residuals before Goblin's exact/LP polishing pass.
+const (
+	cbcPrimalAbsTol   = 1e-4
+	cbcPrimalRelTol   = incumbentTol  // 1e-6: relative primal/row residual and bound snap scale
+	cbcIntCheckTol    = 1e-3          // CBC integrality check before rounding and continuous polish
+	cbcPolishGapFloor = verifyFeasTol // 1e-5: polished-objective vs CBC dual-bound agreement floor
+	cbcDualNoiseMult  = 64.0          // 4x simplex dualNoiseUnboundedMult to absorb unrefined CLP duals
+	cbcCompGapAbsTol  = 1e-3
+)
+
 func hasAnyInfiniteBound(lb, ub []float64, n int) bool {
 	for j := range min(n, min(len(lb), len(ub))) {
 		if lb[j] < ub[j] && (math.IsInf(lb[j], -1) || math.IsInf(ub[j], 1)) {
@@ -20,7 +32,7 @@ func hasAnyInfiniteBound(lb, ub []float64, n int) bool {
 
 func snapCBCBounds(primal, lb, ub []float64, n int) {
 	for j := range n {
-		snapTol := max(cbcBoundSnapTol, 1e-6*max(1.0, math.Abs(primal[j])))
+		snapTol := max(cbcBoundSnapTol, cbcPrimalRelTol*max(1.0, math.Abs(primal[j])))
 		if !math.IsInf(lb[j], -1) && primal[j] < lb[j] && lb[j]-primal[j] <= snapTol {
 			primal[j] = lb[j]
 		} else if !math.IsInf(ub[j], 1) && primal[j] > ub[j] && primal[j]-ub[j] <= snapTol {
@@ -90,7 +102,7 @@ func polishCBCMIPPrimal(
 			return nil, 0, false
 		}
 		rv := math.Round(v)
-		if math.Abs(v-rv) > 1e-3 {
+		if math.Abs(v-rv) > cbcIntCheckTol {
 			return nil, 0, false
 		}
 		if (!math.IsInf(p.varLB[col], -1) && rv < p.varLB[col]-1e-9) ||
@@ -116,7 +128,7 @@ func polishCBCMIPPrimal(
 		return nil, extraIters, false
 	}
 	if claimedOptimal && hasBestBound && !math.IsNaN(bestBoundMin) && !math.IsInf(bestBoundMin, 0) {
-		gapTol := max(1e-5, max(clampCBCGapTol(opt.AbsGapTol), clampCBCGapTol(opt.RelGapTol)*max(1.0, math.Abs(polishedMin))))
+		gapTol := max(cbcPolishGapFloor, max(clampCBCGapTol(opt.AbsGapTol), clampCBCGapTol(opt.RelGapTol)*max(1.0, math.Abs(polishedMin))))
 		if math.Abs(polishedMin-bestBoundMin) > gapTol {
 			return nil, extraIters, false
 		}
@@ -180,7 +192,7 @@ func verifyCBCMIPOptimality(ctx context.Context, req *cbcMIPVerifyReq) (Status, 
 	if math.IsNaN(curMin) || math.IsInf(curMin, 0) {
 		return StatusNumericalError, 0
 	}
-	gapTol := max(1e-6, max(clampCBCGapTol(opt.AbsGapTol), clampCBCGapTol(opt.RelGapTol)*max(1.0, math.Abs(curMin))))
+	gapTol := max(cbcPrimalRelTol, max(clampCBCGapTol(opt.AbsGapTol), clampCBCGapTol(opt.RelGapTol)*max(1.0, math.Abs(curMin))))
 	anyNeg, contNeg := canRecedeNegLP(p, p.varLB, p.varUB)
 	hasInfCont := false
 	hasInfInt := false
@@ -323,24 +335,24 @@ func cbcRowRepairMaxCoeffAtMost1(cols []int, vals, primal, effLB, effUB []float6
 }
 
 func cbcRowResidualWithinTol(cols []int, vals, primal, effLB, effUB []float64, rhs, rowLB, rowUB float64) bool {
-	res, rTolRes, ok := evalSparseRowResidualAndTol(cols, vals, primal, effLB, effUB, rhs, 1e-4, 1e-6)
+	res, rTolRes, ok := evalSparseRowResidualAndTol(cols, vals, primal, effLB, effUB, rhs, cbcPrimalAbsTol, cbcPrimalRelTol)
 	if !ok {
 		return false
 	}
-	dirLo, dirHi, ok := evalSparseRowDirTol(cols, vals, primal, effLB, effUB, 0, 1e-6)
+	dirLo, dirHi, ok := evalSparseRowDirTol(cols, vals, primal, effLB, effUB, 0, cbcPrimalRelTol)
 	if !ok {
 		return false
 	}
 	if !math.IsInf(rowLB, -1) && res < 0 {
 		scaleLo := cbcRowRepairMaxCoeffAtMost1(cols, vals, primal, effLB, effUB, false)
-		rTolLo := min(rTolRes, max(1e-4*scaleLo, dirLo))
+		rTolLo := min(rTolRes, max(cbcPrimalAbsTol*scaleLo, dirLo))
 		if res < -rTolLo {
 			return false
 		}
 	}
 	if !math.IsInf(rowUB, 1) && res > 0 {
 		scaleHi := cbcRowRepairMaxCoeffAtMost1(cols, vals, primal, effLB, effUB, true)
-		rTolHi := min(rTolRes, max(1e-4*scaleHi, dirHi))
+		rTolHi := min(rTolRes, max(cbcPrimalAbsTol*scaleHi, dirHi))
 		if res > rTolHi {
 			return false
 		}
@@ -365,26 +377,26 @@ func cbcPrimalWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 		uj := ub[j]
 		if checkInt && p.varCat[j] != Continuous {
 			rv := math.Round(v)
-			if math.Abs(v-rv) > 1e-3 {
+			if math.Abs(v-rv) > cbcIntCheckTol {
 				return false
 			}
 			// Snap near-integer primal values onto exact integers when computing row tolerances
 			// so residual tolerance never scales up on non-integer noise within integrality tol.
-			if math.Abs(rv-lj) <= 1e-3 || math.Abs(rv-uj) <= 1e-3 {
+			if math.Abs(rv-lj) <= cbcIntCheckTol || math.Abs(rv-uj) <= cbcIntCheckTol {
 				if snappedLB == nil {
 					snappedLB = slices.Clone(lb)
 					snappedUB = slices.Clone(ub)
 					effLB = snappedLB
 					effUB = snappedUB
 				}
-				if rv >= lj-1e-3 && rv <= uj+1e-3 {
+				if rv >= lj-cbcIntCheckTol && rv <= uj+cbcIntCheckTol {
 					// If variable round-snaps inside its declared integer bounds, treat its bound as tight.
 					effLB[j] = rv
 					effUB[j] = rv
 				}
 			}
 		}
-		bTol := max(1e-4, 1e-6*max(1.0, math.Abs(v)))
+		bTol := max(cbcPrimalAbsTol, cbcPrimalRelTol*max(1.0, math.Abs(v)))
 		if (!math.IsInf(lj, -1) && v < lj && lj-v > bTol) ||
 			(!math.IsInf(uj, 1) && v > uj && v-uj > bTol) {
 			return false
@@ -558,8 +570,8 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 		return false
 	}
 
-	signTol := max(1e-4, 1e-5*maxDual)
-	slackNoise := max(1e-7, 1e-7*maxDual)
+	signTol := max(cbcPrimalAbsTol, cbcPolishGapFloor*maxDual)
+	slackNoise := max(primalTol, primalTol*maxDual)
 	compGap := 0.0
 
 	rowDataAt := func(i int) (cols []int, vals []float64, rhs float64, sense ConstraintSense) {
@@ -580,11 +592,11 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 			continue
 		}
 		cols, vals, rhs, sense := rowDataAt(i)
-		res, relRTol, ok := evalSparseRowResidualAndTol(cols, vals, primal, lb, ub, rhs, 0, 1e-6)
+		res, relRTol, ok := evalSparseRowResidualAndTol(cols, vals, primal, lb, ub, rhs, 0, cbcPrimalRelTol)
 		if !ok {
 			return false
 		}
-		rTol := max(1e-4, relRTol)
+		rTol := max(cbcPrimalAbsTol, relRTol)
 		rowRes[i] = res
 		rowTols[i] = rTol
 		rowRelTols[i] = relRTol
@@ -613,7 +625,7 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 		case LessEqual:
 			rSignTol := signTol
 			if rowSlackUnbounded(cols, vals, true) {
-				rSignTol = combineDualNoiseTol(0, 0, math.Ldexp(math.Abs(yi), -32), maxBasisDualRel, 64.0)
+				rSignTol = combineDualNoiseTol(0, 0, math.Ldexp(math.Abs(yi), -32), maxBasisDualRel, cbcDualNoiseMult)
 			}
 			if yi > rSignTol {
 				return false
@@ -624,7 +636,7 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 		case GreaterEqual:
 			rSignTol := signTol
 			if rowSlackUnbounded(cols, vals, false) {
-				rSignTol = combineDualNoiseTol(0, 0, math.Ldexp(math.Abs(yi), -32), maxBasisDualRel, 64.0)
+				rSignTol = combineDualNoiseTol(0, 0, math.Ldexp(math.Abs(yi), -32), maxBasisDualRel, cbcDualNoiseMult)
 			}
 			if yi < -rSignTol {
 				return false
@@ -646,7 +658,7 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 		}
 		infTol := colNoise
 		if strictRecede {
-			infTol = combineDualNoiseTol(eb[j], 0, colL1Sc, maxBasisDualRel, 64.0)
+			infTol = combineDualNoiseTol(eb[j], 0, colL1Sc, maxBasisDualRel, cbcDualNoiseMult)
 		}
 		if math.IsInf(ub[j], 1) && dj[j] < -infTol {
 			return false
@@ -654,7 +666,7 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 		if math.IsInf(lb[j], -1) && dj[j] > infTol {
 			return false
 		}
-		colTol := max(1e-4, max(colNoise, combineDualNoiseTol(eb[j], 0, colL1Sc, maxBasisDualRel, 64.0)))
+		colTol := max(cbcPrimalAbsTol, max(colNoise, combineDualNoiseTol(eb[j], 0, colL1Sc, maxBasisDualRel, cbcDualNoiseMult)))
 		if j < len(rcMin) {
 			if math.IsNaN(rcMin[j]) || math.IsInf(rcMin[j], 0) {
 				return false
@@ -669,7 +681,7 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 				return false
 			}
 		}
-		bTol := max(1e-4, 1e-6*max(1.0, math.Abs(primal[j])))
+		bTol := max(cbcPrimalAbsTol, cbcPrimalRelTol*max(1.0, math.Abs(primal[j])))
 		if !math.IsInf(ub[j], 1) && dj[j] < -colTol && primal[j] < ub[j] && ub[j]-primal[j] > bTol {
 			return false
 		}
@@ -697,5 +709,5 @@ func cbcLPDualWithinTol(p *CompiledProblem, lb, ub []float64, cuts cbcCutSet, pr
 	if math.IsNaN(compGap) || math.IsInf(compGap, 0) {
 		return false
 	}
-	return compGap <= max(1e-3, 1e-4*max(1.0, math.Abs(objMin)))
+	return compGap <= max(cbcCompGapAbsTol, cbcPrimalAbsTol*max(1.0, math.Abs(objMin)))
 }

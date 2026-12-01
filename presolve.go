@@ -3624,6 +3624,431 @@ func presolveLPWithDeadline(orig *CompiledProblem, maxPasses int, deadline time.
 	return presolveLPWithObserver(orig, maxPasses, deadline, done, nil)
 }
 
+const (
+	lpFixedMaxVal      = 1e12
+	lpFixedMaxTermRel  = 1e8
+	lpFixedMaxRHSMag   = 1e14
+	lpFixedMaxRHSErr   = 1e-11
+	lpSingletonMinCoef = 1e-9
+	lpSingletonMaxBnd  = 1e12
+	lpRedundMargin     = 1e-6
+)
+
+type lpPresolveState struct {
+	orig        *CompiledProblem
+	n           int
+	m           int
+	lb          []float64
+	ub          []float64
+	rows        []presolveWorkRow
+	rowMaxA     []float64
+	rowFixedL1  []float64
+	colTouched  []bool
+	nzSubstIdx  []int
+	singletons  []lpSingletonAction
+	fixedSubst  int
+	tightened   int
+	removedRows int
+	obs         *presolveObserver
+}
+
+func (st *lpPresolveState) emitStep(ev lpPresolveEvent) {
+	if st.obs != nil && st.obs.onLPStep != nil {
+		st.obs.onLPStep(ev)
+	}
+}
+
+func exactSingletonRes(a, xVal, rhs float64) float64 {
+	var acc dot2Acc
+	acc.addVal(-rhs)
+	acc.addProd(a, xVal)
+	if v, _, ok := acc.result(); ok {
+		return v
+	}
+	var w wideDotAcc
+	w.addVal(-rhs)
+	w.addProd(a, xVal)
+	return w.finish(math.NaN())
+}
+
+// substituteFixedVars substitutes newly fixed variables (both zero and bounded non-zero)
+// out of all active rows.
+func (st *lpPresolveState) substituteFixedVars(colSubstDone, colSkipped []bool) bool {
+	hasNewFixed := false
+	for j := range st.n {
+		if !colSubstDone[j] && st.lb[j] == st.ub[j] && !math.IsNaN(st.lb[j]) && math.Abs(st.lb[j]) <= lpFixedMaxVal {
+			hasNewFixed = true
+			break
+		}
+	}
+	if !hasNewFixed {
+		return false
+	}
+
+	progress := false
+	clear(colSkipped)
+	if st.colTouched != nil {
+		clear(st.colTouched)
+	}
+	for i := range st.m {
+		r := &st.rows[i]
+		if !r.active || len(r.cols) == 0 {
+			continue
+		}
+		k := 0
+		for k < len(r.cols) {
+			col := r.cols[k]
+			if !colSubstDone[col] && st.lb[col] == 0 && st.ub[col] == 0 {
+				if st.colTouched != nil && r.vals[k] != 0 {
+					st.colTouched[col] = true
+				}
+				r.ensureOwned()
+				last := len(r.cols) - 1
+				r.cols[k] = r.cols[last]
+				r.vals[k] = r.vals[last]
+				r.cols = r.cols[:last]
+				r.vals = r.vals[:last]
+				st.fixedSubst++
+				progress = true
+				continue
+			}
+			k++
+		}
+		st.nzSubstIdx = st.nzSubstIdx[:0]
+		scale := max(1.0, math.Abs(r.rhs))
+		for k, col := range r.cols {
+			if !colSubstDone[col] && st.lb[col] == st.ub[col] && st.lb[col] != 0 && !math.IsNaN(st.lb[col]) && math.Abs(st.lb[col]) <= lpFixedMaxVal {
+				term := r.vals[k] * st.lb[col]
+				if !isNonFinite(term) && math.Abs(term) <= lpFixedMaxTermRel*scale {
+					st.nzSubstIdx = append(st.nzSubstIdx, k)
+				} else {
+					colSkipped[col] = true
+				}
+			}
+		}
+		if len(st.nzSubstIdx) == 0 {
+			continue
+		}
+		var w wideDotAcc
+		oldRHS := r.rhs
+		substL1 := 0.0
+		w.addVal(oldRHS)
+		for _, idx := range st.nzSubstIdx {
+			prod := -r.vals[idx] * st.lb[r.cols[idx]]
+			substL1 += math.Abs(prod)
+			w.addProd(-r.vals[idx], st.lb[r.cols[idx]])
+		}
+		top, rem, ok := w.finishDD()
+		if ok && !isNonFinite(top) && math.Abs(top) <= lpFixedMaxRHSMag && math.Abs(rem) <= lpFixedMaxRHSErr {
+			r.ensureOwned()
+			r.rhs = top
+			st.rowFixedL1[i] += math.Abs(oldRHS) + substL1
+			for _, pos := range slices.Backward(st.nzSubstIdx) {
+				if st.colTouched != nil && r.vals[pos] != 0 {
+					st.colTouched[r.cols[pos]] = true
+				}
+				last := len(r.cols) - 1
+				r.cols[pos] = r.cols[last]
+				r.vals[pos] = r.vals[last]
+				r.cols = r.cols[:last]
+				r.vals = r.vals[:last]
+				st.fixedSubst++
+			}
+			progress = true
+		} else {
+			for _, idx := range st.nzSubstIdx {
+				colSkipped[r.cols[idx]] = true
+			}
+		}
+	}
+	for j := range st.n {
+		if !colSubstDone[j] && !colSkipped[j] && st.lb[j] == st.ub[j] && !math.IsNaN(st.lb[j]) && math.Abs(st.lb[j]) <= lpFixedMaxVal {
+			colSubstDone[j] = true
+			if st.colTouched != nil && st.colTouched[j] {
+				st.emitStep(lpPresolveEvent{kind: lpStepFixedSubst, col: j, val: st.lb[j]})
+			}
+		}
+	}
+	return progress
+}
+
+// absorbSingletonRow absorbs a 1-variable active row into variable bounds, drops it when
+// strictly redundant, or reports infeasibility. handled is true when the row was deactivated.
+func (st *lpPresolveState) absorbSingletonRow(i int) (handled, progress, infeasible bool) {
+	r := &st.rows[i]
+	col := r.cols[0]
+	a := r.vals[0]
+	if math.Abs(a) < lpSingletonMinCoef || isNonFinite(r.rhs) {
+		return false, false, false
+	}
+	imp := r.rhs / a
+	if isNonFinite(imp) || math.Abs(imp) > lpSingletonMaxBnd {
+		return false, false, false
+	}
+
+	sense := r.sense
+	// Convert negative-coefficient inequality into implied bound direction.
+	isUpper := (sense == LessEqual && a > 0) || (sense == GreaterEqual && a < 0)
+	isLower := (sense == GreaterEqual && a > 0) || (sense == LessEqual && a < 0)
+	sngRowTol := max(primalTol*min(1.0, math.Abs(a)), presolveRelScaleTol*max(math.Abs(r.rhs), st.rowFixedL1[i]))
+	colFeasTol := primalTol / max(1.0, math.Abs(a))
+	if st.rowFixedL1[i] > 0 {
+		colFeasTol = max(colFeasTol, sngRowTol/math.Abs(a))
+	}
+
+	switch {
+	case sense == Equal:
+		if imp < st.lb[col]-colFeasTol || imp > st.ub[col]+colFeasTol {
+			return false, false, true
+		}
+		clamped := min(max(imp, st.lb[col]), st.ub[col])
+		if res := exactSingletonRes(a, clamped, r.rhs); math.IsNaN(res) || math.Abs(res) > sngRowTol {
+			return false, false, true
+		}
+		if imp < st.lb[col] || imp > st.ub[col] {
+			return false, false, false
+		}
+		if st.lb[col] < clamped-presolveBoundChangeTol || st.ub[col] > clamped+presolveBoundChangeTol {
+			st.lb[col] = clamped
+			st.ub[col] = clamped
+			st.tightened++
+			st.singletons = append(st.singletons, lpSingletonAction{
+				origRow: i,
+				col:     col,
+				coeff:   a,
+				sense:   sense,
+				isUpper: true,
+			})
+		}
+		r.active = false
+		st.removedRows++
+		st.emitStep(lpPresolveEvent{kind: lpStepSingletonRow, row: i, col: col})
+		return true, true, false
+
+	case isUpper, isLower:
+		return st.absorbSingletonInequality(i, col, a, imp, colFeasTol, sngRowTol, isUpper)
+	}
+	return false, false, false
+}
+
+// absorbSingletonInequality tightens one side of col from a singleton inequality row,
+// drops the row when strictly redundant, or reports infeasibility.
+func (st *lpPresolveState) absorbSingletonInequality(i, col int, a, imp, colFeasTol, sngRowTol float64, isUpper bool) (handled, progress, infeasible bool) {
+	r := &st.rows[i]
+	sense := r.sense
+	var oppBound, sameBound float64
+	if isUpper {
+		oppBound, sameBound = st.lb[col], st.ub[col]
+	} else {
+		oppBound, sameBound = st.ub[col], st.lb[col]
+	}
+	if (isUpper && imp < oppBound-colFeasTol) || (!isUpper && imp > oppBound+colFeasTol) {
+		return false, false, true
+	}
+	if (isUpper && imp < oppBound) || (!isUpper && imp > oppBound) {
+		res := exactSingletonRes(a, oppBound, r.rhs)
+		viol := res
+		if sense == GreaterEqual {
+			viol = -res
+		}
+		if math.IsNaN(viol) || viol > sngRowTol {
+			return false, false, true
+		}
+		return false, false, false
+	}
+	if (isUpper && imp < sameBound-presolveBoundChangeTol) || (!isUpper && imp > sameBound+presolveBoundChangeTol) {
+		if isUpper {
+			st.ub[col] = imp
+		} else {
+			st.lb[col] = imp
+		}
+		st.tightened++
+		st.singletons = append(st.singletons, lpSingletonAction{
+			origRow: i,
+			col:     col,
+			coeff:   a,
+			sense:   sense,
+			isUpper: isUpper,
+		})
+		r.active = false
+		st.removedRows++
+		st.emitStep(lpPresolveEvent{kind: lpStepSingletonRow, row: i, col: col})
+		return true, true, false
+	}
+	redundTol := max(lpRedundMargin, presolveRelScaleTol*max(1.0, math.Abs(sameBound)))
+	if (isUpper && imp > sameBound && imp >= sameBound+redundTol) || (!isUpper && imp < sameBound && imp <= sameBound-redundTol) {
+		r.active = false
+		st.removedRows++
+		st.emitStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
+		return true, true, false
+	}
+	return false, false, false
+}
+
+// reduceSingletonAndRedundantRows absorbs singleton rows into variable bounds and drops
+// empty or strictly redundant inequality rows.
+func (st *lpPresolveState) reduceSingletonAndRedundantRows() (progress, infeasible bool) {
+	for i := range st.m {
+		r := &st.rows[i]
+		if !r.active {
+			continue
+		}
+		if len(r.cols) == 0 {
+			if emptyRowInfeasible(r.sense, r.rhs, st.rowMaxA[i], st.rowFixedL1[i]) {
+				return false, true
+			}
+			r.active = false
+			st.removedRows++
+			progress = true
+			st.emitStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
+			continue
+		}
+		if len(r.cols) == 1 {
+			handled, rowProg, infeas := st.absorbSingletonRow(i)
+			if infeas {
+				return false, true
+			}
+			if rowProg {
+				progress = true
+			}
+			if handled {
+				continue
+			}
+		}
+
+		// Drop strictly redundant inequality rows (never drop if margin is zero/ambiguous).
+		var s rowActivitySummary
+		switch r.sense {
+		case LessEqual:
+			early := evalRowActivitySummaryInto(&s, r.cols, r.vals, st.lb, st.ub, r.rhs, true, true, true)
+			if !early && !s.extreme {
+				rowActScale := max(math.Abs(r.rhs), max(max(s.l1Min, s.l1Max), st.rowFixedL1[i]))
+				infeasTol := s.infeasTol(rowActScale)
+				redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
+				if s.minInfCount == 0 && s.slackHi < -infeasTol {
+					return false, true
+				}
+				if s.maxInfCount == 0 && s.deficitLo > redundTol {
+					r.active = false
+					st.removedRows++
+					progress = true
+					st.emitStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
+				}
+			}
+		case GreaterEqual:
+			early := evalRowActivitySummaryInto(&s, r.cols, r.vals, st.lb, st.ub, r.rhs, true, true, true)
+			if !early && !s.extreme {
+				rowActScale := max(math.Abs(r.rhs), max(max(s.l1Min, s.l1Max), st.rowFixedL1[i]))
+				infeasTol := s.infeasTol(rowActScale)
+				redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
+				if s.maxInfCount == 0 && s.deficitLo > infeasTol {
+					return false, true
+				}
+				if s.minInfCount == 0 && s.slackHi < -redundTol {
+					r.active = false
+					st.removedRows++
+					progress = true
+					st.emitStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
+				}
+			}
+		}
+	}
+	return progress, false
+}
+
+// fixDominatedCols fixes unblocked or dual-dominated columns to their optimal bound.
+// colDirMask bits: 0 blocks up (LE a>0 or GE a<0), 1 blocks down (LE a<0 or GE a>0), 2 touches EQ.
+func (st *lpPresolveState) fixDominatedCols(colDirMask []uint8) bool {
+	clear(colDirMask)
+	for i := range st.m {
+		r := &st.rows[i]
+		if !r.active {
+			continue
+		}
+		for k, col := range r.cols {
+			a := r.vals[k]
+			if a == 0 {
+				continue
+			}
+			switch r.sense {
+			case Equal:
+				colDirMask[col] |= 4
+			case LessEqual:
+				if a > 0 {
+					colDirMask[col] |= 1
+				} else {
+					colDirMask[col] |= 2
+				}
+			case GreaterEqual:
+				if a > 0 {
+					colDirMask[col] |= 2
+				} else {
+					colDirMask[col] |= 1
+				}
+			}
+		}
+	}
+
+	progress := false
+	for j := range st.n {
+		if st.lb[j] == st.ub[j] {
+			continue
+		}
+		mask := colDirMask[j]
+		if mask&4 != 0 {
+			continue
+		}
+		cj := st.orig.objMin[j]
+		switch {
+		case mask == 0 && cj > 0 && !math.IsInf(st.lb[j], -1):
+			st.ub[j] = st.lb[j]
+			st.tightened++
+			progress = true
+			st.emitStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: true})
+		case mask == 0 && cj < 0 && !math.IsInf(st.ub[j], 1):
+			st.lb[j] = st.ub[j]
+			st.tightened++
+			progress = true
+			st.emitStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: false})
+		case mask == 0 && cj == 0:
+			var val float64
+			hasVal := false
+			switch {
+			case !math.IsInf(st.lb[j], -1) && !math.IsInf(st.ub[j], 1):
+				val = st.lb[j]
+				if st.lb[j] <= 0 && 0 <= st.ub[j] {
+					val = 0
+				}
+				hasVal = true
+			case !math.IsInf(st.lb[j], -1):
+				val = max(0.0, st.lb[j])
+				hasVal = true
+			case !math.IsInf(st.ub[j], 1):
+				val = min(0.0, st.ub[j])
+				hasVal = true
+			}
+			if hasVal {
+				st.lb[j] = val
+				st.ub[j] = val
+				st.tightened++
+				progress = true
+				st.emitStep(lpPresolveEvent{kind: lpStepZeroObjEmptyColFix, col: j, val: val})
+			}
+		case mask == 1 && cj >= 0 && !math.IsInf(st.lb[j], -1):
+			st.ub[j] = st.lb[j]
+			st.tightened++
+			progress = true
+			st.emitStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: true})
+		case mask == 2 && cj <= 0 && !math.IsInf(st.ub[j], 1):
+			st.lb[j] = st.ub[j]
+			st.tightened++
+			progress = true
+			st.emitStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: false})
+		}
+	}
+	return progress
+}
+
 func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Time, done <-chan struct{}, obs *presolveObserver) lpPresolveResult {
 	if maxPasses <= 0 {
 		maxPasses = defaultPresolveMaxPass
@@ -3669,495 +4094,102 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 		rowMaxA[i] = maxA
 	}
 
-	colSubstDone := make([]bool, n)
-	colSkipped := make([]bool, n)
 	var colTouched []bool
 	if obs != nil && obs.onLPStep != nil {
 		colTouched = make([]bool, n)
 	}
-	colDirMask := make([]uint8, n) // bit 0: blocks up (LE a>0 or GE a<0), bit 1: blocks down (LE a<0 or GE a>0), bit 2: touches EQ
-	var nzSubstIdx []int
-	var singletons []lpSingletonAction
-	fixedSubst := 0
-	tightened := 0
-	removedRows := 0
-
-	const (
-		lpFixedMaxVal      = 1e12
-		lpFixedMaxTermRel  = 1e8
-		lpFixedMaxRHSMag   = 1e14
-		lpFixedMaxRHSErr   = 1e-11
-		lpSingletonMinCoef = 1e-9
-		lpSingletonMaxBnd  = 1e12
-		lpRedundMargin     = 1e-6
-	)
-
-	exactSingletonRes := func(a, xVal, rhs float64) float64 {
-		var acc dot2Acc
-		acc.addVal(-rhs)
-		acc.addProd(a, xVal)
-		if v, _, ok := acc.result(); ok {
-			return v
-		}
-		var w wideDotAcc
-		w.addVal(-rhs)
-		w.addProd(a, xVal)
-		return w.finish(math.NaN())
+	colSubstDone := make([]bool, n)
+	colSkipped := make([]bool, n)
+	colDirMask := make([]uint8, n)
+	st := lpPresolveState{
+		orig:       orig,
+		n:          n,
+		m:          m,
+		lb:         lb,
+		ub:         ub,
+		rows:       rows,
+		rowMaxA:    rowMaxA,
+		rowFixedL1: rowFixedL1,
+		colTouched: colTouched,
+		obs:        obs,
 	}
 
 	for range maxPasses {
 		if stopRequested(deadline, done) {
 			return lpPresolveResult{Reduced: orig, TimedOut: true}
 		}
-		progress := false
-
-		// 1. Substitute fixed variables (both zero and bounded non-zero) out of active rows.
-		hasNewFixed := false
-		for j := range n {
-			if !colSubstDone[j] && lb[j] == ub[j] && !math.IsNaN(lb[j]) && math.Abs(lb[j]) <= lpFixedMaxVal {
-				hasNewFixed = true
-				break
-			}
+		progress := st.substituteFixedVars(colSubstDone, colSkipped)
+		rowProg, infeas := st.reduceSingletonAndRedundantRows()
+		if infeas {
+			return lpPresolveResult{Infeasible: true, FixedSubst: st.fixedSubst}
 		}
-		if hasNewFixed {
-			clear(colSkipped)
-			if colTouched != nil {
-				clear(colTouched)
-			}
-			for i := range m {
-				r := &rows[i]
-				if !r.active || len(r.cols) == 0 {
-					continue
-				}
-				k := 0
-				for k < len(r.cols) {
-					col := r.cols[k]
-					if !colSubstDone[col] && lb[col] == 0 && ub[col] == 0 {
-						if colTouched != nil && r.vals[k] != 0 {
-							colTouched[col] = true
-						}
-						r.ensureOwned()
-						last := len(r.cols) - 1
-						r.cols[k] = r.cols[last]
-						r.vals[k] = r.vals[last]
-						r.cols = r.cols[:last]
-						r.vals = r.vals[:last]
-						fixedSubst++
-						progress = true
-						continue
-					}
-					k++
-				}
-				nzSubstIdx = nzSubstIdx[:0]
-				scale := max(1.0, math.Abs(r.rhs))
-				for k, col := range r.cols {
-					if !colSubstDone[col] && lb[col] == ub[col] && lb[col] != 0 && !math.IsNaN(lb[col]) && math.Abs(lb[col]) <= lpFixedMaxVal {
-						term := r.vals[k] * lb[col]
-						if !isNonFinite(term) && math.Abs(term) <= lpFixedMaxTermRel*scale {
-							nzSubstIdx = append(nzSubstIdx, k)
-						} else {
-							colSkipped[col] = true
-						}
-					}
-				}
-				if len(nzSubstIdx) > 0 {
-					var w wideDotAcc
-					oldRHS := r.rhs
-					substL1 := 0.0
-					w.addVal(oldRHS)
-					for _, idx := range nzSubstIdx {
-						prod := -r.vals[idx] * lb[r.cols[idx]]
-						substL1 += math.Abs(prod)
-						w.addProd(-r.vals[idx], lb[r.cols[idx]])
-					}
-					top, rem, ok := w.finishDD()
-					if ok && !isNonFinite(top) && math.Abs(top) <= lpFixedMaxRHSMag && math.Abs(rem) <= lpFixedMaxRHSErr {
-						r.ensureOwned()
-						r.rhs = top
-						rowFixedL1[i] += math.Abs(oldRHS) + substL1
-						for _, pos := range slices.Backward(nzSubstIdx) {
-							if colTouched != nil && r.vals[pos] != 0 {
-								colTouched[r.cols[pos]] = true
-							}
-							last := len(r.cols) - 1
-							r.cols[pos] = r.cols[last]
-							r.vals[pos] = r.vals[last]
-							r.cols = r.cols[:last]
-							r.vals = r.vals[:last]
-							fixedSubst++
-						}
-						progress = true
-					} else {
-						for _, idx := range nzSubstIdx {
-							colSkipped[r.cols[idx]] = true
-						}
-					}
-				}
-			}
-			for j := range n {
-				if !colSubstDone[j] && !colSkipped[j] && lb[j] == ub[j] && !math.IsNaN(lb[j]) && math.Abs(lb[j]) <= lpFixedMaxVal {
-					colSubstDone[j] = true
-					if colTouched != nil && colTouched[j] {
-						obs.onLPStep(lpPresolveEvent{kind: lpStepFixedSubst, col: j, val: lb[j]})
-					}
-				}
-			}
+		if rowProg {
+			progress = true
 		}
-
-		// 2. Singleton row bound absorption and empty/redundant row removal.
-		for i := range m {
-			r := &rows[i]
-			if !r.active {
-				continue
-			}
-			if len(r.cols) == 0 {
-				if emptyRowInfeasible(r.sense, r.rhs, rowMaxA[i], rowFixedL1[i]) {
-					return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-				}
-				r.active = false
-				removedRows++
-				progress = true
-				if obs != nil && obs.onLPStep != nil {
-					obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
-				}
-				continue
-			}
-			if len(r.cols) == 1 {
-				col := r.cols[0]
-				a := r.vals[0]
-				if math.Abs(a) >= lpSingletonMinCoef && !isNonFinite(r.rhs) {
-					imp := r.rhs / a
-					if !isNonFinite(imp) && math.Abs(imp) <= lpSingletonMaxBnd {
-						sense := r.sense
-						// Convert negative-coefficient inequality into implied bound direction.
-						isUpper := (sense == LessEqual && a > 0) || (sense == GreaterEqual && a < 0)
-						isLower := (sense == GreaterEqual && a > 0) || (sense == LessEqual && a < 0)
-						sngRowTol := max(primalTol*min(1.0, math.Abs(a)), presolveRelScaleTol*max(math.Abs(r.rhs), rowFixedL1[i]))
-						colFeasTol := primalTol / max(1.0, math.Abs(a))
-						if rowFixedL1[i] > 0 {
-							colFeasTol = max(colFeasTol, sngRowTol/math.Abs(a))
-						}
-						if sense == Equal {
-							if imp < lb[col]-colFeasTol || imp > ub[col]+colFeasTol {
-								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-							}
-							clamped := min(max(imp, lb[col]), ub[col])
-							if res := exactSingletonRes(a, clamped, r.rhs); math.IsNaN(res) || math.Abs(res) > sngRowTol {
-								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-							}
-							if imp >= lb[col] && imp <= ub[col] {
-								if lb[col] < clamped-presolveBoundChangeTol || ub[col] > clamped+presolveBoundChangeTol {
-									lb[col] = clamped
-									ub[col] = clamped
-									tightened++
-									singletons = append(singletons, lpSingletonAction{
-										origRow: i,
-										col:     col,
-										coeff:   a,
-										sense:   sense,
-										isUpper: true,
-									})
-								}
-								r.active = false
-								removedRows++
-								progress = true
-								if obs != nil && obs.onLPStep != nil {
-									obs.onLPStep(lpPresolveEvent{kind: lpStepSingletonRow, row: i, col: col})
-								}
-								continue
-							}
-						} else if isUpper {
-							if imp < lb[col]-colFeasTol {
-								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-							}
-							if imp < lb[col] {
-								res := exactSingletonRes(a, lb[col], r.rhs)
-								viol := res
-								if sense == GreaterEqual {
-									viol = -res
-								}
-								if math.IsNaN(viol) || viol > sngRowTol {
-									return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-								}
-							} else if imp < ub[col]-presolveBoundChangeTol {
-								ub[col] = imp
-								tightened++
-								singletons = append(singletons, lpSingletonAction{
-									origRow: i,
-									col:     col,
-									coeff:   a,
-									sense:   sense,
-									isUpper: true,
-								})
-								r.active = false
-								removedRows++
-								progress = true
-								if obs != nil && obs.onLPStep != nil {
-									obs.onLPStep(lpPresolveEvent{kind: lpStepSingletonRow, row: i, col: col})
-								}
-								continue
-							} else {
-								upperRedundTol := max(lpRedundMargin, presolveRelScaleTol*max(1.0, math.Abs(ub[col])))
-								if imp > ub[col] && imp >= ub[col]+upperRedundTol {
-									r.active = false
-									removedRows++
-									progress = true
-									if obs != nil && obs.onLPStep != nil {
-										obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
-									}
-									continue
-								}
-							}
-						} else if isLower {
-							if imp > ub[col]+colFeasTol {
-								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-							}
-							if imp > ub[col] {
-								res := exactSingletonRes(a, ub[col], r.rhs)
-								viol := res
-								if sense == GreaterEqual {
-									viol = -res
-								}
-								if math.IsNaN(viol) || viol > sngRowTol {
-									return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-								}
-							} else if imp > lb[col]+presolveBoundChangeTol {
-								lb[col] = imp
-								tightened++
-								singletons = append(singletons, lpSingletonAction{
-									origRow: i,
-									col:     col,
-									coeff:   a,
-									sense:   sense,
-									isUpper: false,
-								})
-								r.active = false
-								removedRows++
-								progress = true
-								if obs != nil && obs.onLPStep != nil {
-									obs.onLPStep(lpPresolveEvent{kind: lpStepSingletonRow, row: i, col: col})
-								}
-								continue
-							} else {
-								lowerRedundTol := max(lpRedundMargin, presolveRelScaleTol*max(1.0, math.Abs(lb[col])))
-								if imp < lb[col] && imp <= lb[col]-lowerRedundTol {
-									r.active = false
-									removedRows++
-									progress = true
-									if obs != nil && obs.onLPStep != nil {
-										obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
-									}
-									continue
-								}
-							}
-						}
-					}
-				}
-			}
-
-			// Drop strictly redundant inequality rows (never drop if margin is zero/ambiguous).
-			var s rowActivitySummary
-			switch r.sense {
-			case LessEqual:
-				early := evalRowActivitySummaryInto(&s, r.cols, r.vals, lb, ub, r.rhs, true, true, true)
-				if !early && !s.extreme {
-					rowActScale := max(math.Abs(r.rhs), max(max(s.l1Min, s.l1Max), rowFixedL1[i]))
-					infeasTol := s.infeasTol(rowActScale)
-					redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
-					if s.minInfCount == 0 && s.slackHi < -infeasTol {
-						return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-					}
-					if s.maxInfCount == 0 && s.deficitLo > redundTol {
-						r.active = false
-						removedRows++
-						progress = true
-						if obs != nil && obs.onLPStep != nil {
-							obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
-						}
-					}
-				}
-			case GreaterEqual:
-				early := evalRowActivitySummaryInto(&s, r.cols, r.vals, lb, ub, r.rhs, true, true, true)
-				if !early && !s.extreme {
-					rowActScale := max(math.Abs(r.rhs), max(max(s.l1Min, s.l1Max), rowFixedL1[i]))
-					infeasTol := s.infeasTol(rowActScale)
-					redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
-					if s.maxInfCount == 0 && s.deficitLo > infeasTol {
-						return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
-					}
-					if s.minInfCount == 0 && s.slackHi < -redundTol {
-						r.active = false
-						removedRows++
-						progress = true
-						if obs != nil && obs.onLPStep != nil {
-							obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
-						}
-					}
-				}
-			}
+		if st.fixDominatedCols(colDirMask) {
+			progress = true
 		}
-
-		// 3. Dual column fixing on unblocked/dominated columns.
-		clear(colDirMask)
-		for i := range m {
-			r := &rows[i]
-			if !r.active {
-				continue
-			}
-			for k, col := range r.cols {
-				a := r.vals[k]
-				if a == 0 {
-					continue
-				}
-				switch r.sense {
-				case Equal:
-					colDirMask[col] |= 4
-				case LessEqual:
-					if a > 0 {
-						colDirMask[col] |= 1
-					} else {
-						colDirMask[col] |= 2
-					}
-				case GreaterEqual:
-					if a > 0 {
-						colDirMask[col] |= 2
-					} else {
-						colDirMask[col] |= 1
-					}
-				}
-			}
-		}
-		for j := range n {
-			if lb[j] == ub[j] {
-				continue
-			}
-			mask := colDirMask[j]
-			if mask&4 != 0 {
-				continue
-			}
-			cj := orig.objMin[j]
-			if mask == 0 {
-				if cj > 0 && !math.IsInf(lb[j], -1) {
-					ub[j] = lb[j]
-					tightened++
-					progress = true
-					if obs != nil && obs.onLPStep != nil {
-						obs.onLPStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: true})
-					}
-				} else if cj < 0 && !math.IsInf(ub[j], 1) {
-					lb[j] = ub[j]
-					tightened++
-					progress = true
-					if obs != nil && obs.onLPStep != nil {
-						obs.onLPStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: false})
-					}
-				} else if cj == 0 {
-					var val float64
-					hasVal := false
-					switch {
-					case !math.IsInf(lb[j], -1) && !math.IsInf(ub[j], 1):
-						val = lb[j]
-						if lb[j] <= 0 && 0 <= ub[j] {
-							val = 0
-						}
-						hasVal = true
-					case !math.IsInf(lb[j], -1):
-						val = max(0.0, lb[j])
-						hasVal = true
-					case !math.IsInf(ub[j], 1):
-						val = min(0.0, ub[j])
-						hasVal = true
-					}
-					if hasVal {
-						lb[j] = val
-						ub[j] = val
-						tightened++
-						progress = true
-						if obs != nil && obs.onLPStep != nil {
-							obs.onLPStep(lpPresolveEvent{kind: lpStepZeroObjEmptyColFix, col: j, val: val})
-						}
-					}
-				}
-			} else if mask == 1 && cj >= 0 && !math.IsInf(lb[j], -1) {
-				ub[j] = lb[j]
-				tightened++
-				progress = true
-				if obs != nil && obs.onLPStep != nil {
-					obs.onLPStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: true})
-				}
-			} else if mask == 2 && cj <= 0 && !math.IsInf(ub[j], 1) {
-				lb[j] = ub[j]
-				tightened++
-				progress = true
-				if obs != nil && obs.onLPStep != nil {
-					obs.onLPStep(lpPresolveEvent{kind: lpStepDualColFix, col: j, toLower: false})
-				}
-			}
-		}
-
 		if !progress {
 			break
 		}
 	}
 
-	if tightened == 0 && removedRows == 0 && fixedSubst == 0 {
+	if st.tightened == 0 && st.removedRows == 0 && st.fixedSubst == 0 {
 		return lpPresolveResult{Reduced: orig}
 	}
 
-	for i := range rows {
-		r := &rows[i]
+	for i := range st.rows {
+		r := &st.rows[i]
 		if !r.active {
 			continue
 		}
 		kept := 0
 		for _, col := range r.cols {
-			if lb[col] == 0 && ub[col] == 0 {
+			if st.lb[col] == 0 && st.ub[col] == 0 {
 				continue
 			}
 			kept++
 		}
 		if kept == 0 {
-			if emptyRowInfeasible(r.sense, r.rhs, rowMaxA[i], rowFixedL1[i]) {
-				return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
+			if emptyRowInfeasible(r.sense, r.rhs, st.rowMaxA[i], st.rowFixedL1[i]) {
+				return lpPresolveResult{Infeasible: true, FixedSubst: st.fixedSubst}
 			}
-			if obs != nil && obs.onLPStep != nil {
-				obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
-			}
+			st.emitStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
 		}
 	}
 
-	if obs != nil && obs.onLPStep != nil {
-		clear(colTouched)
-		for i := range rows {
-			r := &rows[i]
+	if st.colTouched != nil {
+		clear(st.colTouched)
+		for i := range st.rows {
+			r := &st.rows[i]
 			if !r.active {
 				continue
 			}
 			for k, col := range r.cols {
-				if lb[col] == 0 && ub[col] == 0 && r.vals[k] != 0 {
-					colTouched[col] = true
+				if st.lb[col] == 0 && st.ub[col] == 0 && r.vals[k] != 0 {
+					st.colTouched[col] = true
 				}
 			}
 		}
-		for j := range n {
-			if colTouched[j] {
-				obs.onLPStep(lpPresolveEvent{kind: lpStepFixedSubst, col: j, val: 0})
+		for j := range st.n {
+			if st.colTouched[j] {
+				st.emitStep(lpPresolveEvent{kind: lpStepFixedSubst, col: j, val: 0})
 			}
 		}
 	}
 
-	red, origRowIdx, droppedEmpty, infeas := buildCompiledDirectWithRowMap(orig, rows, lb, ub, rowMaxA, rowFixedL1, true)
+	red, origRowIdx, droppedEmpty, infeas := buildCompiledDirectWithRowMap(orig, st.rows, st.lb, st.ub, st.rowMaxA, st.rowFixedL1, true)
 	if infeas {
-		return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
+		return lpPresolveResult{Infeasible: true, FixedSubst: st.fixedSubst}
 	}
-	removedRows += droppedEmpty
+	st.removedRows += droppedEmpty
 	return lpPresolveResult{
 		Reduced:         red,
 		OrigRowIdx:      origRowIdx,
-		Singletons:      singletons,
-		FixedSubst:      fixedSubst,
-		TightenedBounds: tightened,
-		RemovedRows:     removedRows,
+		Singletons:      st.singletons,
+		FixedSubst:      st.fixedSubst,
+		TightenedBounds: st.tightened,
+		RemovedRows:     st.removedRows,
 	}
 }
 
@@ -4240,10 +4272,20 @@ func postsolveLP(orig *CompiledProblem, pre *lpPresolveResult, res *Result) bool
 		yMin[origRow] = y
 	}
 
+	// postsolveLP verifies reconstructed original-space KKT conditions at verifyFeasTol (1e-5)
+	// rather than working-basis dualTol (1e-7) so small dual sign noise up to verifyFeasTol is
+	// clamped to 0 before original reduced costs are formed; singleton unwinding ignores noise
+	// below degenStepTol (1e-11).
+	const (
+		postsolveDualZeroTol = degenStepTol  // 1e-11
+		postsolveDualSignTol = verifyFeasTol // 1e-5
+		postsolveCompTol     = 1e-3
+	)
+
 	for _, s := range slices.Backward(pre.Singletons) {
 		if s.sense != Equal {
 			slack, rowL1 := evalOrigRowSlack(orig, s.origRow, res.Values)
-			activeTol := max(presolveFeasTol*math.Abs(s.coeff)*max(1.0, math.Abs(res.Values[s.col])), 1e-11*rowL1)
+			activeTol := max(presolveFeasTol*math.Abs(s.coeff)*max(1.0, math.Abs(res.Values[s.col])), postsolveDualZeroTol*rowL1)
 			if (s.sense == LessEqual && slack < -activeTol) || (s.sense == GreaterEqual && slack > activeTol) {
 				continue
 			}
@@ -4254,11 +4296,11 @@ func postsolveLP(orig *CompiledProblem, pre *lpPresolveResult, res *Result) bool
 		}
 		var absorb bool
 		if s.sense == Equal {
-			absorb = math.Abs(rcCol) > 1e-11
+			absorb = math.Abs(rcCol) > postsolveDualZeroTol
 		} else if s.isUpper {
-			absorb = rcCol < -1e-11
+			absorb = rcCol < -postsolveDualZeroTol
 		} else {
-			absorb = rcCol > 1e-11
+			absorb = rcCol > postsolveDualZeroTol
 		}
 		if absorb {
 			yVal := rcCol / s.coeff
@@ -4269,8 +4311,6 @@ func postsolveLP(orig *CompiledProblem, pre *lpPresolveResult, res *Result) bool
 		}
 	}
 
-	const dualSignTol = 1e-5
-	const compTol = 1e-3
 	for i := range m {
 		yi := yMin[i]
 		if math.IsNaN(yi) || math.IsInf(yi, 0) {
@@ -4279,25 +4319,25 @@ func postsolveLP(orig *CompiledProblem, pre *lpPresolveResult, res *Result) bool
 		slack, rowL1 := evalOrigRowSlack(orig, i, res.Values)
 		switch orig.rowSense[i] {
 		case LessEqual:
-			if yi > dualSignTol*max(1.0, math.Abs(yi)) {
+			if yi > postsolveDualSignTol*max(1.0, math.Abs(yi)) {
 				return false
 			}
 			if yi > 0 {
 				yi = 0
 				yMin[i] = 0
 			}
-			if slack < -1e-5*rowL1 && math.Abs(yi*slack) > compTol*max(1.0, math.Abs(orig.rowRHS[i])) {
+			if slack < -postsolveDualSignTol*rowL1 && math.Abs(yi*slack) > postsolveCompTol*max(1.0, math.Abs(orig.rowRHS[i])) {
 				return false
 			}
 		case GreaterEqual:
-			if yi < -dualSignTol*max(1.0, math.Abs(yi)) {
+			if yi < -postsolveDualSignTol*max(1.0, math.Abs(yi)) {
 				return false
 			}
 			if yi < 0 {
 				yi = 0
 				yMin[i] = 0
 			}
-			if slack > 1e-5*rowL1 && math.Abs(yi*slack) > compTol*max(1.0, math.Abs(orig.rowRHS[i])) {
+			if slack > postsolveDualSignTol*rowL1 && math.Abs(yi*slack) > postsolveCompTol*max(1.0, math.Abs(orig.rowRHS[i])) {
 				return false
 			}
 		}
@@ -4311,14 +4351,14 @@ func postsolveLP(orig *CompiledProblem, pre *lpPresolveResult, res *Result) bool
 		}
 		xj := res.Values[j]
 		lbj, ubj := orig.varLB[j], orig.varUB[j]
-		tol := dualSignTol * max(1.0, max(math.Abs(orig.objMin[j]), math.Abs(rcj)))
-		if !math.IsInf(ubj, 1) && rcj < -tol && xj < ubj-1e-5 {
-			if math.Abs(rcj*(ubj-xj)) > compTol*max(1.0, max(math.Abs(rcj), math.Abs(xj))) {
+		tol := postsolveDualSignTol * max(1.0, max(math.Abs(orig.objMin[j]), math.Abs(rcj)))
+		if !math.IsInf(ubj, 1) && rcj < -tol && xj < ubj-postsolveDualSignTol {
+			if math.Abs(rcj*(ubj-xj)) > postsolveCompTol*max(1.0, max(math.Abs(rcj), math.Abs(xj))) {
 				return false
 			}
 		}
-		if !math.IsInf(lbj, -1) && rcj > tol && xj > lbj+1e-5 {
-			if math.Abs(rcj*(xj-lbj)) > compTol*max(1.0, max(math.Abs(rcj), math.Abs(xj))) {
+		if !math.IsInf(lbj, -1) && rcj > tol && xj > lbj+postsolveDualSignTol {
+			if math.Abs(rcj*(xj-lbj)) > postsolveCompTol*max(1.0, max(math.Abs(rcj), math.Abs(xj))) {
 				return false
 			}
 		}

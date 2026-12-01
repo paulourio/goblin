@@ -51,6 +51,7 @@ type PythonBaselineEntry struct {
 	TSolveTrialsMS        []float64          `json:"t_solve_trials_ms,omitempty"`
 	TTotalTrialsMS        []float64          `json:"t_total_trials_ms,omitempty"`
 	CPUAffinity           string             `json:"cpu_affinity,omitempty"`
+	HostTopology          *HostTopology      `json:"host_topology,omitempty"`
 	GitCommit             string             `json:"git_commit,omitempty"`
 	GitDirty              bool               `json:"git_dirty,omitzero"`
 	SourceFingerprint     string             `json:"source_fingerprint,omitempty"`
@@ -60,41 +61,42 @@ type PythonBaselineEntry struct {
 
 // PythonMADBaselineEntry matches the JSON output produced by bench/python_mad_baseline.py.
 type PythonMADBaselineEntry struct {
-	ID                string     `json:"id"`
-	Tier              string     `json:"tier"`
-	Family            string     `json:"family"`
-	Groups            int        `json:"groups"`
-	Items             int        `json:"items"`
-	Periods           int        `json:"periods"`
-	Trials            int        `json:"trials"`
-	TimeLimitMS       int        `json:"time_limit_ms"`
-	NumVars           int        `json:"num_vars"`
-	NumConstraints    int        `json:"num_constraints"`
-	Status            string     `json:"status"`
-	TrialStatuses     []string   `json:"trial_statuses,omitempty"`
-	HasIncumbent      bool       `json:"has_incumbent"`
-	Objective         *float64   `json:"objective"`
-	TrialObjectives   []*float64 `json:"trial_objectives,omitempty"`
-	OptimalCount      int        `json:"optimal_count"`
-	TimeLimitCount    int        `json:"time_limit_count"`
-	PuLPVersion       string     `json:"pulp_version"`
-	CBCPath           string     `json:"cbc_path"`
-	CBCVersion        string     `json:"cbc_version"`
-	CBCSha256         string     `json:"cbc_sha256,omitempty"`
-	CPUAffinity       string     `json:"cpu_affinity,omitempty"`
-	GitCommit         string     `json:"git_commit,omitempty"`
-	GitDirty          bool       `json:"git_dirty,omitzero"`
-	SourceFingerprint string     `json:"source_fingerprint,omitempty"`
-	UnameRelease      string     `json:"uname_release,omitempty"`
-	MeasuredAt        string     `json:"measured_at,omitempty"`
-	TParseMedianMS    float64    `json:"t_parse_median_ms"`
-	TBuildMedianMS    float64    `json:"t_build_median_ms"`
-	TSolveMedianMS    float64    `json:"t_solve_median_ms"`
-	TSolveTrialsMS    []float64  `json:"t_solve_trials_ms,omitempty"`
-	TTotalMedianMS    float64    `json:"t_total_median_ms"`
-	TTotalMeanMS      float64    `json:"t_total_mean_ms"`
-	TTotalSDMS        float64    `json:"t_total_sd_ms"`
-	TTotalTrialsMS    []float64  `json:"t_total_trials_ms,omitempty"`
+	ID                string        `json:"id"`
+	Tier              string        `json:"tier"`
+	Family            string        `json:"family"`
+	Groups            int           `json:"groups"`
+	Items             int           `json:"items"`
+	Periods           int           `json:"periods"`
+	Trials            int           `json:"trials"`
+	TimeLimitMS       int           `json:"time_limit_ms"`
+	NumVars           int           `json:"num_vars"`
+	NumConstraints    int           `json:"num_constraints"`
+	Status            string        `json:"status"`
+	TrialStatuses     []string      `json:"trial_statuses,omitempty"`
+	HasIncumbent      bool          `json:"has_incumbent"`
+	Objective         *float64      `json:"objective"`
+	TrialObjectives   []*float64    `json:"trial_objectives,omitempty"`
+	OptimalCount      int           `json:"optimal_count"`
+	TimeLimitCount    int           `json:"time_limit_count"`
+	PuLPVersion       string        `json:"pulp_version"`
+	CBCPath           string        `json:"cbc_path"`
+	CBCVersion        string        `json:"cbc_version"`
+	CBCSha256         string        `json:"cbc_sha256,omitempty"`
+	CPUAffinity       string        `json:"cpu_affinity,omitempty"`
+	HostTopology      *HostTopology `json:"host_topology,omitempty"`
+	GitCommit         string        `json:"git_commit,omitempty"`
+	GitDirty          bool          `json:"git_dirty,omitzero"`
+	SourceFingerprint string        `json:"source_fingerprint,omitempty"`
+	UnameRelease      string        `json:"uname_release,omitempty"`
+	MeasuredAt        string        `json:"measured_at,omitempty"`
+	TParseMedianMS    float64       `json:"t_parse_median_ms"`
+	TBuildMedianMS    float64       `json:"t_build_median_ms"`
+	TSolveMedianMS    float64       `json:"t_solve_median_ms"`
+	TSolveTrialsMS    []float64     `json:"t_solve_trials_ms,omitempty"`
+	TTotalMedianMS    float64       `json:"t_total_median_ms"`
+	TTotalMeanMS      float64       `json:"t_total_mean_ms"`
+	TTotalSDMS        float64       `json:"t_total_sd_ms"`
+	TTotalTrialsMS    []float64     `json:"t_total_trials_ms,omitempty"`
 }
 
 // CheckpointMetrics captures Solver-Core timings and counts for one solver setup.
@@ -146,71 +148,74 @@ type ProblemBenchResult struct {
 	GoVersion         string            `json:"go_version,omitempty"`
 	SourceFingerprint string            `json:"source_fingerprint,omitempty"`
 	CPUAffinity       string            `json:"cpu_affinity,omitempty"`
+	HostTopology      *HostTopology     `json:"host_topology,omitempty"`
 	UnameRelease      string            `json:"uname_release,omitempty"`
 	MeasuredAt        string            `json:"measured_at,omitempty"`
 }
 
 // SciPyAssignEntry matches the JSON output produced by bench/scipy_assign_baseline.py.
 type SciPyAssignEntry struct {
-	ID                string    `json:"id"`
-	Tier              string    `json:"tier"`
-	Rows              int       `json:"rows"`
-	Cols              int       `json:"cols"`
-	Sense             int       `json:"sense"`
-	Family            string    `json:"family"`
-	Trials            int       `json:"trials"`
-	SciPyVersion      string    `json:"scipy_version"`
-	NumPyVersion      string    `json:"numpy_version"`
-	CPUAffinity       string    `json:"cpu_affinity,omitempty"`
-	GitCommit         string    `json:"git_commit,omitempty"`
-	GitDirty          bool      `json:"git_dirty,omitzero"`
-	SourceFingerprint string    `json:"source_fingerprint,omitempty"`
-	UnameRelease      string    `json:"uname_release,omitempty"`
-	MeasuredAt        string    `json:"measured_at,omitempty"`
-	Objective         float64   `json:"objective"`
-	TrialObjectives   []float64 `json:"trial_objectives,omitempty"`
-	TPrepMedianMS     float64   `json:"t_prep_median_ms"`
-	TSolveMedianMS    float64   `json:"t_solve_median_ms"`
-	TTotalMedianMS    float64   `json:"t_total_median_ms"`
-	TSolveMeanMS      float64   `json:"t_solve_mean_ms"`
-	TSolveSDMS        float64   `json:"t_solve_sd_ms"`
-	TTotalMeanMS      float64   `json:"t_total_mean_ms"`
-	TTotalSDMS        float64   `json:"t_total_sd_ms"`
-	TSolveTrialsMS    []float64 `json:"t_solve_trials_ms,omitempty"`
-	TTotalTrialsMS    []float64 `json:"t_total_trials_ms,omitempty"`
+	ID                string        `json:"id"`
+	Tier              string        `json:"tier"`
+	Rows              int           `json:"rows"`
+	Cols              int           `json:"cols"`
+	Sense             int           `json:"sense"`
+	Family            string        `json:"family"`
+	Trials            int           `json:"trials"`
+	SciPyVersion      string        `json:"scipy_version"`
+	NumPyVersion      string        `json:"numpy_version"`
+	CPUAffinity       string        `json:"cpu_affinity,omitempty"`
+	HostTopology      *HostTopology `json:"host_topology,omitempty"`
+	GitCommit         string        `json:"git_commit,omitempty"`
+	GitDirty          bool          `json:"git_dirty,omitzero"`
+	SourceFingerprint string        `json:"source_fingerprint,omitempty"`
+	UnameRelease      string        `json:"uname_release,omitempty"`
+	MeasuredAt        string        `json:"measured_at,omitempty"`
+	Objective         float64       `json:"objective"`
+	TrialObjectives   []float64     `json:"trial_objectives,omitempty"`
+	TPrepMedianMS     float64       `json:"t_prep_median_ms"`
+	TSolveMedianMS    float64       `json:"t_solve_median_ms"`
+	TTotalMedianMS    float64       `json:"t_total_median_ms"`
+	TSolveMeanMS      float64       `json:"t_solve_mean_ms"`
+	TSolveSDMS        float64       `json:"t_solve_sd_ms"`
+	TTotalMeanMS      float64       `json:"t_total_mean_ms"`
+	TTotalSDMS        float64       `json:"t_total_sd_ms"`
+	TSolveTrialsMS    []float64     `json:"t_solve_trials_ms,omitempty"`
+	TTotalTrialsMS    []float64     `json:"t_total_trials_ms,omitempty"`
 }
 
 // AssignBenchResult stores all pipeline and solve measurements for one LSAP corpus family.
 type AssignBenchResult struct {
-	ID                string    `json:"id"`
-	Tier              string    `json:"tier"`
-	Rows              int       `json:"rows"`
-	Cols              int       `json:"cols"`
-	Sense             int       `json:"sense"`
-	Family            string    `json:"family"`
-	SIMDEnabled       bool      `json:"simd_enabled"`
-	PairedABBA        bool      `json:"paired_ab_ba,omitzero"`
-	SIMDTier          string    `json:"simd_tier,omitempty"`
-	CPUModel          string    `json:"cpu_model,omitempty"`
-	GOAMD64           string    `json:"goamd64,omitempty"`
-	Objective         float64   `json:"objective"`
-	TrialObjectives   []float64 `json:"trial_objectives,omitempty"`
-	TPrepMS           float64   `json:"t_prep_ms"`
-	TSolveMS          float64   `json:"t_solve_ms"`
-	TTotalMS          float64   `json:"t_total_ms"`
-	TSolveMeanMS      float64   `json:"t_solve_mean_ms"`
-	TSolveSDMS        float64   `json:"t_solve_sd_ms"`
-	TTotalMeanMS      float64   `json:"t_total_mean_ms"`
-	TTotalSDMS        float64   `json:"t_total_sd_ms"`
-	TSolveTrialsMS    []float64 `json:"t_solve_trials_ms,omitempty"`
-	TTotalTrialsMS    []float64 `json:"t_total_trials_ms,omitempty"`
-	GitCommit         string    `json:"git_commit,omitempty"`
-	GitDirty          bool      `json:"git_dirty,omitzero"`
-	GoVersion         string    `json:"go_version,omitempty"`
-	SourceFingerprint string    `json:"source_fingerprint,omitempty"`
-	CPUAffinity       string    `json:"cpu_affinity,omitempty"`
-	UnameRelease      string    `json:"uname_release,omitempty"`
-	MeasuredAt        string    `json:"measured_at,omitempty"`
+	ID                string        `json:"id"`
+	Tier              string        `json:"tier"`
+	Rows              int           `json:"rows"`
+	Cols              int           `json:"cols"`
+	Sense             int           `json:"sense"`
+	Family            string        `json:"family"`
+	SIMDEnabled       bool          `json:"simd_enabled"`
+	PairedABBA        bool          `json:"paired_ab_ba,omitzero"`
+	SIMDTier          string        `json:"simd_tier,omitempty"`
+	CPUModel          string        `json:"cpu_model,omitempty"`
+	GOAMD64           string        `json:"goamd64,omitempty"`
+	Objective         float64       `json:"objective"`
+	TrialObjectives   []float64     `json:"trial_objectives,omitempty"`
+	TPrepMS           float64       `json:"t_prep_ms"`
+	TSolveMS          float64       `json:"t_solve_ms"`
+	TTotalMS          float64       `json:"t_total_ms"`
+	TSolveMeanMS      float64       `json:"t_solve_mean_ms"`
+	TSolveSDMS        float64       `json:"t_solve_sd_ms"`
+	TTotalMeanMS      float64       `json:"t_total_mean_ms"`
+	TTotalSDMS        float64       `json:"t_total_sd_ms"`
+	TSolveTrialsMS    []float64     `json:"t_solve_trials_ms,omitempty"`
+	TTotalTrialsMS    []float64     `json:"t_total_trials_ms,omitempty"`
+	GitCommit         string        `json:"git_commit,omitempty"`
+	GitDirty          bool          `json:"git_dirty,omitzero"`
+	GoVersion         string        `json:"go_version,omitempty"`
+	SourceFingerprint string        `json:"source_fingerprint,omitempty"`
+	CPUAffinity       string        `json:"cpu_affinity,omitempty"`
+	HostTopology      *HostTopology `json:"host_topology,omitempty"`
+	UnameRelease      string        `json:"uname_release,omitempty"`
+	MeasuredAt        string        `json:"measured_at,omitempty"`
 }
 
 // CanonicalBinarySizeIDs lists the four required binary-size and linker-DCE profiles in table order.
@@ -755,6 +760,8 @@ type provenance struct {
 	simdGoVersion    string
 	fingerprint      string
 	unameRelease     string
+	simdTier         string
+	hostTopology     *HostTopology
 	affinity         map[string]bool
 	goblinAffinity   map[string]bool
 }
@@ -784,7 +791,7 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 		affinity:       map[string]bool{},
 		goblinAffinity: map[string]bool{},
 	}
-	checkRec := func(sourceLabel, id, commit, fp, uname, aff string, dirty, isGoblin bool) error {
+	checkRec := func(sourceLabel, id, commit, fp, uname, aff string, topo *HostTopology, dirty, isGoblin bool) error {
 		if commit == "" || fp == "" {
 			return fmt.Errorf("%s entry %q lacks git_commit/source_fingerprint provenance (re-run benchmark suite)", sourceLabel, id)
 		}
@@ -802,6 +809,14 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 		}
 		if uname != "" && pv.unameRelease == "" {
 			pv.unameRelease = uname
+		}
+		if topo != nil {
+			if pv.hostTopology == nil {
+				pv.hostTopology = topo
+			} else if !HostTopologyEqual(pv.hostTopology, topo) {
+				return fmt.Errorf("%s mixes host CPU topologies (%s/%d CPUs vs %s/%d CPUs, entry %q)",
+					sourceLabel, pv.hostTopology.CPUModel, pv.hostTopology.OnlineCPUs, topo.CPUModel, topo.OnlineCPUs, id)
+			}
 		}
 		pv.dirty = pv.dirty || dirty
 		if aff != "" {
@@ -861,12 +876,12 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 	}
 
 	for id, py := range tb.Python {
-		if err := checkRec("python_baseline", id, py.GitCommit, py.SourceFingerprint, py.UnameRelease, py.CPUAffinity, py.GitDirty, false); err != nil {
+		if err := checkRec("python_baseline", id, py.GitCommit, py.SourceFingerprint, py.UnameRelease, py.CPUAffinity, py.HostTopology, py.GitDirty, false); err != nil {
 			return pv, err
 		}
 	}
 	for id, sp := range tb.SciPyAssign {
-		if err := checkRec("scipy_assign_baseline", id, sp.GitCommit, sp.SourceFingerprint, sp.UnameRelease, sp.CPUAffinity, sp.GitDirty, false); err != nil {
+		if err := checkRec("scipy_assign_baseline", id, sp.GitCommit, sp.SourceFingerprint, sp.UnameRelease, sp.CPUAffinity, sp.HostTopology, sp.GitDirty, false); err != nil {
 			return pv, err
 		}
 	}
@@ -890,11 +905,14 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 	}
 	for _, item := range maps {
 		for id, r := range item.m {
-			if err := checkRec(item.label, id, r.GitCommit, r.SourceFingerprint, r.UnameRelease, r.CPUAffinity, r.GitDirty, true); err != nil {
+			if err := checkRec(item.label, id, r.GitCommit, r.SourceFingerprint, r.UnameRelease, r.CPUAffinity, r.HostTopology, r.GitDirty, true); err != nil {
 				return pv, err
 			}
 			if err := checkGoBuild(item.label, id, r.GoVersion, r.SIMDEnabled, item.allowPaired && r.PairedABBA, item.expectSIMD); err != nil {
 				return pv, err
+			}
+			if item.expectSIMD && pv.simdTier == "" && r.SIMDTier != "" {
+				pv.simdTier = r.SIMDTier
 			}
 		}
 	}
@@ -908,7 +926,7 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 		{"goblin_assign_simd", true, false, tb.AssignSIMD},
 	} {
 		for id, r := range item.m {
-			if err := checkRec(item.label, id, r.GitCommit, r.SourceFingerprint, r.UnameRelease, r.CPUAffinity, r.GitDirty, true); err != nil {
+			if err := checkRec(item.label, id, r.GitCommit, r.SourceFingerprint, r.UnameRelease, r.CPUAffinity, r.HostTopology, r.GitDirty, true); err != nil {
 				return pv, err
 			}
 			if err := checkGoBuild(item.label, id, r.GoVersion, r.SIMDEnabled, item.allowPaired && r.PairedABBA, item.expectSIMD); err != nil {
@@ -917,7 +935,7 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 		}
 	}
 	for id, bs := range tb.BinarySize {
-		if err := checkRec("goblin_binary_size", id, bs.GitCommit, bs.SourceFingerprint, bs.UnameRelease, "", bs.GitDirty, false); err != nil {
+		if err := checkRec("goblin_binary_size", id, bs.GitCommit, bs.SourceFingerprint, bs.UnameRelease, "", nil, bs.GitDirty, false); err != nil {
 			return pv, err
 		}
 		if err := checkGoBuild("goblin_binary_size(default)", id, bs.DefaultGoVersion, false, false, false); err != nil {
@@ -928,7 +946,7 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 		}
 	}
 	for id, mr := range tb.MAD {
-		if err := checkRec("goblin_mad", id, mr.GitCommit, mr.SourceFingerprint, mr.UnameRelease, mr.CPUAffinity, mr.GitDirty, true); err != nil {
+		if err := checkRec("goblin_mad", id, mr.GitCommit, mr.SourceFingerprint, mr.UnameRelease, mr.CPUAffinity, mr.HostTopology, mr.GitDirty, true); err != nil {
 			return pv, err
 		}
 		if err := checkGoBuild("goblin_mad", id, mr.GoVersion, mr.SIMDEnabled, false, false); err != nil {
@@ -936,7 +954,7 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 		}
 	}
 	for id, py := range tb.PythonMAD {
-		if err := checkRec("python_mad_baseline", id, py.GitCommit, py.SourceFingerprint, py.UnameRelease, py.CPUAffinity, py.GitDirty, false); err != nil {
+		if err := checkRec("python_mad_baseline", id, py.GitCommit, py.SourceFingerprint, py.UnameRelease, py.CPUAffinity, py.HostTopology, py.GitDirty, false); err != nil {
 			return pv, err
 		}
 	}
@@ -1306,6 +1324,24 @@ func renderBlockWith(blockName string, tb *TelemetryBundle, dc *docgenCorpus) (s
 		if err := renderProvenance(&b, dc.milp(), dc.assign(), tb); err != nil {
 			return "", err
 		}
+	case "HOST_HARDWARE_BULLET":
+		pv, err := telemetryProvenance(tb)
+		if err != nil {
+			return "", err
+		}
+		if pv.hostTopology == nil {
+			return "", errors.New("telemetry lacks host_topology provenance (re-run benchmark suite)")
+		}
+		b.WriteString(FormatHostCPUHeader(pv.hostTopology, pv.simdTier) + "\n")
+	case "HOST_TOPOLOGY_BULLET":
+		pv, err := telemetryProvenance(tb)
+		if err != nil {
+			return "", err
+		}
+		if pv.hostTopology == nil {
+			return "", errors.New("telemetry lacks host_topology provenance (re-run benchmark suite)")
+		}
+		b.WriteString(FormatHostTopologyBullet(pv.hostTopology, strings.Trim(affinityList(pv.goblinAffinity), "`")) + "\n")
 	case "ASSIGN_TIER_SUMMARY_TABLE":
 		renderAssignTierSummaryTable(&b, dc.assign(), tb)
 	case "README_ASSIGN_SUMMARY_TABLE":
@@ -2465,7 +2501,8 @@ func BuildFinalReportMarkdown(tb *TelemetryBundle) (string, error) {
 
 ` + "```bash\ngo run ./cmd/goblin-bench -check-docs\n```" + `
 
-- **CPU**: ` + "`13th Gen Intel(R) Core(TM) i9-13900K`" + ` (x86_64, 30 logical CPUs exposed by ` + "`lscpu`" + `, AVX2 + FMA).
+<!-- BEGIN GENERATED:HOST_HARDWARE_BULLET -->
+<!-- END GENERATED:HOST_HARDWARE_BULLET -->
 - **Default pure-Go backend**: default ` + "`go build`" + ` (` + "`BackendGo`" + `, scalar kernels). All headline ` + "`goblin (Go)`" + ` timings use that build.
 - **Experimental SIMD build**: ` + "`GOEXPERIMENT=simd`" + `, which dispatches AVX2 kernels for slices of length 32 or more; see section 4.
 - **Optional C++ backend**: ` + "`gb.WithCBC()`" + ` (` + "`BackendCBC`" + `, built with ` + "`-tags cbc`" + `), driving in-process COIN-OR CBC/CLP (` + "`c1c171ec`" + `) through ` + "`cgo`" + `.

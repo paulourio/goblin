@@ -6,14 +6,8 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 | :--- | :--- | :--- | :--- |
 | R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
-| R24 | P2 | Take traced optima's objective and root bounds from the certificate | Certified B&B |
-| R25 | P2 | Certify LP optima whose float duality gap looks open | Certified LP |
-| R9 | P3 | Give tolerances that must agree one definition | Numerics |
-| R12 | P3 | Rewrite the guarantees in the formal guide as tables | Docs |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
-| R18 | P3 | Generate the benchmark host topology from the telemetry | Benchmark docs |
-| R19 | P3 | Split LP presolve by reduction rule | Code structure |
 
 ## P1: Before the Next Merge
 
@@ -53,57 +47,15 @@ The default and certified cut pipelines overlap in two families. Cover cuts exis
 - **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
 - **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
 
-### R24. Traced Optima With a Float Objective That Disagrees With the Certificate
-
-Two `FuzzStructLPAndMILP` inputs found on 29 November 2026 fail under `GOBLIN_FORMAL=1`, at `v1.3.0` and at the current tree alike. Their corpus files read:
-
-```text
-go test fuzz v1
-[]byte("20c00200000000000817010217111121000")
-```
-
-```text
-go test fuzz v1
-[]byte("21AX91711010001070107210107102A1100")
-```
-
-The first, `8865695cbb8baba9`, decodes to a MILP that minimizes $10^{12}(x_0 + x_1 + x_2 + x_3) - 0.1$ with $x_0$ binary and $x_1$ to $x_3$ free, subject to $10^{-8} x_1 \le -10^{12}$ and $-10^{12}(x_1 + x_2 + x_3) = 10^{12}$. The equality forces $x_1 + x_2 + x_3 = -1$, so the optimum is $-10^{12} - 0.1$ at $x_0 = 0$. With `WithVIPRTrace` the solve returns `StatusOptimal` with `BestBound` $-1.0000000000001 \times 10^{12}$, which equals that optimum, but with `Objective` and `RootLPBound` both $-0.1$. The reported point $x_1 = -10^{20}$, $x_2 = 10^{20}$ misses the equality by 1, less than the spacing of float64 values near $10^{20}$, and the same cancellation drops the $-10^{12}$ term from the float objective. The emitted certificate carries the exact incumbent, yet `VerifyVIPRTrace` rejects the trace, so this `StatusOptimal` breaks the rule that an uncertified traced optimum carries a valid certificate; default mode ends at `StatusNumericalError`.
-
-The second, `9260dfcf9f2d2467`, maximizes $10^{12}(x_1 - x_0) - 10^{12} x_4 + 10^{-8}(x_2 + x_3 + x_5) - 2.5$ subject to $10^{12} x_0 - 10^{12} x_1 + x_2 \ge 0$, with $x_0$ integer in $[0, 2]$ and $x_4$ binary; its exact optimum is 2.000000135. The traced solve reports `BestBound` 2.000000135 but `Objective` and `RootLPBound` 1.99995610, so the root bound lies below the optimum that it should bound from above, and `VerifyVIPRTrace` rejects that trace as well. In both cases the bound is right and the float objective is wrong, so raising the bound toward the objective would make it unsound.
-
-- **Next step**: in traced solves, take `Objective`, `RootLPBound`, and `RootCutBound` from the exact certificate, or fail closed when the float values disagree with it beyond the gap tolerances; never move `BestBound` toward the float objective.
-- **Done when**: both inputs pass `FuzzStructLPAndMILP` under `GOBLIN_FORMAL=1` and are kept as seeds.
-
-### R25. Certified LP Optima Whose Float Duality Gap Looks Open
-
-The witness builder `buildCertifiedLPOptimalWitness` in `certified.go` returns no witness when the reported LP optimum fails `approxLPPrimalDualValid`, before it tries the exact re-solve through `exactPolishBasisSolutionStop`, so certified mode fails closed with `ErrCertificationFailed`. On LPs with nearly repeated rows, the float64 dual bound of correct duals can miss the primal objective by more than that check allows. In `TestPhase1NearDuplicateRowVerdicts`, `near_dup_big` evaluates its dual bound to 0 against the optimum 0.0016, with $10^{-4}$ allowed, and `scaled_copy` evaluates it to $-10736$ against $-10749.86$, with 2.15 allowed. The LP `near_dup_big` fails this way at `v1.3.0`, and `scaled_copy` fails since the default solve reaches its exact optimum. When the float optimum was wrong instead, as at `9034dd1`, certified mode returned the exact optimum of both LPs.
-
-- **Next step**: let a failed float check skip only the direct witness built from the reported values, and run the exact re-solve either way, since `verifyCertifiedLP` re-checks every witness in exact arithmetic.
-- **Done when**: both LPs certify, and `TestPhase1NearDuplicateRowVerdicts` asserts it instead of accepting a fail-closed result.
-
 ## P3: Cleanups
 
 Every code change in this section touches sources that the telemetry fingerprint covers, so each one needs a full telemetry refresh in its own commit, and the changes on hot paths also need the appendix procedure. Batch these changes so that they share refreshes.
-
-### R9. Tolerance Pairs That Must Agree
-
-The solver names its tolerances by role next to the code that uses them, such as `primalTol` in `simplex.go` and `presolveIntTol` in `presolve.go`, and writes power-of-two error bounds as self-describing literals such as `0x1p-53`. A central table or a test that bans bare literals would move these decisions away from their code without removing any of them. The risk worth removing is narrower: two checks that must agree but read different constants. Most entries in the soundness bug ledger of `docs/formal-verification.md` trace to tolerance or rounding defects. The integrality family (`intFeasTol`, `heurIntBoundTol`, `presolveIntTol`, and `intSnapTol`) uses different values for different roles, which looks deliberate. Three ledger groups now share one definition: the row infeasibility test of `bcea1a4` in `rowActivitySummary.infeasTol`, the gap tests of Bug #3 in `isGapClosed`, and the cut tolerances of Bugs A to E, which the certificate recorder reads from `cuts.go`. Four groups still read thresholds that no one has compared: the incumbent checks of Bugs #13 and #14, whose callers pass 0, `primalTol`, `polishSkipTol`, or `incumbentTol`; the dual-noise filters and slack tightening in `simplex.go` from `8b96d2e`, `f2a1e5b`, and Bug #14; the checks of CBC output in `cbc_dualcheck.go` from `a6b00dd`; and the dual clamps in `postsolveLP`.
-
-- **Next step**: for each of those four groups, find every check that must agree with the fixed one, and give the group one definition, or a comment at each site that says why the values differ.
-- **Done when**: every tolerance group named in a ledger fix has one definition or a stated reason for differing.
-
-### R12. Guarantees in the Formal Guide as Tables
-
-At `7992f02`, `docs/formal-verification.md` has a median sentence length of 29 words, 24 sentences over 60 words, and a longest sentence of 147 words, counting each code span as one word; `docs/solver-internals.md` has a median of 27. Length did not hide the overclaims corrected in `453082f` and `7b6ef73`, though: they sat in sentences of 21 to 58 words. A claim shows that it outruns its proof only when it stands next to the exact statement of that proof, which a table row with theorem and assumption columns forces.
-
-- **Next step**: rewrite the guarantee and scope sections of `docs/formal-verification.md` as tables with one claim per row, naming the theorem, the checker, the Go code it covers, and its assumptions.
-- **Done when**: every guarantee in `docs/formal-verification.md` sits in such a table row.
 
 ### R13. Public-Instance Timing
 
 Every speed claim in `docs/benchmarks.md` comes from synthetic families of at most 4,036 variables. Each instance is timed once per harness, the harnesses run one after another, and no timing table in the guide uses the public Netlib and MIPLIB models under `testdata/public`.
 
-- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry. The suite changes `cmd/goblin-bench`, so land it with R18 at the next telemetry refresh.
+- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry.
 - **Done when**: the benchmark guide reports public-instance timings with per-instance spread.
 
 ### R15. Proved Checkers on Request
@@ -112,20 +64,6 @@ Certified solves run the unproved Go checkers in `certified.go`, `vipr_trace.go`
 
 - **Next step**: move that protocol out of the test files and add an opt-in option that sends each certified verdict to the matching checker (`lsap-check`, `mad-check`, `lp-check`, or `vipr-check`), keeping the Go checkers as the default. Certificate size dominates the cost of each call; sparse base rows cut the `t3_mad_g4_i1000` certificate check to about 1 s.
 - **Done when**: an option exists under which every certified verdict comes from a proved checker.
-
-### R18. Benchmark Host Topology From the Telemetry
-
-The pinned-execution bullet in `docs/benchmarks.md` copies the `lscpu -e` topology of the benchmark host by hand, and the reproduction commands read the pinned core from a `CORE` variable. Nothing ties either one to the machine that produced the telemetry, so a refresh on another host or after onlining CPUs 9 and 11 leaves the bullet stale without any gate failing.
-
-- **Next step**: record the `lscpu -e` topology and the sibling of the pinned core in each telemetry file during the refresh, and render the hardware bullet from it as a generated block. The change touches `cmd/goblin-bench`, so land it with the next telemetry refresh.
-- **Done when**: `-check-docs` rejects a hardware bullet that disagrees with the telemetry.
-
-### R19. LP Presolve by Reduction Rule
-
-The function `presolveLPWithObserver` (`presolve.go:3616`, 538 lines) runs three reductions inside one pass loop: fixed-variable substitution at line 3703, singleton-row absorption with redundant-row removal at line 3796, and dominated-column fixing at line 3991. All 114 locals share one scope, and statements around line 3839 sit nine indentation levels deep. Each rule is a self-contained transformation of the presolve state, and the observer hook `obs.onLPStep` already exports its reductions to the Lean checks.
-
-- **Next step**: turn each rule into a method on a presolve state struct and keep the pass loop as the coordinator, splitting along these rule boundaries and never by line count. Run the appendix procedure on the change.
-- **Done when**: each rule reads as one method with its own locals, and the Lean differential tests pass unchanged.
 
 ## Rejected Changes
 

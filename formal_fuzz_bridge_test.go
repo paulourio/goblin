@@ -1911,7 +1911,7 @@ func checkMILPInvariantsErr(label string, p *gb.CompiledProblem, res gb.Result) 
 		return fmt.Errorf("[%s] Optimal solution violates model: bound=%.2e row=%.2e int=%.2e", label, bV, rV, iV)
 	}
 	evalObj := p.EvaluateObjective(res.Values)
-	if math.Abs(evalObj-res.Objective) > 1e-6*max(1.0, math.Abs(res.Objective)) {
+	if objDiscrepancyExceedsRounding(p, res.Values, evalObj, res.Objective, 1e-6*max(1.0, math.Abs(res.Objective))) {
 		return fmt.Errorf("[%s] EvaluateObjective=%.8f != res.Objective=%.8f", label, evalObj, res.Objective)
 	}
 	boundTol := 1e-5 * max(1.0, math.Abs(res.Objective))
@@ -3609,4 +3609,18 @@ func rowViolationExceedsRounding(p *gb.CompiledProblem, x []float64, absTol floa
 		}
 	}
 	return false
+}
+
+// objDiscrepancyExceedsRounding reports whether |evalObj - reportedObj| exceeds absTol plus
+// the IEEE-754 dot-product rounding envelope of EvaluateObjective on large cancelling terms.
+func objDiscrepancyExceedsRounding(p *gb.CompiledProblem, x []float64, evalObj, reportedObj, absTol float64) bool {
+	diff := math.Abs(evalObj - reportedObj)
+	if diff <= absTol {
+		return false
+	}
+	mag := math.Abs(p.ObjConstant())
+	for j := range min(p.NumVars(), len(x)) {
+		mag += math.Abs(p.ObjCoeff(j) * x[j])
+	}
+	return math.IsNaN(diff) || diff > absTol+1e-12*mag
 }

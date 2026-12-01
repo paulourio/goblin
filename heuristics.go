@@ -492,7 +492,9 @@ func incumbentFeasibleScaled(p *CompiledProblem, x []float64, tol float64) bool 
 
 // incumbentFeasibleWithDual extends incumbentFeasibleScaled with optional per-row root dual
 // amplification factors so rows whose large dual multipliers magnify tiny residuals cannot
-// accept infeasible incumbents that beat the LP relaxation.
+// accept infeasible incumbents that beat the LP relaxation. Callers pass 0 for exact-float
+// fast checks, polishSkipTol (1e-11) before skipping LP polish, primalTol (1e-7) for
+// heuristic proposals, and incumbentTol (1e-6) for final incumbent acceptance.
 func incumbentFeasibleWithDual(p *CompiledProblem, x, dualAmp []float64, tol float64) bool {
 	if p == nil || len(x) < p.numVars {
 		return false

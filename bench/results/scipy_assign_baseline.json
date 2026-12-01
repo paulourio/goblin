@@ -10,11 +10,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 275.0,
     "trial_objectives": [
       275.0,
@@ -29,38 +227,38 @@
       267.0,
       269.0
     ],
-    "t_prep_median_ms": 0.011241,
-    "t_solve_median_ms": 0.001064,
-    "t_total_median_ms": 0.012305,
-    "t_solve_mean_ms": 0.0010719090909090908,
-    "t_solve_sd_ms": 0.00017136012053301931,
-    "t_total_mean_ms": 0.016128090909090908,
-    "t_total_sd_ms": 0.012497131530511676,
+    "t_prep_median_ms": 0.010995,
+    "t_solve_median_ms": 0.00104,
+    "t_total_median_ms": 0.012573,
+    "t_solve_mean_ms": 0.001459090909090909,
+    "t_solve_sd_ms": 0.001307705047366986,
+    "t_total_mean_ms": 0.016177454545454547,
+    "t_total_sd_ms": 0.012203544979747781,
     "t_solve_trials_ms": [
-      0.001072,
-      0.001433,
-      0.001125,
-      0.001303,
-      0.001043,
-      0.001083,
-      0.001064,
-      0.000956,
-      0.000921,
-      0.000957,
-      0.000834
+      0.000996,
+      0.001575,
+      0.001137,
+      0.001062,
+      0.001095,
+      0.00104,
+      0.001021,
+      0.000915,
+      0.000914,
+      0.000932,
+      0.005363
     ],
     "t_total_trials_ms": [
-      0.004384,
-      0.052193,
-      0.019421,
-      0.016286,
-      0.012504,
-      0.013282,
-      0.012305,
-      0.011586,
-      0.011873,
-      0.011938,
-      0.011637
+      0.003996,
+      0.051288,
+      0.019027,
+      0.014513,
+      0.012573,
+      0.013083,
+      0.012016,
+      0.011652,
+      0.0119,
+      0.01187,
+      0.016034
     ]
   },
   "a1_unif_10x10": {
@@ -74,11 +272,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 18107.9306640625,
     "trial_objectives": [
       18107.9306640625,
@@ -93,38 +489,38 @@
       10926.158203125,
       18627.685546875
     ],
-    "t_prep_median_ms": 0.007958,
-    "t_solve_median_ms": 0.002513,
-    "t_total_median_ms": 0.010488,
-    "t_solve_mean_ms": 0.002630909090909091,
-    "t_solve_sd_ms": 0.00028848967210125725,
-    "t_total_mean_ms": 0.010661272727272728,
-    "t_total_sd_ms": 0.0003559612593834025,
+    "t_prep_median_ms": 0.007935,
+    "t_solve_median_ms": 0.002365,
+    "t_total_median_ms": 0.010282,
+    "t_solve_mean_ms": 0.002367818181818182,
+    "t_solve_sd_ms": 0.0004752948175988916,
+    "t_total_mean_ms": 0.010503909090909092,
+    "t_total_sd_ms": 0.0007859743576663877,
     "t_solve_trials_ms": [
-      0.003045,
-      0.002774,
-      0.002944,
-      0.002513,
-      0.00295,
-      0.002126,
-      0.002427,
-      0.00241,
-      0.002804,
-      0.002444,
-      0.002503
+      0.00121,
+      0.002675,
+      0.002855,
+      0.002377,
+      0.002936,
+      0.001992,
+      0.002303,
+      0.002299,
+      0.002703,
+      0.002331,
+      0.002365
     ],
     "t_total_trials_ms": [
-      0.011378,
-      0.011044,
-      0.010995,
-      0.010488,
-      0.010827,
-      0.010349,
-      0.010377,
-      0.010303,
-      0.0107,
-      0.010402,
-      0.010411
+      0.009546,
+      0.012572,
+      0.010813,
+      0.010282,
+      0.010869,
+      0.009927,
+      0.010164,
+      0.010141,
+      0.010665,
+      0.010268,
+      0.010296
     ]
   },
   "a1_ties_20x20": {
@@ -138,11 +534,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 4.0,
     "trial_objectives": [
       4.0,
@@ -157,38 +751,38 @@
       2.0,
       8.0
     ],
-    "t_prep_median_ms": 0.009272,
-    "t_solve_median_ms": 0.006273,
-    "t_total_median_ms": 0.015518,
-    "t_solve_mean_ms": 0.006194,
-    "t_solve_sd_ms": 0.00163268386407167,
-    "t_total_mean_ms": 0.015567181818181819,
-    "t_total_sd_ms": 0.0015672136943111377,
+    "t_prep_median_ms": 0.009205,
+    "t_solve_median_ms": 0.006188,
+    "t_total_median_ms": 0.015531,
+    "t_solve_mean_ms": 0.006107181818181818,
+    "t_solve_sd_ms": 0.0016050901419036763,
+    "t_total_mean_ms": 0.016053818181818183,
+    "t_total_sd_ms": 0.001523653491984435,
     "t_solve_trials_ms": [
-      0.002937,
-      0.006794,
-      0.006741,
-      0.009796,
-      0.005634,
-      0.005319,
-      0.005894,
-      0.00658,
-      0.005353,
-      0.006813,
-      0.006273
+      0.002944,
+      0.006858,
+      0.006475,
+      0.009719,
+      0.005565,
+      0.005325,
+      0.005858,
+      0.006188,
+      0.005281,
+      0.006675,
+      0.006291
     ],
     "t_total_trials_ms": [
-      0.012594,
-      0.016169,
-      0.015848,
-      0.018941,
-      0.014808,
-      0.014416,
-      0.015166,
-      0.016594,
-      0.014969,
-      0.016216,
-      0.015518
+      0.016351,
+      0.016361,
+      0.015531,
+      0.018924,
+      0.014696,
+      0.018881,
+      0.015072,
+      0.015252,
+      0.014522,
+      0.015746,
+      0.015256
     ]
   },
   "a1_wide_16x32": {
@@ -202,11 +796,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 5044.6572265625,
     "trial_objectives": [
       5044.6572265625,
@@ -221,38 +1013,38 @@
       5373.4267578125,
       6424.78125
     ],
-    "t_prep_median_ms": 0.010314,
-    "t_solve_median_ms": 0.004061,
-    "t_total_median_ms": 0.014339,
-    "t_solve_mean_ms": 0.0040061818181818185,
-    "t_solve_sd_ms": 0.0007725426613698196,
-    "t_total_mean_ms": 0.014365454545454546,
-    "t_total_sd_ms": 0.0006694687989199139,
+    "t_prep_median_ms": 0.010205,
+    "t_solve_median_ms": 0.003949,
+    "t_total_median_ms": 0.014254,
+    "t_solve_mean_ms": 0.003977272727272727,
+    "t_solve_sd_ms": 0.0007785661296138038,
+    "t_total_mean_ms": 0.014219636363636363,
+    "t_total_sd_ms": 0.0007443835399479588,
     "t_solve_trials_ms": [
-      0.002798,
-      0.004153,
-      0.004337,
-      0.00388,
-      0.00318,
-      0.00456,
-      0.005727,
-      0.004061,
-      0.003663,
-      0.003505,
-      0.004204
+      0.002773,
+      0.003949,
+      0.004329,
+      0.003722,
+      0.003297,
+      0.004688,
+      0.005718,
+      0.004063,
+      0.003668,
+      0.003428,
+      0.004115
     ],
     "t_total_trials_ms": [
-      0.013642,
-      0.014525,
-      0.01458,
-      0.014233,
-      0.013494,
-      0.014919,
-      0.015946,
-      0.014339,
-      0.013914,
-      0.014048,
-      0.01438
+      0.013291,
+      0.014321,
+      0.014466,
+      0.013927,
+      0.013402,
+      0.014977,
+      0.015927,
+      0.014254,
+      0.01378,
+      0.013809,
+      0.014262
     ]
   },
   "a1_tall_32x16": {
@@ -266,11 +1058,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 2840.65234375,
     "trial_objectives": [
       2840.65234375,
@@ -285,38 +1275,38 @@
       6876.3388671875,
       6695.314453125
     ],
-    "t_prep_median_ms": 0.010411,
-    "t_solve_median_ms": 0.004385,
-    "t_total_median_ms": 0.015103,
-    "t_solve_mean_ms": 0.004520272727272727,
-    "t_solve_sd_ms": 0.000788453434377591,
-    "t_total_mean_ms": 0.015089727272727272,
-    "t_total_sd_ms": 0.0008633023909278937,
+    "t_prep_median_ms": 0.010458,
+    "t_solve_median_ms": 0.004436,
+    "t_total_median_ms": 0.01538,
+    "t_solve_mean_ms": 0.004487818181818181,
+    "t_solve_sd_ms": 0.0007948550582567639,
+    "t_total_mean_ms": 0.016280545454545454,
+    "t_total_sd_ms": 0.004100290583937591,
     "t_solve_trials_ms": [
-      0.003252,
-      0.00504,
-      0.004118,
-      0.004999,
-      0.00605,
-      0.004057,
-      0.00478,
-      0.005237,
-      0.003781,
-      0.004385,
-      0.004024
+      0.003034,
+      0.004922,
+      0.004241,
+      0.0049,
+      0.005958,
+      0.003925,
+      0.004795,
+      0.005259,
+      0.003821,
+      0.004436,
+      0.004075
     ],
     "t_total_trials_ms": [
-      0.014075,
-      0.015645,
-      0.016145,
-      0.015643,
-      0.016502,
-      0.014468,
-      0.015103,
-      0.015538,
-      0.014029,
-      0.014631,
-      0.014208
+      0.013376,
+      0.01538,
+      0.028254,
+      0.015454,
+      0.016177,
+      0.014476,
+      0.016977,
+      0.015767,
+      0.014006,
+      0.014776,
+      0.014443
     ]
   },
   "a1_sparse_24x24": {
@@ -330,11 +1320,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 2261.0,
     "trial_objectives": [
       2261.0,
@@ -349,38 +1537,38 @@
       2060.0,
       1917.0
     ],
-    "t_prep_median_ms": 0.021235,
-    "t_solve_median_ms": 0.011003,
-    "t_total_median_ms": 0.032622,
-    "t_solve_mean_ms": 0.010613181818181818,
-    "t_solve_sd_ms": 0.0017761660292991656,
-    "t_total_mean_ms": 0.03232227272727273,
-    "t_total_sd_ms": 0.0009992113981444652,
+    "t_prep_median_ms": 0.021248,
+    "t_solve_median_ms": 0.010966,
+    "t_total_median_ms": 0.032551,
+    "t_solve_mean_ms": 0.01111709090909091,
+    "t_solve_sd_ms": 0.0025209793515435807,
+    "t_total_mean_ms": 0.032415454545454546,
+    "t_total_sd_ms": 0.0026602813897644868,
     "t_solve_trials_ms": [
-      0.005389,
-      0.010796,
-      0.011525,
-      0.011513,
-      0.011559,
-      0.011757,
-      0.010785,
-      0.01082,
-      0.010593,
-      0.011003,
-      0.011005
+      0.005246,
+      0.010966,
+      0.011882,
+      0.016354,
+      0.011702,
+      0.011733,
+      0.010816,
+      0.01093,
+      0.010726,
+      0.010916,
+      0.011017
     ],
     "t_total_trials_ms": [
-      0.029888,
-      0.033143,
-      0.033172,
-      0.032748,
-      0.032689,
-      0.032622,
-      0.033558,
-      0.031752,
-      0.032205,
-      0.031944,
-      0.031824
+      0.026136,
+      0.033224,
+      0.033479,
+      0.037693,
+      0.03295,
+      0.032927,
+      0.032111,
+      0.031706,
+      0.032551,
+      0.031868,
+      0.031925
     ]
   },
   "a2_unif_64x64": {
@@ -394,11 +1582,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 16825.5546875,
     "trial_objectives": [
       16825.5546875,
@@ -413,38 +1799,38 @@
       14931.2578125,
       17970.0693359375
     ],
-    "t_prep_median_ms": 0.025675,
-    "t_solve_median_ms": 0.07079,
-    "t_total_median_ms": 0.096475,
-    "t_solve_mean_ms": 0.06916072727272728,
-    "t_solve_sd_ms": 0.010814279486779588,
-    "t_total_mean_ms": 0.09500045454545454,
-    "t_total_sd_ms": 0.011189186121998655,
+    "t_prep_median_ms": 0.025583,
+    "t_solve_median_ms": 0.069994,
+    "t_total_median_ms": 0.095367,
+    "t_solve_mean_ms": 0.06878872727272728,
+    "t_solve_sd_ms": 0.010490461134677628,
+    "t_total_mean_ms": 0.09449245454545455,
+    "t_total_sd_ms": 0.010647227454728637,
     "t_solve_trials_ms": [
-      0.074224,
-      0.074297,
-      0.081842,
-      0.054933,
-      0.084779,
-      0.055197,
-      0.07079,
-      0.06557,
-      0.063385,
-      0.056406,
-      0.079345
+      0.070922,
+      0.077718,
+      0.078847,
+      0.054814,
+      0.084137,
+      0.055388,
+      0.069994,
+      0.065786,
+      0.063362,
+      0.056388,
+      0.07932
     ],
     "t_total_trials_ms": [
-      0.102244,
-      0.10081,
-      0.108017,
-      0.080608,
-      0.110593,
-      0.080454,
-      0.096475,
-      0.090875,
-      0.088787,
-      0.081469,
-      0.104673
+      0.097459,
+      0.103655,
+      0.10515,
+      0.080541,
+      0.109848,
+      0.080799,
+      0.095367,
+      0.090988,
+      0.088798,
+      0.081971,
+      0.104841
     ]
   },
   "a2_unif_100x100": {
@@ -458,11 +1844,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 15794.03125,
     "trial_objectives": [
       15794.03125,
@@ -477,38 +2061,38 @@
       15729.4189453125,
       14432.1396484375
     ],
-    "t_prep_median_ms": 0.049396,
-    "t_solve_median_ms": 0.175401,
-    "t_total_median_ms": 0.224504,
-    "t_solve_mean_ms": 0.17608954545454544,
-    "t_solve_sd_ms": 0.026220286494863614,
-    "t_total_mean_ms": 0.2257160909090909,
-    "t_total_sd_ms": 0.02605237085355014,
+    "t_prep_median_ms": 0.049253,
+    "t_solve_median_ms": 0.175354,
+    "t_total_median_ms": 0.223638,
+    "t_solve_mean_ms": 0.176978,
+    "t_solve_sd_ms": 0.028215447694481123,
+    "t_total_mean_ms": 0.22660945454545456,
+    "t_total_sd_ms": 0.02868247969532493,
     "t_solve_trials_ms": [
-      0.166114,
-      0.226901,
-      0.204246,
-      0.165565,
-      0.18361,
-      0.18947,
-      0.144732,
-      0.189209,
-      0.175401,
-      0.139866,
-      0.151871
+      0.165731,
+      0.234349,
+      0.205873,
+      0.164624,
+      0.184036,
+      0.193161,
+      0.142947,
+      0.187846,
+      0.175354,
+      0.139443,
+      0.153394
     ],
     "t_total_trials_ms": [
-      0.216329,
-      0.276867,
-      0.253555,
-      0.215126,
-      0.232377,
-      0.238605,
-      0.196428,
-      0.239011,
-      0.224504,
-      0.189262,
-      0.200813
+      0.215175,
+      0.284169,
+      0.259196,
+      0.214819,
+      0.232991,
+      0.242414,
+      0.19156,
+      0.23676,
+      0.223638,
+      0.189815,
+      0.202167
     ]
   },
   "a2_ties_100x100": {
@@ -522,11 +2106,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 1.0,
     "trial_objectives": [
       1.0,
@@ -541,38 +2323,38 @@
       0.0,
       1.0
     ],
-    "t_prep_median_ms": 0.047425,
-    "t_solve_median_ms": 0.09414,
-    "t_total_median_ms": 0.14288,
-    "t_solve_mean_ms": 0.09687363636363637,
-    "t_solve_sd_ms": 0.013847274881887245,
-    "t_total_mean_ms": 0.144812,
-    "t_total_sd_ms": 0.013717865096289587,
+    "t_prep_median_ms": 0.047402,
+    "t_solve_median_ms": 0.093685,
+    "t_total_median_ms": 0.141087,
+    "t_solve_mean_ms": 0.09637536363636363,
+    "t_solve_sd_ms": 0.014164934523482465,
+    "t_total_mean_ms": 0.14402981818181818,
+    "t_total_sd_ms": 0.015137829730963297,
     "t_solve_trials_ms": [
-      0.078486,
-      0.089751,
-      0.086967,
-      0.124086,
-      0.103589,
-      0.107298,
-      0.106081,
-      0.08147,
-      0.09414,
-      0.107037,
-      0.086705
+      0.079307,
+      0.091392,
+      0.087009,
+      0.121524,
+      0.103508,
+      0.107516,
+      0.106694,
+      0.081236,
+      0.093685,
+      0.108997,
+      0.079261
     ],
     "t_total_trials_ms": [
-      0.12802,
-      0.137031,
-      0.13409,
-      0.171217,
-      0.15131,
-      0.154636,
-      0.153506,
-      0.129495,
-      0.14288,
-      0.157074,
-      0.133673
+      0.126507,
+      0.137591,
+      0.133921,
+      0.172291,
+      0.151823,
+      0.155008,
+      0.154002,
+      0.127688,
+      0.141087,
+      0.157682,
+      0.126728
     ]
   },
   "a2_geom_100x100": {
@@ -586,11 +2368,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 610058.9289550781,
     "trial_objectives": [
       610058.9289550781,
@@ -605,38 +2585,38 @@
       621350.9143066406,
       1017602.1369628906
     ],
-    "t_prep_median_ms": 0.034968,
-    "t_solve_median_ms": 0.217654,
-    "t_total_median_ms": 0.255151,
-    "t_solve_mean_ms": 0.23135736363636364,
-    "t_solve_sd_ms": 0.04448467588343818,
-    "t_total_mean_ms": 0.26772918181818184,
-    "t_total_sd_ms": 0.043851646422496345,
+    "t_prep_median_ms": 0.044287,
+    "t_solve_median_ms": 0.219474,
+    "t_total_median_ms": 0.271091,
+    "t_solve_mean_ms": 0.2386558181818182,
+    "t_solve_sd_ms": 0.04924787837423696,
+    "t_total_mean_ms": 0.28362845454545454,
+    "t_total_sd_ms": 0.050767577910244326,
     "t_solve_trials_ms": [
-      0.207606,
-      0.218348,
-      0.217654,
-      0.342664,
-      0.236774,
-      0.204101,
-      0.180483,
-      0.270865,
-      0.203785,
-      0.211363,
-      0.251288
+      0.212176,
+      0.224818,
+      0.219474,
+      0.347709,
+      0.236671,
+      0.204796,
+      0.181826,
+      0.27345,
+      0.205672,
+      0.217071,
+      0.301551
     ],
     "t_total_trials_ms": [
-      0.259426,
-      0.255151,
-      0.252167,
-      0.378376,
-      0.269982,
-      0.238775,
-      0.214695,
-      0.305833,
-      0.240507,
-      0.246967,
-      0.283142
+      0.276548,
+      0.271091,
+      0.258042,
+      0.399382,
+      0.277197,
+      0.249633,
+      0.220915,
+      0.317737,
+      0.244911,
+      0.263317,
+      0.34114
     ]
   },
   "a2_rank1_100x100": {
@@ -650,11 +2630,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 20173201.46875,
     "trial_objectives": [
       20173201.46875,
@@ -669,38 +2847,38 @@
       23305943.9375,
       26444062.46875
     ],
-    "t_prep_median_ms": 0.075294,
-    "t_solve_median_ms": 0.682297,
-    "t_total_median_ms": 0.758533,
-    "t_solve_mean_ms": 0.6860581818181818,
-    "t_solve_sd_ms": 0.020562161330065387,
-    "t_total_mean_ms": 0.7613839090909091,
-    "t_total_sd_ms": 0.020925579583153928,
+    "t_prep_median_ms": 0.077522,
+    "t_solve_median_ms": 0.686262,
+    "t_total_median_ms": 0.761105,
+    "t_solve_mean_ms": 0.6899029090909091,
+    "t_solve_sd_ms": 0.0214126538638,
+    "t_total_mean_ms": 0.7673154545454546,
+    "t_total_sd_ms": 0.02115874244544621,
     "t_solve_trials_ms": [
-      0.669073,
-      0.656879,
-      0.70607,
-      0.725538,
-      0.699584,
-      0.694751,
-      0.663577,
-      0.679226,
-      0.697094,
-      0.672551,
-      0.682297
+      0.666557,
+      0.664277,
+      0.712603,
+      0.721993,
+      0.723499,
+      0.692167,
+      0.676988,
+      0.686262,
+      0.695497,
+      0.671281,
+      0.677808
     ],
     "t_total_trials_ms": [
-      0.74292,
-      0.732997,
-      0.7822,
-      0.800832,
-      0.77759,
-      0.770941,
-      0.738612,
-      0.751967,
-      0.77082,
-      0.747811,
-      0.758533
+      0.742213,
+      0.742816,
+      0.789187,
+      0.7971,
+      0.801021,
+      0.771772,
+      0.753786,
+      0.761105,
+      0.775663,
+      0.749866,
+      0.755941
     ]
   },
   "a2_wide_80x200": {
@@ -714,11 +2892,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 3410.9248046875,
     "trial_objectives": [
       3410.9248046875,
@@ -733,38 +3109,38 @@
       4274.1357421875,
       4352.6640625
     ],
-    "t_prep_median_ms": 0.074942,
-    "t_solve_median_ms": 0.07379,
-    "t_total_median_ms": 0.148487,
-    "t_solve_mean_ms": 0.07217081818181818,
-    "t_solve_sd_ms": 0.00789148103739953,
-    "t_total_mean_ms": 0.14734227272727274,
-    "t_total_sd_ms": 0.008037286831896806,
+    "t_prep_median_ms": 0.073251,
+    "t_solve_median_ms": 0.069447,
+    "t_total_median_ms": 0.142913,
+    "t_solve_mean_ms": 0.07148509090909091,
+    "t_solve_sd_ms": 0.007854037808090122,
+    "t_total_mean_ms": 0.14495327272727274,
+    "t_total_sd_ms": 0.008283905891436833,
     "t_solve_trials_ms": [
-      0.055782,
-      0.083578,
-      0.067984,
-      0.075427,
-      0.078592,
-      0.077747,
-      0.069736,
-      0.065285,
-      0.078737,
-      0.07379,
-      0.067221
+      0.056735,
+      0.08413,
+      0.068051,
+      0.07141,
+      0.078966,
+      0.077942,
+      0.069447,
+      0.067642,
+      0.079117,
+      0.06544,
+      0.067456
     ],
     "t_total_trials_ms": [
-      0.130944,
-      0.157665,
-      0.143428,
-      0.152521,
-      0.153833,
-      0.151608,
-      0.144678,
-      0.139755,
-      0.15589,
-      0.148487,
-      0.141956
+      0.130873,
+      0.160404,
+      0.141902,
+      0.144143,
+      0.152572,
+      0.15061,
+      0.142913,
+      0.140122,
+      0.152319,
+      0.137921,
+      0.140707
     ]
   },
   "a2_tall_200x80": {
@@ -778,11 +3154,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 4329.4775390625,
     "trial_objectives": [
       4329.4775390625,
@@ -797,38 +3371,38 @@
       4086.0439453125,
       4494.412109375
     ],
-    "t_prep_median_ms": 0.074302,
-    "t_solve_median_ms": 0.079892,
-    "t_total_median_ms": 0.155161,
-    "t_solve_mean_ms": 0.08123409090909091,
-    "t_solve_sd_ms": 0.009079376734716382,
-    "t_total_mean_ms": 0.156228,
-    "t_total_sd_ms": 0.010440953557985017,
+    "t_prep_median_ms": 0.07363,
+    "t_solve_median_ms": 0.079072,
+    "t_total_median_ms": 0.154975,
+    "t_solve_mean_ms": 0.080736,
+    "t_solve_sd_ms": 0.00896819773421617,
+    "t_total_mean_ms": 0.15621981818181818,
+    "t_total_sd_ms": 0.01113951011326963,
     "t_solve_trials_ms": [
-      0.086235,
-      0.087023,
-      0.079892,
-      0.076744,
-      0.102788,
-      0.083369,
-      0.083187,
-      0.073163,
-      0.075281,
-      0.077007,
-      0.068886
+      0.079072,
+      0.087714,
+      0.080088,
+      0.077346,
+      0.10319,
+      0.08363,
+      0.081441,
+      0.072956,
+      0.075896,
+      0.077608,
+      0.069155
     ],
     "t_total_trials_ms": [
-      0.161267,
-      0.160968,
-      0.155161,
-      0.150565,
-      0.181861,
-      0.16035,
-      0.157813,
-      0.146657,
-      0.149583,
-      0.151118,
-      0.143165
+      0.157295,
+      0.160321,
+      0.154975,
+      0.150775,
+      0.179269,
+      0.172756,
+      0.155421,
+      0.145629,
+      0.149526,
+      0.150074,
+      0.142377
     ]
   },
   "a2_max_128x128": {
@@ -842,11 +3416,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 1233885.4111328125,
     "trial_objectives": [
       1233885.4111328125,
@@ -861,38 +3633,38 @@
       1235262.5556640625,
       1236158.453125
     ],
-    "t_prep_median_ms": 0.077754,
-    "t_solve_median_ms": 0.284178,
-    "t_total_median_ms": 0.361932,
-    "t_solve_mean_ms": 0.2911121818181818,
-    "t_solve_sd_ms": 0.03246672825776623,
-    "t_total_mean_ms": 0.3693499090909091,
-    "t_total_sd_ms": 0.033384722636123694,
+    "t_prep_median_ms": 0.080546,
+    "t_solve_median_ms": 0.288942,
+    "t_total_median_ms": 0.368785,
+    "t_solve_mean_ms": 0.29025690909090907,
+    "t_solve_sd_ms": 0.030763244245217525,
+    "t_total_mean_ms": 0.37100527272727274,
+    "t_total_sd_ms": 0.03129103755419723,
     "t_solve_trials_ms": [
-      0.316366,
-      0.284178,
-      0.280787,
-      0.268473,
-      0.263131,
-      0.337081,
-      0.300533,
-      0.331978,
-      0.311302,
-      0.281117,
-      0.227288
+      0.299865,
+      0.282452,
+      0.287067,
+      0.262913,
+      0.266411,
+      0.33566,
+      0.291888,
+      0.338395,
+      0.30669,
+      0.288942,
+      0.232543
     ],
     "t_total_trials_ms": [
-      0.393162,
-      0.361932,
-      0.356887,
-      0.345365,
-      0.341539,
-      0.417549,
-      0.384977,
-      0.410662,
-      0.387933,
-      0.359015,
-      0.303828
+      0.377436,
+      0.361366,
+      0.368785,
+      0.344581,
+      0.345633,
+      0.418354,
+      0.377814,
+      0.420817,
+      0.384463,
+      0.36872,
+      0.313089
     ]
   },
   "a2_unif_256x256": {
@@ -906,11 +3678,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 14858.734375,
     "trial_objectives": [
       14858.734375,
@@ -925,38 +3895,38 @@
       16215.7724609375,
       15276.4462890625
     ],
-    "t_prep_median_ms": 0.581475,
-    "t_solve_median_ms": 1.28764,
-    "t_total_median_ms": 1.703119,
-    "t_solve_mean_ms": 1.2733631818181819,
-    "t_solve_sd_ms": 0.12375885754952506,
-    "t_total_mean_ms": 1.7852059090909091,
-    "t_total_sd_ms": 0.16729271955913355,
+    "t_prep_median_ms": 0.590432,
+    "t_solve_median_ms": 1.291392,
+    "t_total_median_ms": 1.707059,
+    "t_solve_mean_ms": 1.2730018181818181,
+    "t_solve_sd_ms": 0.12385426396520888,
+    "t_total_mean_ms": 1.7794698181818183,
+    "t_total_sd_ms": 0.16560746514141092,
     "t_solve_trials_ms": [
-      1.193787,
-      1.344756,
-      1.072409,
-      1.068451,
-      1.28764,
-      1.430521,
-      1.449557,
-      1.257058,
-      1.324259,
-      1.284172,
-      1.294385
+      1.17989,
+      1.341367,
+      1.073165,
+      1.073456,
+      1.275342,
+      1.402183,
+      1.469873,
+      1.26478,
+      1.33558,
+      1.295992,
+      1.291392
     ],
     "t_total_trials_ms": [
-      1.792929,
-      1.696093,
-      1.703119,
-      1.643655,
-      1.631393,
-      2.058599,
-      2.064702,
-      1.605214,
-      1.905734,
-      1.870506,
-      1.665321
+      1.776245,
+      1.674166,
+      1.707059,
+      1.670349,
+      1.607218,
+      2.003071,
+      2.074695,
+      1.621654,
+      1.926012,
+      1.882902,
+      1.630797
     ]
   },
   "a3_unif_500x500": {
@@ -970,11 +3940,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 16720.21875,
     "trial_objectives": [
       16720.21875,
@@ -983,26 +4151,26 @@
       16406.9765625,
       17561.3037109375
     ],
-    "t_prep_median_ms": 2.860459,
-    "t_solve_median_ms": 5.197078,
-    "t_total_median_ms": 7.961251,
-    "t_solve_mean_ms": 5.3074414,
-    "t_solve_sd_ms": 0.3819532647350981,
-    "t_total_mean_ms": 7.9965222,
-    "t_total_sd_ms": 0.5437234433456957,
+    "t_prep_median_ms": 2.884055,
+    "t_solve_median_ms": 5.249925,
+    "t_total_median_ms": 8.058297,
+    "t_solve_mean_ms": 5.34156,
+    "t_solve_sd_ms": 0.38420928242170327,
+    "t_total_mean_ms": 8.058549,
+    "t_total_sd_ms": 0.4498908423734581,
     "t_solve_trials_ms": [
-      5.197078,
-      5.823208,
-      5.556563,
-      4.859566,
-      5.100792
+      5.249925,
+      5.860337,
+      5.587419,
+      4.890979,
+      5.11914
     ],
     "t_total_trials_ms": [
-      7.975417,
-      8.855445,
-      7.349218,
-      7.84128,
-      7.961251
+      8.105593,
+      8.744392,
+      7.50698,
+      7.877483,
+      8.058297
     ]
   },
   "a3_ties_500x500": {
@@ -1016,11 +4184,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 0.0,
     "trial_objectives": [
       0.0,
@@ -1029,26 +4395,26 @@
       0.0,
       0.0
     ],
-    "t_prep_median_ms": 2.740523,
-    "t_solve_median_ms": 1.488901,
-    "t_total_median_ms": 4.30681,
-    "t_solve_mean_ms": 1.4871626,
-    "t_solve_sd_ms": 0.054383805266825506,
-    "t_total_mean_ms": 4.1502016,
-    "t_total_sd_ms": 0.6057794059732469,
+    "t_prep_median_ms": 2.586895,
+    "t_solve_median_ms": 1.492363,
+    "t_total_median_ms": 4.131726,
+    "t_solve_mean_ms": 1.4953232,
+    "t_solve_sd_ms": 0.05351373263191421,
+    "t_total_mean_ms": 4.0321384,
+    "t_total_sd_ms": 0.5651720555921885,
     "t_solve_trials_ms": [
-      1.50545,
-      1.566287,
-      1.425,
-      1.450175,
-      1.488901
+      1.518416,
+      1.571647,
+      1.432337,
+      1.461853,
+      1.492363
     ],
     "t_total_trials_ms": [
-      4.717301,
-      4.30681,
-      3.160842,
-      4.515007,
-      4.051048
+      4.533358,
+      4.131726,
+      3.073977,
+      4.342373,
+      4.079258
     ]
   },
   "a3_geom_500x500": {
@@ -1062,11 +4428,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 1396753.6934814453,
     "trial_objectives": [
       1396753.6934814453,
@@ -1075,26 +4639,26 @@
       548932.7764892578,
       910100.0912475586
     ],
-    "t_prep_median_ms": 1.125165,
-    "t_solve_median_ms": 8.412158,
-    "t_total_median_ms": 9.315005,
-    "t_solve_mean_ms": 9.190013800000001,
-    "t_solve_sd_ms": 2.6463936573332587,
-    "t_total_mean_ms": 10.3753966,
-    "t_total_sd_ms": 2.4628368315425,
+    "t_prep_median_ms": 1.552586,
+    "t_solve_median_ms": 8.528097,
+    "t_total_median_ms": 10.379269,
+    "t_solve_mean_ms": 9.3641702,
+    "t_solve_sd_ms": 2.8214082287194278,
+    "t_total_mean_ms": 10.8643926,
+    "t_total_sd_ms": 3.0723415483677594,
     "t_solve_trials_ms": [
-      10.261668,
-      7.377695,
-      13.252503,
-      6.646045,
-      8.412158
+      10.338369,
+      7.465798,
+      13.782672,
+      6.705915,
+      8.528097
     ],
     "t_total_trials_ms": [
-      11.386833,
-      8.534613,
-      14.23066,
-      8.409872,
-      9.315005
+      11.890955,
+      8.514895,
+      15.596821,
+      7.940023,
+      10.379269
     ]
   },
   "a3_wide_250x1000": {
@@ -1108,11 +4672,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 2515.0654296875,
     "trial_objectives": [
       2515.0654296875,
@@ -1121,26 +4883,26 @@
       2348.384765625,
       2609.744140625
     ],
-    "t_prep_median_ms": 3.006313,
-    "t_solve_median_ms": 0.821721,
-    "t_total_median_ms": 3.866514,
-    "t_solve_mean_ms": 0.8432968,
-    "t_solve_sd_ms": 0.05961680917492983,
-    "t_total_mean_ms": 3.3730736,
-    "t_total_sd_ms": 0.7526612615508387,
+    "t_prep_median_ms": 2.916786,
+    "t_solve_median_ms": 0.838028,
+    "t_total_median_ms": 3.772861,
+    "t_solve_mean_ms": 0.8586244,
+    "t_solve_sd_ms": 0.05970916940303223,
+    "t_total_mean_ms": 3.3519522,
+    "t_total_sd_ms": 0.7490688623142067,
     "t_solve_trials_ms": [
-      0.821721,
-      0.807033,
-      0.837084,
-      0.803399,
-      0.947247
+      0.838028,
+      0.815701,
+      0.856075,
+      0.821641,
+      0.961677
     ],
     "t_total_trials_ms": [
-      3.946182,
-      2.568691,
-      3.866514,
-      2.530421,
-      3.95356
+      3.96399,
+      2.535213,
+      3.772861,
+      2.535955,
+      3.951742
     ]
   },
   "a3_tall_1000x250": {
@@ -1154,11 +4916,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 2394.365234375,
     "trial_objectives": [
       2394.365234375,
@@ -1167,26 +5127,26 @@
       2749.0068359375,
       2778.625
     ],
-    "t_prep_median_ms": 2.972163,
-    "t_solve_median_ms": 0.980548,
-    "t_total_median_ms": 3.964362,
-    "t_solve_mean_ms": 0.9769848,
-    "t_solve_sd_ms": 0.03034256433955441,
-    "t_total_mean_ms": 3.4712206,
-    "t_total_sd_ms": 0.7066952946665203,
+    "t_prep_median_ms": 2.752672,
+    "t_solve_median_ms": 0.983356,
+    "t_total_median_ms": 3.769453,
+    "t_solve_mean_ms": 0.9883706,
+    "t_solve_sd_ms": 0.027497664951773613,
+    "t_total_mean_ms": 3.4608168,
+    "t_total_sd_ms": 0.7103332006728955,
     "t_solve_trials_ms": [
-      0.998503,
-      0.980548,
-      0.964556,
-      0.932107,
-      1.00921
+      1.012756,
+      0.983356,
+      0.97958,
+      0.94938,
+      1.016781
     ],
     "t_total_trials_ms": [
-      3.970666,
-      2.745479,
-      3.964362,
-      2.651236,
-      4.02436
+      4.120805,
+      2.711407,
+      4.022704,
+      2.679715,
+      3.769453
     ]
   },
   "a3_unif_1000x1000": {
@@ -1200,11 +5160,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 16203.234375,
     "trial_objectives": [
       16203.234375,
@@ -1213,26 +5371,26 @@
       16280.79296875,
       16055.767578125
     ],
-    "t_prep_median_ms": 9.220101,
-    "t_solve_median_ms": 28.216741,
-    "t_total_median_ms": 37.40377,
-    "t_solve_mean_ms": 28.6569268,
-    "t_solve_sd_ms": 2.2035911549837683,
-    "t_total_mean_ms": 37.736470600000004,
-    "t_total_sd_ms": 2.627492873361848,
+    "t_prep_median_ms": 9.473137,
+    "t_solve_median_ms": 28.780456,
+    "t_total_median_ms": 38.253593,
+    "t_solve_mean_ms": 29.2271094,
+    "t_solve_sd_ms": 2.301444823684853,
+    "t_total_mean_ms": 38.5809944,
+    "t_total_sd_ms": 2.587742259901245,
     "t_solve_trials_ms": [
-      28.216741,
-      29.836561,
-      26.831684,
-      31.837718,
-      26.56193
+      28.780456,
+      30.549442,
+      27.091695,
+      32.491846,
+      27.222108
     ],
     "t_total_trials_ms": [
-      37.40377,
-      39.329224,
-      34.850523,
-      41.316805,
-      35.782031
+      38.253593,
+      39.970269,
+      35.42977,
+      42.139179,
+      37.112161
     ]
   },
   "a3_unif_2000x2000": {
@@ -1246,11 +5404,209 @@
     "scipy_version": "1.18.1",
     "numpy_version": "2.5.4",
     "cpu_affinity": "8",
-    "git_commit": "8e8e53e9eac956b71a2e31df79e173c88da0fc99",
+    "host_topology": {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900K",
+      "arch": "x86_64",
+      "online_cpus": 30,
+      "cpus": [
+        {
+          "cpu": 0,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 1,
+          "core": 0,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 2,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 3,
+          "core": 1,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 4,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 5,
+          "core": 2,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 6,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 7,
+          "core": 3,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 8,
+          "core": 4,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 9,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 10,
+          "core": 5,
+          "online": true,
+          "max_mhz": 5800
+        },
+        {
+          "cpu": 11,
+          "core": -1,
+          "online": false
+        },
+        {
+          "cpu": 12,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 13,
+          "core": 6,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 14,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 15,
+          "core": 7,
+          "online": true,
+          "max_mhz": 5500
+        },
+        {
+          "cpu": 16,
+          "core": 8,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 17,
+          "core": 9,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 18,
+          "core": 10,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 19,
+          "core": 11,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 20,
+          "core": 12,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 21,
+          "core": 13,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 22,
+          "core": 14,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 23,
+          "core": 15,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 24,
+          "core": 16,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 25,
+          "core": 17,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 26,
+          "core": 18,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 27,
+          "core": 19,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 28,
+          "core": 20,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 29,
+          "core": 21,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 30,
+          "core": 22,
+          "online": true,
+          "max_mhz": 4300
+        },
+        {
+          "cpu": 31,
+          "core": 23,
+          "online": true,
+          "max_mhz": 4300
+        }
+      ],
+      "pinned_sibling": "offline"
+    },
+    "git_commit": "d1524f77c96050181a8dd8ad250486f5041d7c61",
     "git_dirty": true,
-    "source_fingerprint": "3774c96049ebde64",
+    "source_fingerprint": "904ada1695d7ca9a",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T09:43:41Z",
+    "measured_at": "2026-12-01T12:13:59Z",
     "objective": 16450.51953125,
     "trial_objectives": [
       16450.51953125,
@@ -1259,26 +5615,26 @@
       15385.2509765625,
       16356.8134765625
     ],
-    "t_prep_median_ms": 46.832802,
-    "t_solve_median_ms": 145.969919,
-    "t_total_median_ms": 189.847172,
-    "t_solve_mean_ms": 143.384368,
-    "t_solve_sd_ms": 9.533724601626586,
-    "t_total_mean_ms": 189.45646299999999,
-    "t_total_sd_ms": 6.970319758180475,
+    "t_prep_median_ms": 47.244408,
+    "t_solve_median_ms": 156.428882,
+    "t_total_median_ms": 199.940679,
+    "t_solve_mean_ms": 156.4162042,
+    "t_solve_sd_ms": 10.587612395408856,
+    "t_total_mean_ms": 203.7104978,
+    "t_total_sd_ms": 9.462290115471877,
     "t_solve_trials_ms": [
-      143.01437,
-      145.969919,
-      153.264733,
-      127.693577,
-      146.979241
+      151.009564,
+      162.001258,
+      170.248098,
+      142.393219,
+      156.428882
     ],
     "t_total_trials_ms": [
-      189.847172,
-      195.772084,
-      194.274292,
-      178.007244,
-      189.381523
+      198.253972,
+      212.601321,
+      214.719188,
+      193.037329,
+      199.940679
     ]
   }
 }

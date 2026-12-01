@@ -305,6 +305,7 @@ def benchmark_single_json(
         "cbc_spawn_floor_ms": _WORKER_SPAWN_FLOOR_MS,
         "cbc_lp_spawn_floor_ms": _WORKER_LP_SPAWN_FLOOR_MS,
         "cpu_affinity": cpu_affinity(),
+        "host_topology": _WORKER_PROVENANCE.get("host_topology"),
         "git_commit": _WORKER_PROVENANCE.get("git_commit", ""),
         "git_dirty": bool(_WORKER_PROVENANCE.get("git_dirty", True)),
         "source_fingerprint": _WORKER_PROVENANCE.get("source_fingerprint", ""),

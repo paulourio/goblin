@@ -3305,7 +3305,7 @@ func phase1ScaledCopyModel() *gb.Model {
 // that rounding returned Optimal for dup_eq_ulp and objective 4e12 for near_dup_big. On
 // scaled_copy, phase 1 ends only through the exact feasibility check, and float phase 2 then
 // stops at a vertex with objective -2.74e9 that is infeasible over Q, so the solve must finish in
-// exact arithmetic. A certified solve either reproduces each verdict or fails closed.
+// exact arithmetic. Certified mode must reproduce and certify each verdict.
 func TestPhase1NearDuplicateRowVerdicts(t *testing.T) {
 	cases := []struct {
 		build  func() *gb.Model
@@ -3336,9 +3336,6 @@ func TestPhase1NearDuplicateRowVerdicts(t *testing.T) {
 			}
 			check("SolveCompiled", res.Status, res.Objective)
 			cres, err := gb.SolveCompiled(t.Context(), p, gb.WithPureGo(), gb.WithCertified(true))
-			if errors.Is(err, gb.ErrCertificationFailed) {
-				return
-			}
 			if err != nil {
 				t.Fatalf("certified SolveCompiled: %v", err)
 			}

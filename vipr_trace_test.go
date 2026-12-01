@@ -1164,7 +1164,7 @@ func TestFormalVIPRTraceInTreeCutsAndPurge(t *testing.T) {
 			t.Fatalf("expected purged cut on right and surviving cut on left, got rightUsesPurged=%v leftUsesSurviving=%v", rightUsesPurged, leftUsesSurviving)
 		}
 
-		rec.finalize(Result{Status: StatusOptimal, Values: []float64{1, 0, 1}})
+		_ = rec.finalize(Result{Status: StatusOptimal, Values: []float64{1, 0, 1}})
 		if !tr.HasCertificate() || tr.Mode() != "optimal" {
 			t.Fatalf("expected optimal VIPR cert after purge, got hasCert=%v mode=%q", tr.HasCertificate(), tr.Mode())
 		}
@@ -1293,7 +1293,7 @@ func TestFormalVIPRTraceReducedCostFixingAndUnboundedInt(t *testing.T) {
 			t.Fatal("expected right branch b0=1 to remain feasible after propagation")
 		}
 		rec.certifySubtreeLeaf(r)
-		rec.finalize(Result{Status: StatusOptimal, Values: inc})
+		_ = rec.finalize(Result{Status: StatusOptimal, Values: inc})
 		if !tr.HasCertificate() || tr.Mode() != "optimal" {
 			t.Fatalf("expected optimal VIPR cert after partial RCF skip, got hasCert=%v mode=%q", tr.HasCertificate(), tr.Mode())
 		}
@@ -1422,7 +1422,7 @@ func TestFormalVIPRTraceRaisedCapsAndLargeSplitBounds(t *testing.T) {
 		if feas {
 			t.Fatal("expected infeasibility via exact rational bound propagation past 256-bit denominator")
 		}
-		rec.finalize(Result{Status: StatusInfeasible})
+		_ = rec.finalize(Result{Status: StatusInfeasible})
 		if !tr.HasCertificate() || tr.Mode() != "infeasible" {
 			t.Fatalf("expected infeasible VIPR cert past 256-bit denom, got hasCert=%v mode=%q", tr.HasCertificate(), tr.Mode())
 		}
@@ -1461,7 +1461,7 @@ func TestFormalVIPRTraceRaisedCapsAndLargeSplitBounds(t *testing.T) {
 		right.kind = viprNodeLeafDual
 		right.bestDual = nil
 		right.bestDualRHS = new(big.Rat).SetInt(new(big.Int).Add(splitVal, big.NewInt(1)))
-		rec.finalize(Result{Status: StatusOptimal, Values: []float64{0}})
+		_ = rec.finalize(Result{Status: StatusOptimal, Values: []float64{0}})
 		if !tr.HasCertificate() || tr.Mode() != "optimal" {
 			t.Fatalf("expected optimal cert on 2^70 split, got hasCert=%v mode=%q", tr.HasCertificate(), tr.Mode())
 		}
@@ -2678,7 +2678,7 @@ func TestVIPRFinalizeStopsAtSolveDeadline(t *testing.T) {
 		right.kind = viprNodeLeafDual
 		right.bestDualRHS = big.NewRat(1, 1)
 		rec.setDeadline(deadline, nil, certified)
-		rec.finalize(Result{Status: StatusOptimal, Values: []float64{0}})
+		_ = rec.finalize(Result{Status: StatusOptimal, Values: []float64{0}})
 		return tr
 	}
 

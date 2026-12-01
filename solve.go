@@ -721,7 +721,10 @@ func solveCompensatedEngineCore(ctx context.Context, p *CompiledProblem, opt Opt
 			return fbRes
 		}
 		if len(res.Values) == p.numVars {
-			res.Objective = p.EvaluateObjective(res.Values)
+			hasCertObj := opt.viprTrace != nil && opt.viprTrace.hasCertificate() && res.Status == StatusOptimal && !isNonFinite(res.Objective)
+			if !hasCertObj {
+				res.Objective = p.EvaluateObjective(res.Values)
+			}
 			if res.Status == StatusOptimal && (math.IsNaN(res.Objective) || math.IsInf(res.Objective, 0) || math.IsNaN(res.BestBound) || math.IsInf(res.BestBound, 0)) {
 				if opt.viprTrace != nil {
 					opt.viprTrace.reset(p)
@@ -736,7 +739,7 @@ func solveCompensatedEngineCore(ctx context.Context, p *CompiledProblem, opt Opt
 					SolveTime:  time.Since(start),
 				}
 			}
-			if usedLPPresolve && res.Status == StatusOptimal {
+			if usedLPPresolve && res.Status == StatusOptimal && !hasCertObj {
 				res.BestBound = res.Objective
 				res.RootLPBound = res.Objective
 				res.RootCutBound = res.Objective
