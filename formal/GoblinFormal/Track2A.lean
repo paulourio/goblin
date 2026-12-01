@@ -4188,4 +4188,262 @@ theorem orbit_bijective_identity_sound
     · exact h0
     · exact absurd (hRowUniq r (π g) (π r) h1' h1) hne
 
+/-! ### 4. Multi-Row Integer Equality System Infeasibility (Column HNF Certificate) -/
+
+/-- Exchange the order of two nested finite integer sums. -/
+theorem intFinSum_swap {m n : Nat} (f : Fin m → Fin n → Int) :
+    intFinSum m (fun i => intFinSum n (fun j => f i j)) =
+      intFinSum n (fun j => intFinSum m (fun i => f i j)) := by
+  induction m with
+  | zero =>
+    simp only [intFinSum_zero_n]
+    exact (intFinSum_zero n).symm
+  | succ m ih =>
+    simp only [intFinSum_succ]
+    rw [ih (fun i j => f i.castSucc j), ← intFinSum_add]
+
+/-- Any integer linear combination of satisfied integer equalities `A x = b`
+satisfies `(u^T A) · x = u^T b`. -/
+theorem intEqSystem_comb_eq
+    {m n : Nat} {A : Fin m → Fin n → Int} {b u : Fin m → Int} {x : Fin n → Int}
+    (hx : ∀ i : Fin m, intFinSum n (fun j => A i j * x j) = b i) :
+    intFinSum n (fun j => intFinSum m (fun i => u i * A i j) * x j) =
+      intFinSum m (fun i => u i * b i) := by
+  have h1 : intFinSum n (fun j => intFinSum m (fun i => u i * A i j) * x j) =
+      intFinSum n (fun j => intFinSum m (fun i => u i * (A i j * x j))) := by
+    apply intFinSum_congr
+    intro j
+    rw [← intFinSum_mul_const]
+    apply intFinSum_congr
+    intro i
+    exact Int.mul_assoc (u i) (A i j) (x j)
+  rw [h1, ← intFinSum_swap]
+  apply intFinSum_congr
+  intro i
+  rw [intFinSum_const_mul, hx i]
+
+/-- Soundness of multi-row integer linear inconsistency (`u^T A = 0` and `u^T b ≠ 0`). -/
+theorem multiRowIntEq_linear_infeasible_sound
+    {m n : Nat} {A : Fin m → Fin n → Int} {b u : Fin m → Int}
+    (hzero : ∀ j : Fin n, intFinSum m (fun i => u i * A i j) = 0)
+    (hrhs : intFinSum m (fun i => u i * b i) ≠ 0) :
+    ¬ ∃ x : Fin n → Int, ∀ i : Fin m, intFinSum n (fun j => A i j * x j) = b i := by
+  rintro ⟨x, hx⟩
+  have hcomb := intEqSystem_comb_eq (u := u) hx
+  have hlhs : intFinSum n (fun j => intFinSum m (fun i => u i * A i j) * x j) = 0 := by
+    have heq : intFinSum n (fun j => intFinSum m (fun i => u i * A i j) * x j) =
+        intFinSum n (fun _ => (0 : Int)) := by
+      apply intFinSum_congr
+      intro j
+      rw [hzero j, Int.zero_mul]
+    rw [heq, intFinSum_zero]
+  rw [hlhs] at hcomb
+  exact hrhs hcomb.symm
+
+/-- Soundness of multi-row integer GCD infeasibility (`g ∣ (u^T A)_j` for all `j`
+and `¬ g ∣ u^T b`). -/
+theorem multiRowIntEq_gcd_infeasible_sound
+    {m n : Nat} {A : Fin m → Fin n → Int} {b u : Fin m → Int} {g : Int}
+    (hdvd : ∀ j : Fin n, g ∣ intFinSum m (fun i => u i * A i j))
+    (hndvd : ¬ g ∣ intFinSum m (fun i => u i * b i)) :
+    ¬ ∃ x : Fin n → Int, ∀ i : Fin m, intFinSum n (fun j => A i j * x j) = b i := by
+  rintro ⟨x, hx⟩
+  have hcomb := intEqSystem_comb_eq (u := u) hx
+  have hdiv : g ∣ intFinSum n (fun j => intFinSum m (fun i => u i * A i j) * x j) :=
+    intFinSum_dvd hdvd
+  rw [hcomb] at hdiv
+  exact hndvd hdiv
+
+/-- Soundness of multi-row integer equality infeasibility under per-row tolerance
+`tol` when each row's tolerance interval `[rhs_i - tol, rhs_i + tol]` pins the
+unique integer `b_i` (as guaranteed whenever `2 * tol < 1` and `lo_i = hi_i = b_i`). -/
+theorem multiRowIntEq_tol_infeasible_sound
+    {m n : Nat} {A : Fin m → Fin n → Int} {b u : Fin m → Int} {rhs : Fin m → Rat}
+    {tol : Rat} {g : Int}
+    (hpin : ∀ i : Fin m, (rhs i - tol).ceil = b i ∧ (rhs i + tol).floor = b i)
+    (hcert :
+      (g = 0 ∧ (∀ j : Fin n, intFinSum m (fun i => u i * A i j) = 0) ∧
+        intFinSum m (fun i => u i * b i) ≠ 0) ∨
+      (0 < g ∧ (∀ j : Fin n, g ∣ intFinSum m (fun i => u i * A i j)) ∧
+        ¬ g ∣ intFinSum m (fun i => u i * b i))) :
+    ¬ ∃ x : Fin n → Int, ∀ i : Fin m,
+      (((intFinSum n (fun j => A i j * x j) : Int) : Rat) - rhs i).abs ≤ tol := by
+  rintro ⟨x, htol⟩
+  have hexact : ∀ i : Fin m, intFinSum n (fun j => A i j * x j) = b i := by
+    intro i
+    let s : Int := intFinSum n (fun j => A i j * x j)
+    have hs_bounds := rat_abs_le_iff.mp (htol i)
+    have hlo_rat : rhs i - tol ≤ (s : Rat) := by
+      have h1 := (Rat.add_le_add_right (c := rhs i)).mpr hs_bounds.1
+      have h2 : -tol + rhs i = rhs i - tol := by rw [Rat.add_comm, ← Rat.sub_eq_add_neg]
+      have h3 : ((s : Rat) - rhs i) + rhs i = (s : Rat) := Rat.sub_add_cancel
+      rwa [h2, h3] at h1
+    have hhi_rat : (s : Rat) ≤ rhs i + tol := by
+      have h1 := (Rat.add_le_add_right (c := rhs i)).mpr hs_bounds.2
+      have h2 : ((s : Rat) - rhs i) + rhs i = (s : Rat) := Rat.sub_add_cancel
+      have h3 : tol + rhs i = rhs i + tol := Rat.add_comm tol (rhs i)
+      rwa [h2, h3] at h1
+    have hlo : (rhs i - tol).ceil ≤ s := Rat.ceil_le_iff.mpr hlo_rat
+    have hhi : s ≤ (rhs i + tol).floor := Rat.le_floor_iff.mpr hhi_rat
+    have hpi := hpin i
+    rw [hpi.1] at hlo
+    rw [hpi.2] at hhi
+    omega
+  rcases hcert with ⟨_, hzero, hrhs⟩ | ⟨_, hdvd, hndvd⟩
+  · exact multiRowIntEq_linear_infeasible_sound hzero hrhs ⟨x, hexact⟩
+  · exact multiRowIntEq_gcd_infeasible_sound hdvd hndvd ⟨x, hexact⟩
+
+private theorem tmod_eq_zero_iff_dvd {a g : Int} (hg : 0 < g) :
+    Int.tmod a g = 0 ↔ g ∣ a := by
+  constructor
+  · intro h
+    have hd := Int.tmod_add_mul_tdiv a g
+    rw [h, Int.zero_add] at hd
+    exact ⟨Int.tdiv a g, hd.symm⟩
+  · rintro ⟨k, hk⟩
+    have hd := Int.tmod_add_mul_tdiv a g
+    have hlt := Int.tmod_lt_of_pos a hg
+    have hgt := Int.lt_tmod_of_pos a hg
+    have hmul : g * (k - Int.tdiv a g) = Int.tmod a g := by
+      rw [Int.mul_sub, ← hk]
+      omega
+    have hdiff0 : k - Int.tdiv a g = 0 := by
+      by_cases hpos : 0 < k - Int.tdiv a g
+      · have hge : g ≤ g * (k - Int.tdiv a g) := by
+          have := Int.mul_le_mul_of_nonneg_left (show 1 ≤ k - Int.tdiv a g by omega) (Int.le_of_lt hg)
+          simpa using this
+        omega
+      · by_cases hneg : k - Int.tdiv a g < 0
+        · have hle : g * (k - Int.tdiv a g) ≤ -g := by
+            have := Int.mul_le_mul_of_nonneg_left (show k - Int.tdiv a g ≤ -1 by omega) (Int.le_of_lt hg)
+            simpa using this
+          omega
+        · omega
+    rw [hdiff0, Int.mul_zero] at hmul
+    exact hmul.symm
+
+/-- Tail-recursive finite integer sum over `Fin k`. -/
+def intFinSumTR : (k : Nat) → (Fin k → Int) → Int → Int
+  | 0, _, acc => acc
+  | k + 1, f, acc => intFinSumTR k (fun i => f i.castSucc) (f (Fin.last k) + acc)
+
+private theorem intFinSumTR_eq (k : Nat) (f : Fin k → Int) (acc : Int) :
+    intFinSumTR k f acc = intFinSum k f + acc := by
+  induction k generalizing acc with
+  | zero => simp [intFinSumTR]
+  | succ k ih =>
+    simp only [intFinSumTR, intFinSum_succ]
+    rw [ih (fun i => f i.castSucc) (f (Fin.last k) + acc)]
+    omega
+
+/-- Tail-recursive universal predicate check over `Fin k`. -/
+def allFin : (k : Nat) → (Fin k → Bool) → Bool
+  | 0, _ => true
+  | k + 1, p => p (Fin.last k) && allFin k (fun i => p i.castSucc)
+
+private theorem allFin_eq_true_iff (k : Nat) (p : Fin k → Bool) :
+    allFin k p = true ↔ ∀ i : Fin k, p i = true := by
+  induction k with
+  | zero =>
+    simp only [allFin, true_iff]
+    intro i
+    exact Fin.elim0 i
+  | succ k ih =>
+    simp only [allFin, Bool.and_eq_true, ih]
+    constructor
+    · rintro ⟨hlast, hprev⟩ i
+      by_cases hi : i = Fin.last k
+      · subst hi; exact hlast
+      · have hlt : i.val < k := by
+          have := i.isLt
+          have hne : i.val ≠ k := fun hv => hi (Fin.ext hv)
+          omega
+        exact hprev ⟨i.val, hlt⟩
+    · intro hall
+      exact ⟨hall (Fin.last k), fun i => hall i.castSucc⟩
+
+/-- Executable certificate checker for multi-row integer equality infeasibility.
+Accepts `(n, rows, rhs, mults, g)` when `rows` has `m > 0` rows each of length `n`,
+`rhs` and `mults` have length `m`, and either:
+- `g = 0`, `(u^T A)_j = 0` for all `j`, and `u^T b ≠ 0` (linear inconsistency), or
+- `g > 0`, `g ∣ (u^T A)_j` for all `j`, and `¬ g ∣ u^T b` (lattice GCD contradiction). -/
+def checkMultiRowIntEqInfeas
+    (n : Nat) (rows : Array (Array Int)) (rhs mults : Array Int) (g : Int) : Bool :=
+  let m := rows.size
+  if hm : m == 0 || rhs.size != m || mults.size != m then
+    false
+  else
+    let allRowLen := allFin m fun i => rows[i.1].size == n
+    if !allRowLen then
+      false
+    else
+      let combCol : Fin n → Int := fun j =>
+        intFinSumTR m (fun i => mults[i.1]! * (rows[i.1]!.getD j.1 0)) 0
+      let combRhs : Int :=
+        intFinSumTR m (fun i => mults[i.1]! * rhs[i.1]!) 0
+      if g == 0 then
+        allFin n (fun j => combCol j == 0) && (combRhs != 0)
+      else if 0 < g then
+        allFin n (fun j => Int.tmod (combCol j) g == 0) && (Int.tmod combRhs g != 0)
+      else
+        false
+
+/-- Soundness of the executable `checkMultiRowIntEqInfeas` verifier: whenever it
+returns `true`, no integer vector `x : Fin n → Int` satisfies all rows of `rows · x = rhs`. -/
+theorem checkMultiRowIntEqInfeas_sound
+    {n : Nat} {rows : Array (Array Int)} {rhs mults : Array Int} {g : Int}
+    (hok : checkMultiRowIntEqInfeas n rows rhs mults g = true) :
+    ¬ ∃ x : Fin n → Int, ∀ i : Fin rows.size,
+      intFinSum n (fun j => (rows[i.1]!.getD j.1 0) * x j) = rhs[i.1]! := by
+  unfold checkMultiRowIntEqInfeas at hok
+  dsimp only at hok
+  split at hok
+  · simp at hok
+  · split at hok
+    · simp at hok
+    · let A : Fin rows.size → Fin n → Int := fun i j => rows[i.1]!.getD j.1 0
+      let b : Fin rows.size → Int := fun i => rhs[i.1]!
+      let u : Fin rows.size → Int := fun i => mults[i.1]!
+      have hcombCol : ∀ j : Fin n,
+          intFinSumTR rows.size (fun i => mults[i.1]! * (rows[i.1]!.getD j.1 0)) 0 =
+            intFinSum rows.size (fun i => u i * A i j) := by
+        intro j
+        rw [intFinSumTR_eq, Int.add_zero]
+      have hcombRhs :
+          intFinSumTR rows.size (fun i => mults[i.1]! * rhs[i.1]!) 0 =
+            intFinSum rows.size (fun i => u i * b i) := by
+        rw [intFinSumTR_eq, Int.add_zero]
+      split at hok
+      · next hg0 =>
+        have ⟨hcols, hrhs⟩ := Bool.and_eq_true _ _ |>.mp hok
+        have hzero : ∀ j : Fin n, intFinSum rows.size (fun i => u i * A i j) = 0 := by
+          intro j
+          have hj := (allFin_eq_true_iff n _).mp hcols j
+          have hj' : intFinSumTR rows.size (fun i => mults[i.1]! * (rows[i.1]!.getD j.1 0)) 0 = 0 := by
+            simpa [beq_iff_eq] using hj
+          rwa [hcombCol j] at hj'
+        have hrhs' : intFinSum rows.size (fun i => u i * b i) ≠ 0 := by
+          have hne : intFinSumTR rows.size (fun i => mults[i.1]! * rhs[i.1]!) 0 ≠ 0 := by
+            simpa [bne_iff_ne] using hrhs
+          rwa [hcombRhs] at hne
+        exact multiRowIntEq_linear_infeasible_sound (A := A) (b := b) (u := u) hzero hrhs'
+      · split at hok
+        · next hgpos =>
+          have ⟨hcols, hrhs⟩ := Bool.and_eq_true _ _ |>.mp hok
+          have hdvd : ∀ j : Fin n, g ∣ intFinSum rows.size (fun i => u i * A i j) := by
+            intro j
+            have hj := (allFin_eq_true_iff n _).mp hcols j
+            have hj' : Int.tmod (intFinSumTR rows.size (fun i => mults[i.1]! * (rows[i.1]!.getD j.1 0)) 0) g = 0 := by
+              simpa [beq_iff_eq] using hj
+            rw [hcombCol j] at hj'
+            exact (tmod_eq_zero_iff_dvd hgpos).mp hj'
+          have hndvd : ¬ g ∣ intFinSum rows.size (fun i => u i * b i) := by
+            have hne : Int.tmod (intFinSumTR rows.size (fun i => mults[i.1]! * rhs[i.1]!) 0) g ≠ 0 := by
+              simpa [bne_iff_ne] using hrhs
+            rw [hcombRhs] at hne
+            intro hd
+            exact hne ((tmod_eq_zero_iff_dvd hgpos).mpr hd)
+          exact multiRowIntEq_gcd_infeasible_sound (A := A) (b := b) (u := u) hdvd hndvd
+        · simp at hok
+
 end GoblinFormal.Track2A

@@ -198,6 +198,22 @@ import GoblinFormal.Track5E
 #guard_msgs in
 #print axioms GoblinFormal.Track2A.hasInfeasibleIntEqSpec_sound
 
+/-- info: 'GoblinFormal.Track2A.multiRowIntEq_linear_infeasible_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track2A.multiRowIntEq_linear_infeasible_sound
+
+/-- info: 'GoblinFormal.Track2A.multiRowIntEq_gcd_infeasible_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track2A.multiRowIntEq_gcd_infeasible_sound
+
+/-- info: 'GoblinFormal.Track2A.multiRowIntEq_tol_infeasible_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track2A.multiRowIntEq_tol_infeasible_sound
+
+/-- info: 'GoblinFormal.Track2A.checkMultiRowIntEqInfeas_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GoblinFormal.Track2A.checkMultiRowIntEqInfeas_sound
+
 /-- info: 'GoblinFormal.Track2A.activity_implied_upper_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms GoblinFormal.Track2A.activity_implied_upper_sound

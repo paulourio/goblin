@@ -50,14 +50,15 @@ type lpPresolveEvent struct {
 }
 
 type presolveObserver struct {
-	onGcdInfeas     func(rowIdx int, cols []int, origVals []float64, origRHS float64, loInt, hiInt, g int64, goInf bool, maxRoundErr float64)
-	onGcdDiv        func(rowIdx int, cols []int, origVals, lb, ub []float64, sense ConstraintSense, origRHS, rhsComp float64, g int64, divCoeffs []int64, divRHS int64, maxRoundErr float64)
-	onActivityRow   func(rowIdx int, cols []int, vals []float64, rhs float64, hasLo, hasHi bool, lb, ub []float64)
-	onActivityTight func(rowIdx, termIdx int, cols []int, vals []float64, rhs float64, hasLo, hasHi, isUpper bool, preLB, preUB []float64, newBound float64)
-	onSkipTerm      func(slackLo, absA, l, u, targetBound float64, isInt, goSkip bool)
-	onBinTight      func(rowIdx, targetIdx int, cols []int, preVals []float64, preRHS float64, lb, ub []float64, a, surplus, newA, newRHS float64)
-	onOrbit         func(rows []presolveWorkRow, lb, ub []float64, gCount int, sc *orbitTrialScratch)
-	onLPStep        func(ev lpPresolveEvent)
+	onGcdInfeas           func(rowIdx int, cols []int, origVals []float64, origRHS float64, loInt, hiInt, g int64, goInf bool, maxRoundErr float64)
+	onMultiRowIntEqInfeas func(proof *intEqHNFProof)
+	onGcdDiv              func(rowIdx int, cols []int, origVals, lb, ub []float64, sense ConstraintSense, origRHS, rhsComp float64, g int64, divCoeffs []int64, divRHS int64, maxRoundErr float64)
+	onActivityRow         func(rowIdx int, cols []int, vals []float64, rhs float64, hasLo, hasHi bool, lb, ub []float64)
+	onActivityTight       func(rowIdx, termIdx int, cols []int, vals []float64, rhs float64, hasLo, hasHi, isUpper bool, preLB, preUB []float64, newBound float64)
+	onSkipTerm            func(slackLo, absA, l, u, targetBound float64, isInt, goSkip bool)
+	onBinTight            func(rowIdx, targetIdx int, cols []int, preVals []float64, preRHS float64, lb, ub []float64, a, surplus, newA, newRHS float64)
+	onOrbit               func(rows []presolveWorkRow, lb, ub []float64, gCount int, sc *orbitTrialScratch)
+	onLPStep              func(ev lpPresolveEvent)
 }
 
 type presolveWorkRow struct {
@@ -397,6 +398,9 @@ func presolveWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Ti
 					}
 				}
 			}
+		}
+		if checkPresolveIntEqSystem(orig, rows, lb, ub, obs, deadline, done) {
+			return PresolveResult{Infeasible: true}
 		}
 	}
 
@@ -5800,6 +5804,78 @@ func (st *viprPresolveState) applyStaticSymBreak(deadline time.Time, done <-chan
 	return addedAny
 }
 
+func (st *viprPresolveState) hasInfeasibleIntEqSystem(deadline time.Time, done <-chan struct{}) bool {
+	if !st.orig.isMIP || len(st.rows) < 2 {
+		return false
+	}
+	isFixed := func(col int) bool {
+		return st.lbRat[col] != nil && st.ubRat[col] != nil && st.lbRat[col].Cmp(st.ubRat[col]) == 0
+	}
+	candRows := make([]int, 0, 8)
+	for i := range st.rows {
+		r := &st.rows[i]
+		if !r.active || r.sense != Equal || len(r.cols) == 0 {
+			continue
+		}
+		allInt := true
+		for k, col := range r.cols {
+			if r.vals[k] == nil || r.vals[k].Sign() == 0 {
+				continue
+			}
+			if !st.isInt[col] && !isFixed(col) {
+				allInt = false
+				break
+			}
+		}
+		if allInt {
+			candRows = append(candRows, i)
+		}
+	}
+	groups := collectSmallSharedRowGroups(st.n, len(candRows), func(ci int, visit func(int)) {
+		r := &st.rows[candRows[ci]]
+		for k, col := range r.cols {
+			if r.vals[k] == nil || r.vals[k].Sign() == 0 || isFixed(col) {
+				continue
+			}
+			visit(col)
+		}
+	})
+	if len(groups) == 0 {
+		return false
+	}
+	isIntCol := func(col int) bool { return st.isInt[col] }
+	fixedVal := func(col int) (*big.Rat, bool) {
+		if isFixed(col) {
+			return st.lbRat[col], true
+		}
+		return nil, false
+	}
+	for _, grp := range groups {
+		if stopRequested(deadline, done) {
+			return false
+		}
+		eqRows := make([]intEqSparseRow, 0, len(grp))
+		for _, ci := range grp {
+			i := candRows[ci]
+			r := &st.rows[i]
+			sr, ok, singleInf := extractRatIntEqRow(i, r.cols, r.vals, r.rhs, isIntCol, fixedVal)
+			if singleInf {
+				return true
+			}
+			if ok {
+				eqRows = append(eqRows, sr)
+			}
+		}
+		if len(eqRows) < 2 {
+			continue
+		}
+		if _, infeas := checkSparseIntEqComponents(eqRows, st.n, false, deadline, done); infeas {
+			return true
+		}
+	}
+	return false
+}
+
 func presolveForVIPRWithDeadline(orig *CompiledProblem, maxPasses int, deadline time.Time, done <-chan struct{}) VIPRPresolveResult {
 	if maxPasses <= 0 {
 		maxPasses = defaultPresolveMaxPass
@@ -5837,6 +5913,9 @@ func presolveForVIPRWithDeadline(orig *CompiledProblem, maxPasses int, deadline 
 	}
 	if infRow, gDiv := st.applyGCDRowDiv(); infRow >= 0 {
 		return st.buildResult(true, false, -1, infRow, gDiv)
+	}
+	if st.hasInfeasibleIntEqSystem(deadline, done) {
+		return st.buildResult(true, false, -1, -1, 0)
 	}
 
 	symDone := false

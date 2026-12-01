@@ -573,7 +573,9 @@ func solveBranchAndCutWithDone(p *CompiledProblem, opts Options, startTime, dead
 		}
 	}
 	exactMode := opts.Certified || opts.viprTrace != nil
-	if (!opts.EnablePresolve && hasInfeasibleIntegerEqRow(p)) || (exactMode && p.isMIP && p.exactOrig != nil && p.exactOrig.intEqInfeas) || hasEmptyInfeasibleRow(p) {
+	if (!opts.EnablePresolve && (hasInfeasibleIntegerEqRow(p) || hasInfeasibleIntegerEqSystem(p, exactMode, deadline, done))) ||
+		(exactMode && p.isMIP && ((p.exactOrig != nil && p.exactOrig.intEqInfeas) || hasInfeasibleIntegerEqSystem(p, true, deadline, done))) ||
+		hasEmptyInfeasibleRow(p) {
 		if opts.viprTrace != nil {
 			opts.viprTrace.recordRootInfeasibleEqRow(p)
 		}
@@ -798,7 +800,7 @@ func solveBranchAndCutWithDone(p *CompiledProblem, opts Options, startTime, dead
 // By Meyer's theorem for rational MILPs, an LP-unbounded MILP is unbounded if and only if an integer-feasible point exists.
 func (b *babEngine) solveUnboundedMIPFeasibility() Result {
 	p := b.p
-	if hasExactGCDInfeasibleEqRow(p) {
+	if hasExactGCDInfeasibleEqRow(p) || hasInfeasibleIntegerEqSystem(p, b.opts.Certified || b.vipr != nil, b.deadline, b.done) {
 		if b.vipr != nil {
 			b.vipr.recordRootInfeasibleEqRow(p)
 		}

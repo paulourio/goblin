@@ -982,6 +982,17 @@ type exportGcdInfeasItem struct {
 	GoInfeasible bool    `json:"go_infeasible"`
 }
 
+type exportHnfInfeasItem struct {
+	Subcommand   string     `json:"subcommand"`
+	Op           string     `json:"op"`
+	NumVars      int        `json:"num_vars"`
+	Rows         [][]string `json:"rows"`
+	RHS          []string   `json:"rhs"`
+	Mults        []string   `json:"mults"`
+	Divisor      string     `json:"divisor"`
+	GoInfeasible bool       `json:"go_infeasible"`
+}
+
 type exportGcdDivCheckItem struct {
 	Subcommand       string     `json:"subcommand"`
 	Op               string     `json:"op"`
@@ -1149,6 +1160,40 @@ func ExportPresolveRulesItems(p *CompiledProblem) (items [][]byte, preRes Presol
 	orbitCount := 0
 
 	obs := &presolveObserver{
+		onMultiRowIntEqInfeas: func(proof *intEqHNFProof) {
+			if proof == nil || len(proof.sysRows) == 0 {
+				return
+			}
+			rows := make([][]string, len(proof.sysRows))
+			for i, r := range proof.sysRows {
+				rowStr := make([]string, len(r))
+				for j, v := range r {
+					rowStr[j] = v.String()
+				}
+				rows[i] = rowStr
+			}
+			rhs := make([]string, len(proof.sysRHS))
+			for i, v := range proof.sysRHS {
+				rhs[i] = v.String()
+			}
+			mults := make([]string, len(proof.mults))
+			for i, v := range proof.mults {
+				mults[i] = v.String()
+			}
+			req := exportHnfInfeasItem{
+				Subcommand:   "hnf-infeas",
+				Op:           "hnf-infeas",
+				NumVars:      proof.sysCols,
+				Rows:         rows,
+				RHS:          rhs,
+				Mults:        mults,
+				Divisor:      proof.denom.String(),
+				GoInfeasible: true,
+			}
+			if raw, err := json.Marshal(req); err == nil {
+				items = append(items, raw)
+			}
+		},
 		onGcdInfeas: func(_ int, _ []int, origVals []float64, origRHS float64, loInt, hiInt, g int64, goInf bool, maxRoundErr float64) {
 			coeffs := make([]int64, len(origVals))
 			for k, v := range origVals {

@@ -340,6 +340,17 @@ BIN_DIR="${REPO_ROOT}/formal/.lake/build/bin"
     fi
     printf '  [OK] rules-check --batch unasserted gcd-infeas rejected\n'
 
+    check_subcmd_pos_neg "${BIN_DIR}/rules-check" "hnf-infeas" \
+        '{"op":"hnf-infeas","num_vars":3,"rows":[[-2,2,3],[-2,2,1]],"rhs":[2,4],"mults":[1,1],"divisor":4,"go_infeasible":true}' \
+        '{"op":"hnf-infeas","num_vars":3,"rows":[[-2,2,3],[-2,2,1]],"rhs":[2,2],"mults":[1,1],"divisor":4,"go_infeasible":true}' \
+        '"valid":true' "hnf-infeas (divisible RHS)"
+
+    if printf '%s\n' '[{"op":"hnf-infeas","num_vars":3,"rows":[[-2,2,3],[-2,2,1]],"rhs":[2,4],"mults":[1,1],"divisor":4}]' | "${BIN_DIR}/rules-check" --batch - >/dev/null 2>&1; then
+        echo "ERROR: rules-check --batch accepted unasserted hnf-infeas query." >&2
+        exit 1
+    fi
+    printf '  [OK] rules-check --batch unasserted hnf-infeas rejected\n'
+
     if printf '%s\n' '[{"op":"mir-use-lower","x":"0","l":"0","u":"0","hasL":false,"hasU":false}]' | "${BIN_DIR}/cuts-check" --batch - >/dev/null 2>&1; then
         echo "ERROR: cuts-check --batch accepted unasserted mir-use-lower query." >&2
         exit 1

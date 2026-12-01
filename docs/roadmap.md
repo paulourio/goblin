@@ -4,7 +4,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R5 | P2 | Prove integer infeasibility of equality systems with free integer columns | Presolve and cuts |
 | R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
@@ -14,31 +13,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 No entries are open.
 
 ## P2: Major Changes
-
-### R5. Integer-Infeasible Equality Systems
-
-A random differential run over 15,000 small integer models with free or one-sided unbounded columns still ended at a limit on 5 instances after `6c62df1`, in default mode and in certified mode alike. Two known cases, rerun at `4955a31`, have no integer solution, and `TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded` in `cbc_cgo_bugfix_test.go` builds both. The first model:
-
-```text
--2 x0 + 2 x1 + 3 x2  =  2
- 2 x0 + 3 x1 +   x2 <= -2
--2 x0 + 2 x1 +   x2  =  4
-x0 and x2 free integers, x1 <= -1 integer
-```
-
-The second model:
-
-```text
-         3 x1 + 3 x2  =  3
--3 x0 + 2 x1 -   x2  =  3
--2 x0 + 2 x1        >= -1
-x0 and x2 free integers, x1 <= 4 integer
-```
-
-In the first model, subtracting the third row from the first gives $2 x_2 = -2$, so $x_2 = -1$, and the third row then reads $2(x_1 - x_0) = 5$. In the second model, the first row gives $x_2 = 1 - x_1$, which turns the second row into $3(x_1 - x_0) = 4$. Each row alone passes the single-row GCD test in `hasInfeasibleIntegerEqRow` (`bab.go`), and branch-and-bound cannot exhaust the unbounded integer domain. Under a node limit the Go engine stops at that limit without an incumbent, and with default options it searches until the caller's time limit; certified mode with a 5 s limit stops at `TimeLimit`. Standalone CBC calls the first model unbounded because its LP relaxation is unbounded. The guard in `solveCBCMIP` (`cbc_cgo.go`) re-solves the relaxation and a zero-objective copy before it accepts that verdict, so `WithCBC` stops at a node or time limit instead, and the test fails once the guard is disabled. The random generator lives outside the repository, so the other three limit exits cannot be reproduced from the tree.
-
-- **Next step**: commit the free-integer generator as a differential test, so every limit exit reproduces from the tree. Then compute a Hermite normal form of the equality rows over integer columns during presolve and declare the model infeasible when the system has no integer solution. Extend Track 2A with a soundness proof for this multi-row test, and in certified mode emit the argument as Chvátal-Gomory steps that `vipr-check` replays.
-- **Done when**: both models return `StatusInfeasible` in default and certified mode.
 
 ### R11. One Derivation per Cut Family
 

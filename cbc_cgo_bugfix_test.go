@@ -423,8 +423,8 @@ func TestCBCLPObjAmplifiedTinyMatrixCoeff(t *testing.T) {
 // solveCBCMIP on two models whose free integer columns admit no integer point. In the first
 // model rows r0 and r2 force 2(x1-x0) = 5 while the LP is unbounded, and standalone CBC
 // answers "Problem is unbounded". In the second, rows r0 and r1 force 3(x1-x0) = 4 while
-// the LP stays bounded. Under a node limit, a correct solve reports StatusInfeasible, or
-// StatusNodeLimit without values.
+// the LP stays bounded. Under a node limit, Go proves StatusInfeasible via multi-row HNF,
+// and WithCBC reports StatusInfeasible or StatusNodeLimit without values.
 func TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded(t *testing.T) {
 	t.Parallel()
 	inf := math.Inf(1)
@@ -469,6 +469,12 @@ func TestCBCInfeasibleFreeIntegerModelsNeverClaimUnbounded(t *testing.T) {
 				res, err := mdl.build().Solve(context.Background(), be.opts...)
 				if err != nil {
 					t.Fatalf("Solve: %v", err)
+				}
+				if be.name == "go" {
+					if res.Status != gb.StatusInfeasible {
+						t.Fatalf("go status %v, want StatusInfeasible", res.Status)
+					}
+					return
 				}
 				switch res.Status {
 				case gb.StatusInfeasible:

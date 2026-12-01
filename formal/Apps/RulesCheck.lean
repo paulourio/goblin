@@ -1,6 +1,6 @@
 /-
 Apps.RulesCheck: CLI verifier for Track 2A and Track 3B presolve rules (`rules-check`).
-Subcommands: `divceil`, `gcd-infeas`, `gcd-div-check`, `activity`, `bin-strengthen`, `orbit-check`.
+Subcommands: `divceil`, `gcd-infeas`, `hnf-infeas`, `gcd-div-check`, `activity`, `bin-strengthen`, `orbit-check`.
 -/
 
 import Apps.Common
@@ -19,6 +19,7 @@ private def usageText : String :=
   "subcommands:\n" ++
   "  divceil         check divCeilInt64 / divFloorInt64\n" ++
   "  gcd-infeas      check gcdInt64 and equality-row GCD infeasibility\n" ++
+  "  hnf-infeas      check multi-row integer equality infeasibility certificates\n" ++
   "  gcd-div-check   check Euclidean GCD integer row-coefficient division\n" ++
   "  activity        check evalRowActivitySummary, residualQuotient, and presolveCanSkipTerm\n" ++
   "  bin-strengthen  check Savelsbergh binary coefficient strengthening\n" ++
@@ -125,6 +126,45 @@ private def handleGcdInfeas (requireAssert : Bool) (v : JsonVal) : Except String
        ",\"divides_all\":" ++ boolJson dividesAll ++
        ",\"infeasible\":" ++ boolJson infeas ++
        ",\"candidate_infeasible\":" ++ boolJson candInfeas ++ "}")
+
+private def handleHnfInfeas (requireAssert : Bool) (v : JsonVal) : Except String String := do
+  let nNat ← v.getNat "num_vars"
+  if nNat > maxVerifierDim then
+    throw s!"num_vars {nNat} exceeds verifier limit {maxVerifierDim}"
+  let rowsJson ← v.getArray "rows"
+  if rowsJson.size > maxVerifierDim then
+    throw s!"rows count {rowsJson.size} exceeds verifier limit {maxVerifierDim}"
+  let rows ← rowsJson.mapM fun rv => do
+    match rv with
+    | .arr arr =>
+      if arr.size > maxVerifierDim then
+        throw s!"row length {arr.size} exceeds verifier limit {maxVerifierDim}"
+      parseIntArray arr
+    | _ => throw "each entry of 'rows' must be an integer array"
+  let rhs ← parseIntArray (← v.getArray "rhs")
+  let mults ← parseIntArray (← v.getArray "mults")
+  let g ← parseIntFlex (← v.getField "divisor")
+  let valid := checkMultiRowIntEqInfeas nNat rows rhs mults g
+  let mut hasAssert := false
+  if let some gv := optNonNullField? v "go_infeasible" then
+    hasAssert := true
+    let goInf ← gv.asBool
+    if goInf && !valid then
+      throw s!"unsound hnf-infeas: solver reported infeasible with invalid certificate (divisor={g})"
+  if let some ev := optNonNullField? v "expect_valid" then
+    hasAssert := true
+    let expValid ← ev.asBool
+    if expValid != valid then
+      throw s!"hnf-infeas mismatch: got {valid}, want {expValid}"
+  if requireAssert && !hasAssert then
+    throw "hnf-infeas requires an assertion field ('go_infeasible' or 'expect_valid') in standalone/--batch mode"
+  let combRhs : Int :=
+    if rhs.size == mults.size then
+      intFinSumTR rhs.size (fun i => mults[i.1]! * rhs[i.1]!) 0
+    else 0
+  .ok ("{\"valid\":" ++ boolJson valid ++
+       ",\"comb_rhs\":\"" ++ toString combRhs ++ "\"" ++
+       ",\"divisor\":\"" ++ toString g ++ "\"}")
 
 private def handleGcdDivCheck (requireAssert : Bool) (v : JsonVal) : Except String String := do
   if requireAssert then
@@ -324,7 +364,7 @@ private def handleOrbitCheck (v : JsonVal) : Except String String := do
          ",\"monotone_non_neg\":" ++ boolJson monoNonNeg ++ "}")
 
 private def isKnownSubcmd (s : String) : Bool :=
-  s == "divceil" || s == "gcd-infeas" || s == "gcd-div-check" || s == "activity" ||
+  s == "divceil" || s == "gcd-infeas" || s == "hnf-infeas" || s == "gcd-div-check" || s == "activity" ||
   s == "activity-summary" || s == "activity-skip" ||
   s == "bin-strengthen" || s == "orbit-check"
 
@@ -333,6 +373,7 @@ private def handlerForSubcmd (requireAssert : Bool) (subcmd : String) :
   match subcmd with
   | "divceil" => .ok (handleDivCeil requireAssert)
   | "gcd-infeas" => .ok (handleGcdInfeas requireAssert)
+  | "hnf-infeas" => .ok (handleHnfInfeas requireAssert)
   | "gcd-div-check" => .ok (handleGcdDivCheck requireAssert)
   | "activity" => .ok (handleActivity requireAssert)
   | "activity-summary" | "summary" => .ok (handleActivitySummary requireAssert)

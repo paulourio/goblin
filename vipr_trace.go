@@ -6998,7 +6998,222 @@ func buildGCDInfeasSteps(rp *viprRatProblem) ([]viprStepJSON, int, bool) {
 		}
 		return steps, 4, true
 	}
-	return nil, 0, false
+	return buildMultiRowIntEqInfeasSteps(rp)
+}
+
+// buildMultiRowIntEqInfeasSteps derives a Mini-VIPR infeasibility proof from a
+// multi-row pure-integer equality system via Column HNF. Linear inconsistencies
+// emit one farkas step; lattice GCD contradictions emit two lincomb steps,
+// roundDown/roundUp Chvatal-Gomory steps, and a final farkas contradiction.
+func buildMultiRowIntEqInfeasSteps(rp *viprRatProblem) ([]viprStepJSON, int, bool) {
+	if rp == nil || rp.m < 2 || rp.n == 0 {
+		return nil, 0, false
+	}
+	isIntCol := func(col int) bool { return rp.isInt[col] }
+	fixedVal := func(col int) (*big.Rat, bool) {
+		if rp.lb[col] != nil && rp.ub[col] != nil && rp.lb[col].Cmp(rp.ub[col]) == 0 {
+			return rp.lb[col], true
+		}
+		return nil, false
+	}
+	eqRows := make([]intEqSparseRow, 0, 8)
+	for i := range rp.m {
+		if rp.rowSense[i] != Equal || len(rp.rowCols[i]) == 0 {
+			continue
+		}
+		sr, ok, singleInf := extractRatIntEqRow(i, rp.rowCols[i], rp.rowVals[i], rp.rowRHS[i], isIntCol, fixedVal)
+		if singleInf {
+			// Single row became infeasible after substituting fixed variables; emit direct farkas.
+			return buildFixedSingleRowFarkas(rp, i)
+		}
+		if ok {
+			eqRows = append(eqRows, sr)
+		}
+	}
+	if len(eqRows) < 2 {
+		return nil, 0, false
+	}
+	proof, ok := checkSparseIntEqComponents(eqRows, rp.n, false, time.Time{}, nil)
+	if !ok || proof == nil || len(proof.origRows) == 0 {
+		return nil, 0, false
+	}
+
+	isLinear := proof.denom.Sign() == 0
+	rowMults := make([]*big.Rat, len(proof.origRows))
+	for t := range proof.origRows {
+		num := new(big.Int).Mul(proof.mults[t], proof.scales[t])
+		if isLinear {
+			if proof.combRHS.Sign() > 0 {
+				num.Neg(num)
+			}
+			rowMults[t] = new(big.Rat).SetInt(num)
+		} else {
+			rowMults[t] = new(big.Rat).SetFrac(num, new(big.Int).Set(proof.denom))
+		}
+		if rowMults[t].Num().BitLen() > viprMaxRatDenomBits || rowMults[t].Denom().BitLen() > viprMaxRatDenomBits {
+			return nil, 0, false
+		}
+	}
+
+	// Accumulate exact column sums and combined RHS over original rp rows.
+	colSums := make(map[int]*big.Rat, len(proof.origRows)*3)
+	combRHS := new(big.Rat)
+	var prod big.Rat
+	for t, rowIdx := range proof.origRows {
+		rm := rowMults[t]
+		if rm.Sign() == 0 {
+			continue
+		}
+		prod.Mul(rm, rp.rowRHS[rowIdx])
+		combRHS.Add(combRHS, &prod)
+		cols := rp.rowCols[rowIdx]
+		vals := rp.rowVals[rowIdx]
+		for k, col := range cols {
+			prod.Mul(rm, vals[k])
+			if prod.Sign() == 0 {
+				continue
+			}
+			acc := colSums[col]
+			if acc == nil {
+				colSums[col] = new(big.Rat).Set(&prod)
+			} else {
+				acc.Add(acc, &prod)
+			}
+		}
+	}
+
+	// Cancel any fixed-variable residuals using original variable bounds and verify
+	// all non-fixed columns are zero (linear case) or integral (GCD case).
+	fixedCols := make([]int, 0, len(colSums))
+	for col, sum := range colSums {
+		if sum.Sign() == 0 {
+			continue
+		}
+		if _, isFixed := fixedVal(col); isFixed {
+			fixedCols = append(fixedCols, col)
+			continue
+		}
+		if isLinear {
+			return nil, 0, false
+		}
+		if !rp.isInt[col] || !sum.IsInt() {
+			return nil, 0, false
+		}
+	}
+	slices.Sort(fixedCols)
+
+	var leBounds, geBounds []viprBoundRefJSON
+	for _, col := range fixedCols {
+		c := colSums[col]
+		negC := new(big.Rat).Neg(c)
+		if negC.Num().BitLen() > viprMaxRatDenomBits || negC.Denom().BitLen() > viprMaxRatDenomBits {
+			return nil, 0, false
+		}
+		prod.Mul(negC, rp.lb[col])
+		combRHS.Add(combRHS, &prod)
+		pay := viprBigRatToPayload(negC)
+		leKind := "lb"
+		geKind := "ub"
+		if negC.Sign() > 0 {
+			leKind = "ub"
+			geKind = "lb"
+		}
+		leBounds = append(leBounds, viprBoundRefJSON{Col: col, Kind: leKind, Mult: pay})
+		geBounds = append(geBounds, viprBoundRefJSON{Col: col, Kind: geKind, Mult: pay})
+	}
+
+	refs := make([]viprLinRefJSON, 0, len(proof.origRows))
+	for t, rowIdx := range proof.origRows {
+		if rowMults[t].Sign() == 0 {
+			continue
+		}
+		refs = append(refs, viprLinRefJSON{
+			ID:   rowIdx,
+			Mult: viprBigRatToPayload(rowMults[t]),
+		})
+	}
+	if len(refs) == 0 {
+		return nil, 0, false
+	}
+
+	if isLinear {
+		if combRHS.Sign() >= 0 {
+			return nil, 0, false
+		}
+		return []viprStepJSON{
+			{
+				Rule:   viprRuleFarkas,
+				Refs:   viprOptRefs(refs),
+				Bounds: leBounds,
+			},
+		}, 0, true
+	}
+
+	if combRHS.IsInt() {
+		return nil, 0, false
+	}
+	steps := []viprStepJSON{
+		{Rule: viprRuleLinComb, Sense: "<=", Refs: viprOptRefs(refs), Bounds: leBounds},
+		{Rule: viprRuleRoundDown, Ref: viprIntPtr(rp.m + 0)},
+		{Rule: viprRuleLinComb, Sense: ">=", Refs: viprOptRefs(refs), Bounds: geBounds},
+		{Rule: viprRuleRoundUp, Ref: viprIntPtr(rp.m + 2)},
+		{Rule: viprRuleFarkas, Refs: viprOptRefs([]viprLinRefJSON{
+			{ID: rp.m + 1, Mult: viprInt64Payload(1)},
+			{ID: rp.m + 3, Mult: viprInt64Payload(-1)},
+		})},
+	}
+	return steps, 4, true
+}
+
+// buildFixedSingleRowFarkas emits a one-step farkas contradiction for a single
+// equality row whose columns are all fixed to a conflicting RHS.
+func buildFixedSingleRowFarkas(rp *viprRatProblem, row int) ([]viprStepJSON, int, bool) {
+	adjRHS := new(big.Rat).Set(rp.rowRHS[row])
+	var prod big.Rat
+	for k, col := range rp.rowCols[row] {
+		v := rp.rowVals[row][k]
+		if v == nil || v.Sign() == 0 {
+			continue
+		}
+		if rp.lb[col] == nil || rp.ub[col] == nil || rp.lb[col].Cmp(rp.ub[col]) != 0 {
+			return nil, 0, false
+		}
+		prod.Mul(v, rp.lb[col])
+		adjRHS.Sub(adjRHS, &prod)
+	}
+	if adjRHS.Sign() == 0 {
+		return nil, 0, false
+	}
+	rowMult := int64(1)
+	if adjRHS.Sign() > 0 {
+		rowMult = -1
+	}
+	mRat := big.NewRat(rowMult, 1)
+	bounds := make([]viprBoundRefJSON, 0, len(rp.rowCols[row]))
+	for k, col := range rp.rowCols[row] {
+		v := rp.rowVals[row][k]
+		if v == nil || v.Sign() == 0 {
+			continue
+		}
+		negEff := new(big.Rat).Mul(v, mRat)
+		negEff.Neg(negEff)
+		kind := "lb"
+		if negEff.Sign() > 0 {
+			kind = "ub"
+		}
+		bounds = append(bounds, viprBoundRefJSON{
+			Col:  col,
+			Kind: kind,
+			Mult: viprBigRatToPayload(negEff),
+		})
+	}
+	return []viprStepJSON{
+		{
+			Rule:   viprRuleFarkas,
+			Refs:   viprOptRefs([]viprLinRefJSON{{ID: row, Mult: viprInt64Payload(rowMult)}}),
+			Bounds: bounds,
+		},
+	}, 0, true
 }
 
 // recordPresolveInfeasible marks pre-B&B presolve empty-set status and builds

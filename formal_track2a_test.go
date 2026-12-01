@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 )
 
 func runRulesCheck(tb testing.TB, exe, subcmd string, req any, dst any) {
@@ -438,6 +439,187 @@ func TestFormalTrack2A(t *testing.T) {
 		mInf.AddConstraint("eq", NewExpr(x0.T(6), x1.T(10)).Eq(5))
 		if pres := Presolve(mInf.Compile(), 3); !pres.Infeasible {
 			t.Fatal("expected Presolve to detect GCD infeasibility on 6*x0 + 10*x1 = 5")
+		}
+	})
+
+	t.Run("HNFMultiRowInfeas", func(t *testing.T) {
+		t.Parallel()
+		type hnfReq struct {
+			NumVars     int        `json:"num_vars"`
+			Rows        [][]string `json:"rows"`
+			RHS         []string   `json:"rhs"`
+			Mults       []string   `json:"mults"`
+			Divisor     string     `json:"divisor"`
+			ExpectValid *bool      `json:"expect_valid,omitzero"`
+		}
+		type hnfResp struct {
+			Valid   bool   `json:"valid"`
+			CombRHS string `json:"comb_rhs"`
+			Divisor string `json:"divisor"`
+		}
+
+		// Live presolve observer export on both R5 models + linear inconsistency.
+		inf := math.Inf(1)
+		m1 := NewModel("r5_m1", Maximize)
+		a0, a1, a2 := m1.AddIntVar("x0", -inf, inf), m1.AddIntVar("x1", -inf, -1), m1.AddIntVar("x2", -inf, inf)
+		m1.SetObjective(NewExpr(a0.T(-3), a1.T(1), a2.T(-2)))
+		m1.AddConstraint("r0", NewExpr(a0.T(-2), a1.T(2), a2.T(3)).Eq(2))
+		m1.AddConstraint("r1", NewExpr(a0.T(2), a1.T(3), a2.T(1)).Le(-2))
+		m1.AddConstraint("r2", NewExpr(a0.T(-2), a1.T(2), a2.T(1)).Eq(4))
+
+		m2 := NewModel("r5_m2", Maximize)
+		b0, b1, b2 := m2.AddIntVar("x0", -inf, inf), m2.AddIntVar("x1", -inf, 4), m2.AddIntVar("x2", -inf, inf)
+		m2.SetObjective(NewExpr(b0.T(2), b1.T(1), b2.T(-3)))
+		m2.AddConstraint("r0", NewExpr(b1.T(3), b2.T(3)).Eq(3))
+		m2.AddConstraint("r1", NewExpr(b0.T(-3), b1.T(2), b2.T(-1)).Eq(3))
+		m2.AddConstraint("r2", NewExpr(b0.T(-2), b1.T(2)).Ge(-1))
+
+		m3 := NewModel("lin_infeas_obs", Minimize)
+		c0, c1, c2 := m3.AddIntVar("x0", -inf, inf), m3.AddIntVar("x1", -inf, inf), m3.AddIntVar("x2", -inf, inf)
+		m3.SetObjective(NewExpr(c0.T(1)))
+		m3.AddConstraint("r0", NewExpr(c0.T(1), c1.T(1)).Eq(1))
+		m3.AddConstraint("r1", NewExpr(c1.T(1), c2.T(1)).Eq(1))
+		m3.AddConstraint("r2", NewExpr(c0.T(1), c2.T(-1)).Eq(1))
+
+		for _, mdl := range []*Model{m1, m2, m3} {
+			items, pres := ExportPresolveRulesItems(mdl.Compile())
+			if !pres.Infeasible {
+				t.Fatalf("%s: expected Presolve infeasible", mdl.Name())
+			}
+			hnfCount := 0
+			for _, raw := range items {
+				var hdr struct {
+					Op string `json:"op"`
+				}
+				if err := json.Unmarshal(raw, &hdr); err == nil && hdr.Op == "hnf-infeas" {
+					hnfCount++
+					if resp, err := FormalCheckRulesJSONL(t, raw); err != nil || !resp.OK {
+						t.Fatalf("%s: rules-check hnf-infeas rejected live export %s: resp=%+v err=%v", mdl.Name(), string(raw), resp, err)
+					}
+				}
+			}
+			if hnfCount == 0 {
+				t.Fatalf("%s: expected at least one hnf-infeas observer export", mdl.Name())
+			}
+		}
+
+		// Batch differential check: positive HNF certificates + adversarial negative controls.
+		reqs := []hnfReq{
+			// Positive: R5 Model 1, R5 Model 2, Column-HNF-only, Linear inconsistency.
+			{NumVars: 3, Rows: [][]string{{"-2", "2", "3"}, {"-2", "2", "1"}}, RHS: []string{"2", "4"}, Mults: []string{"1", "1"}, Divisor: "4"},
+			{NumVars: 3, Rows: [][]string{{"0", "3", "3"}, {"-3", "2", "-1"}}, RHS: []string{"3", "3"}, Mults: []string{"-2", "3"}, Divisor: "9"},
+			{NumVars: 3, Rows: [][]string{{"2", "0", "1"}, {"0", "2", "1"}}, RHS: []string{"1", "0"}, Mults: []string{"1", "-1"}, Divisor: "2"},
+			{NumVars: 3, Rows: [][]string{{"1", "1", "0"}, {"0", "1", "1"}, {"1", "0", "-1"}}, RHS: []string{"1", "1", "1"}, Mults: []string{"1", "-1", "-1"}, Divisor: "0"},
+			// Negative: divisor does not divide a combined column.
+			{NumVars: 3, Rows: [][]string{{"-2", "2", "3"}, {"-2", "2", "1"}}, RHS: []string{"2", "4"}, Mults: []string{"1", "0"}, Divisor: "4"},
+			// Negative: divisor divides combined RHS (feasible combination).
+			{NumVars: 3, Rows: [][]string{{"-2", "2", "3"}, {"-2", "2", "1"}}, RHS: []string{"2", "2"}, Mults: []string{"1", "1"}, Divisor: "4"},
+			// Negative: negative divisor rejected.
+			{NumVars: 3, Rows: [][]string{{"-2", "2", "3"}, {"-2", "2", "1"}}, RHS: []string{"2", "4"}, Mults: []string{"1", "1"}, Divisor: "-4"},
+			// Negative: linear case (divisor 0) with nonzero combined column.
+			{NumVars: 3, Rows: [][]string{{"1", "1", "0"}, {"0", "1", "1"}}, RHS: []string{"1", "2"}, Mults: []string{"1", "-1"}, Divisor: "0"},
+			// Negative: linear case (divisor 0) with zero combined RHS.
+			{NumVars: 3, Rows: [][]string{{"1", "1", "0"}, {"0", "1", "1"}, {"1", "0", "-1"}}, RHS: []string{"1", "1", "0"}, Mults: []string{"1", "-1", "-1"}, Divisor: "0"},
+			// Negative: mismatched row length.
+			{NumVars: 3, Rows: [][]string{{"1", "1"}, {"0", "1", "1"}}, RHS: []string{"1", "1"}, Mults: []string{"1", "-1"}, Divisor: "0"},
+		}
+		wantValid := []bool{true, true, true, true, false, false, false, false, false, false}
+
+		// Add 60 randomized Go solveIntEqSystemHNF proofs checked against Lean rules-check.
+		rng := rand.New(rand.NewPCG(0x2a05, 0x9e3779b9))
+		for i := range 60 {
+			n := 3 + rng.IntN(3)
+			k := 2 + rng.IntN(2)
+			g := int64(2 + rng.IntN(5))
+			matA := make([][]*big.Int, k)
+			vecB := make([]*big.Int, k)
+			for r := range k {
+				matA[r] = make([]*big.Int, n)
+				for c := range n {
+					matA[r][c] = new(big.Int)
+				}
+			}
+			zPlant := make([]int64, k-1)
+			for r := range k - 1 {
+				matA[r][r].SetInt64(1)
+				for c := range r {
+					matA[r][c].SetInt64(int64(rng.IntN(3) - 1))
+				}
+				zPlant[r] = int64(rng.IntN(5) - 2)
+				rhs := zPlant[r]
+				for c := range r {
+					rhs += matA[r][c].Int64() * zPlant[c]
+				}
+				vecB[r] = big.NewInt(rhs)
+			}
+			matA[k-1][k-1].SetInt64(g)
+			rhsLast := g*int64(rng.IntN(5)-2) + int64(1+rng.IntN(int(g-1)))
+			for c := range k - 1 {
+				v := int64(rng.IntN(3) - 1)
+				matA[k-1][c].SetInt64(v)
+				rhsLast += v * zPlant[c]
+			}
+			vecB[k-1] = big.NewInt(rhsLast)
+			// Mix columns & rows unimodularly.
+			for range 3 {
+				c1, c2 := rng.IntN(n), rng.IntN(n)
+				if c1 != c2 {
+					q := big.NewInt(int64(rng.IntN(3) - 1))
+					if q.Sign() == 0 {
+						q.SetInt64(1)
+					}
+					for r := range k {
+						matA[r][c2].Add(matA[r][c2], new(big.Int).Mul(q, matA[r][c1]))
+					}
+				}
+			}
+			for range 2 {
+				r1, r2 := rng.IntN(k), rng.IntN(k)
+				if r1 != r2 {
+					q := big.NewInt(1)
+					if i%2 == 0 {
+						q.SetInt64(-1)
+					}
+					for c := range n {
+						matA[r2][c].Add(matA[r2][c], new(big.Int).Mul(q, matA[r1][c]))
+					}
+					vecB[r2].Add(vecB[r2], new(big.Int).Mul(q, vecB[r1]))
+				}
+			}
+			u, div, _, infeas := solveIntEqSystemHNF(matA, vecB, time.Time{}, nil)
+			if !infeas {
+				t.Fatalf("rand HNF %d: expected infeasible", i)
+			}
+			rowsStr := make([][]string, k)
+			rhsStr := make([]string, k)
+			multsStr := make([]string, k)
+			for r := range k {
+				rowsStr[r] = make([]string, n)
+				for c := range n {
+					rowsStr[r][c] = matA[r][c].String()
+				}
+				rhsStr[r] = vecB[r].String()
+				multsStr[r] = u[r].String()
+			}
+			reqs = append(reqs, hnfReq{
+				NumVars: n,
+				Rows:    rowsStr,
+				RHS:     rhsStr,
+				Mults:   multsStr,
+				Divisor: div.String(),
+			})
+			wantValid = append(wantValid, true)
+		}
+
+		var got []hnfResp
+		runRulesCheck(t, exe, "hnf-infeas", reqs, &got)
+		if len(got) != len(wantValid) {
+			t.Fatalf("len(got)=%d, want %d", len(got), len(wantValid))
+		}
+		for i, want := range wantValid {
+			if got[i].Valid != want {
+				t.Fatalf("case %d: lean valid=%v, want %v (req=%+v resp=%+v)", i, got[i].Valid, want, reqs[i], got[i])
+			}
 		}
 	})
 
