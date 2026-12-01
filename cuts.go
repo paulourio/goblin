@@ -62,7 +62,6 @@ func nextUp(x float64) float64 {
 	return x
 }
 
-// nextDown stays within the Go inline budget (cost <= 80) to avoid math.Nextafter calls in cut loops.
 // isExactQuotient reports whether q equals num / delta exactly in real arithmetic. It requires
 // normal-range operands so the twoProd error term cannot underflow to zero.
 func isExactQuotient(num, delta, q float64) bool {
@@ -73,6 +72,7 @@ func isExactQuotient(num, delta, q float64) bool {
 	return prod == num && err == 0
 }
 
+// nextDown stays within the Go inline budget (cost <= 80) to avoid math.Nextafter calls in cut loops.
 func nextDown(x float64) float64 {
 	if x == 0 {
 		return -math.SmallestNonzeroFloat64
@@ -1963,7 +1963,7 @@ func separateCMIRFromSparseRow(
 				// Doubly-unbounded integer variable enters untouched when a/delta is an exact integer.
 				q := a / delta
 				qr := math.Round(q)
-				if math.IsInf(qr, 0) || math.IsNaN(qr) || q != qr || qr*delta != a {
+				if math.IsInf(qr, 0) || math.IsNaN(qr) || q != qr || !isExactQuotient(a, delta, qr) {
 					validCut = false
 					break
 				}

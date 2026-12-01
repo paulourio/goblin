@@ -350,15 +350,21 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 	}
 	if lpWit == nil && opt.Backend != BackendCBC && opt.EnablePresolve && !stop.canceled() &&
 		!isLimitStatus(res.Status) {
-		noPreOpt := opt
-		noPreOpt.EnablePresolve = false
-		res = solveCompensatedEngine(ctx, p, noPreOpt, BackendGo, start, deadline, done)
-		if err := ctxErr(ctx); err != nil {
-			return Result{}, err
-		}
-		lpWit = buildCertifiedLPWitness(stop, p, opt, &res)
-		if err := ctxErr(ctx); err != nil {
-			return Result{}, err
+		remIter, iterLeft := remainingLimit(opt.MaxIter, res.Iterations)
+		if iterLeft {
+			noPreOpt := opt
+			noPreOpt.EnablePresolve = false
+			noPreOpt.MaxIter = remIter
+			prevIters := res.Iterations
+			res = solveCompensatedEngine(ctx, p, noPreOpt, BackendGo, start, deadline, done)
+			if err := ctxErr(ctx); err != nil {
+				return Result{}, err
+			}
+			res.Iterations += prevIters
+			lpWit = buildCertifiedLPWitness(stop, p, opt, &res)
+			if err := ctxErr(ctx); err != nil {
+				return Result{}, err
+			}
 		}
 	}
 	trace := optVIPRTrace(opt)
@@ -466,9 +472,15 @@ func finalizeCertifiedSolveWith(
 			cw, err = verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, true)
 		}
 		if errors.Is(err, errCertStopped) {
+			if trace != nil {
+				trace.reset(p)
+			}
 			return certifiedStoppedResult(ctx, p, opt, res, backend, start)
 		}
 		if err != nil {
+			if trace != nil {
+				trace.reset(p)
+			}
 			return failClosedResult(p, opt, res, backend, start)
 		}
 		if w := optCertWitness(opt); w != nil {
@@ -479,13 +491,20 @@ func finalizeCertifiedSolveWith(
 	}
 
 	if err := verifyCertifiedLP(p, opt, res, wit); err != nil {
+		if trace != nil {
+			trace.reset(p)
+		}
 		if stop.canceled() {
 			return certifiedStoppedResult(ctx, p, opt, res, backend, start)
 		}
 		return failClosedResult(p, opt, res, backend, start)
 	}
 	if trace != nil && res.Status != StatusUnbounded && !(isLimitStatus(res.Status) && isTrivialInfBound(p.sense, res.BestBound)) {
-		if err := VerifyVIPRTrace(p, trace, res, opt); err != nil {
+		if _, err := verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, opt.Certified); err != nil {
+			trace.reset(p)
+			if errors.Is(err, errCertStopped) || stop.canceled() {
+				return certifiedStoppedResult(ctx, p, opt, res, backend, start)
+			}
 			return failClosedResult(p, opt, res, backend, start)
 		}
 	}
@@ -662,7 +681,8 @@ func polishMIPResultFromTrace(stop exactStop, p *CompiledProblem, trace *VIPRTra
 					for j := range p.numVars {
 						res.Values[j] = exactRatToFloat(incRat[j])
 					}
-					if !isNonFinite(res.Objective) && math.Abs(res.Objective-objF) <= 1e-5*max(1.0, math.Abs(objF)) {
+					if !isNonFinite(res.Objective) &&
+						((doc.Mode == viprModeOptimal && !contDrifted) || math.Abs(res.Objective-objF) <= 1e-5*max(1.0, math.Abs(objF))) {
 						res.Objective = objF
 					}
 					objUser = ou
@@ -709,7 +729,7 @@ func polishMIPResultFromTrace(stop exactStop, p *CompiledProblem, trace *VIPRTra
 			} else if !isNonFinite(res.BestBound) {
 				maxSnap := 1e-5 * max(1.0, math.Abs(bf))
 				if doc.Mode == viprModeOptimal {
-					if math.Abs(res.BestBound-bf) <= maxSnap {
+					if hasPolishedInc || math.Abs(res.BestBound-bf) <= maxSnap {
 						res.BestBound = bf
 					}
 				} else if p.sense == Maximize {
@@ -1524,6 +1544,13 @@ func buildCertifiedLPOptimalWitness(stop exactStop, p *CompiledProblem, opt Opti
 	defer lp.Close()
 	lp.DisableSIMD = opt.DisableSIMD
 	stop.applyToLPSolver(lp)
+	if opt.MaxIter > 0 {
+		remIter, iterLeft := remainingLimit(opt.MaxIter, res.Iterations)
+		if !iterLeft {
+			return nil
+		}
+		lp.MaxIter = remIter
+	}
 	lpRes := lp.Solve()
 	if lpRes.Status != StatusOptimal {
 		return nil
@@ -1927,6 +1954,27 @@ func verifyCertifiedMIP(
 // verifyCertifiedMIPDetail checks res and its certificate against p over exact rationals. It
 // returns errCertStopped when stop fires before the check reaches a verdict, including checks
 // that fail just as stop fires, since a stopped check proves nothing about the certificate.
+func verifyTracePolled(p *CompiledProblem, trace *VIPRTrace, pl *viprPoller) (certVIPRVerified, error) {
+	if pl.pollNow() {
+		return certVIPRVerified{}, errCertStopped
+	}
+	raw, err := trace.marshalVIPRJSONPoll(pl)
+	if err != nil {
+		if errors.Is(err, errCertStopped) || pl.pollNow() {
+			return certVIPRVerified{}, errCertStopped
+		}
+		return certVIPRVerified{}, ErrCertificationFailed
+	}
+	chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
+	if errChk != nil {
+		if errors.Is(errChk, errCertStopped) || pl.pollNow() {
+			return certVIPRVerified{}, errCertStopped
+		}
+		return certVIPRVerified{}, ErrCertificationFailed
+	}
+	return chk, nil
+}
+
 func verifyCertifiedMIPDetail(
 	stop exactStop,
 	p *CompiledProblem,
@@ -1938,6 +1986,8 @@ func verifyCertifiedMIPDetail(
 ) (CertifiedWitness, error) {
 	pl := newVIPRPoller(stop)
 	cw, err := verifyCertifiedMIPVerdict(stop, pl, p, trace, wit, res, opt, strictPolished)
+	// When finalize aborted at the deadline, trace.HasCertificate() is false and verdict returns
+	// ErrCertificationFailed; map any error after deadline expiry to errCertStopped.
 	if err != nil && pl.pollNow() {
 		return CertifiedWitness{}, errCertStopped
 	}
@@ -1975,15 +2025,11 @@ func verifyCertifiedMIPVerdict(
 		if trace == nil || !trace.HasCertificate() {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
-		if pl.pollNow() {
-			return CertifiedWitness{}, errCertStopped
+		chk, errChk := verifyTracePolled(p, trace, pl)
+		if errChk != nil {
+			return CertifiedWitness{}, errChk
 		}
-		raw, err := trace.marshalVIPRJSONPoll(pl)
-		if err != nil {
-			return CertifiedWitness{}, ErrCertificationFailed
-		}
-		chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
-		if errChk != nil || chk.mode != viprModeInfeasible {
+		if chk.mode != viprModeInfeasible {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
 		return CertifiedWitness{Status: StatusInfeasible}, nil
@@ -2018,15 +2064,11 @@ func verifyCertifiedMIPVerdict(
 		if trace == nil || !trace.HasCertificate() {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
-		if pl.pollNow() {
-			return CertifiedWitness{}, errCertStopped
+		chk, errChk := verifyTracePolled(p, trace, pl)
+		if errChk != nil {
+			return CertifiedWitness{}, errChk
 		}
-		raw, err := trace.marshalVIPRJSONPoll(pl)
-		if err != nil {
-			return CertifiedWitness{}, ErrCertificationFailed
-		}
-		chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
-		if errChk != nil || (chk.mode != viprModeOptimal && chk.mode != viprModeBound) {
+		if chk.mode != viprModeOptimal && chk.mode != viprModeBound {
 			return CertifiedWitness{}, ErrCertificationFailed
 		}
 		if len(chk.incumbent) != n || chk.certifiedMinLB == nil {
@@ -2105,16 +2147,9 @@ func verifyCertifiedMIPVerdict(
 		var traceInc []*big.Rat
 		var certMinLB *big.Rat
 		if trace != nil && trace.HasCertificate() {
-			if pl.pollNow() {
-				return CertifiedWitness{}, errCertStopped
-			}
-			raw, err := trace.marshalVIPRJSONPoll(pl)
-			if err != nil {
-				return CertifiedWitness{}, ErrCertificationFailed
-			}
-			chk, errChk := verifyMiniVIPRProblemPoll(p, raw, pl)
+			chk, errChk := verifyTracePolled(p, trace, pl)
 			if errChk != nil {
-				return CertifiedWitness{}, ErrCertificationFailed
+				return CertifiedWitness{}, errChk
 			}
 			traceInc = chk.incumbent
 			if chk.mode == viprModeInfeasible {
@@ -2986,6 +3021,15 @@ func certCheckIncumbentFeasible(inst *certVIPRInstance, x []*big.Rat) bool {
 	return true
 }
 
+const maxVIPRDerivedRatBits = 65536
+
+func certRatWithinDerivedBitLimit(r *big.Rat) bool {
+	if r == nil {
+		return true
+	}
+	return r.Num().BitLen() <= maxVIPRDerivedRatBits && r.Denom().BitLen() <= maxVIPRDerivedRatBits
+}
+
 func certEvalLinComb(
 	inst *certVIPRInstance,
 	entries []certDerivedEntry,
@@ -3075,9 +3119,18 @@ func certEvalLinComb(
 		}
 	}
 
+	terms := canonicalCertTerms(accTerms)
+	if !certRatWithinDerivedBitLimit(rhs) {
+		return certDerivedEntry{}, false
+	}
+	for _, t := range terms {
+		if !certRatWithinDerivedBitLimit(t.val) {
+			return certDerivedEntry{}, false
+		}
+	}
 	return certDerivedEntry{
 		con: certLinCon{
-			terms: canonicalCertTerms(accTerms),
+			terms: terms,
 			sense: sense,
 			rhs:   rhs,
 		},
@@ -3218,6 +3271,9 @@ func certEvalSafeDual(
 			prod.Mul(&rj, u)
 			accRHS.Add(accRHS, &prod)
 			accAsms = certMergeAsms(accAsms, asmsU)
+		}
+		if !certRatWithinDerivedBitLimit(accRHS) {
+			return certDerivedEntry{}, false
 		}
 	}
 	return certDerivedEntry{
@@ -4691,7 +4747,7 @@ func verifyMiniVIPRCore(doc certVIPRDoc, inst, origEnvInst *certVIPRInstance, pl
 	}
 	for _, st := range doc.Steps {
 		if pl.pollNow() {
-			return certVIPRVerified{}, ErrCertificationFailed
+			return certVIPRVerified{}, errCertStopped
 		}
 		ent, okStep := certEvalProofStep(inst, entries, st)
 		if !okStep {

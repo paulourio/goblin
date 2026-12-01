@@ -3295,9 +3295,6 @@ private def parseRowTermsJson (numVars : Nat) (arr : Array JsonVal) (rowIdx : Na
       throw s!"row {rowIdx} column index {col} >= numVars {numVars}"
   return mapped.toList
 
-/-- Upper bound on problem dimensions decoded by standalone JSON verifiers before allocation. -/
-def maxVerifierDim : Nat := 10_000_000
-
 private def checkMinimizationSenseJson (root : JsonVal) : Except String Unit := do
   match root.getField? "sense" with
   | none | some .null => pure ()

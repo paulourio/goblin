@@ -8080,9 +8080,6 @@ private def parseRowSense (s : String) : Except String RowSense :=
   | ">=" | "ge" => .ok .ge
   | _ => .error s!"invalid constraint sense '{s}'"
 
-/-- Upper bound on VIPR instance dimensions decoded from JSON before allocation. -/
-def maxVerifierDim : Nat := 10_000_000
-
 private def checkMinimizationSense (v : JsonVal) : Except String Unit := do
   match v.getField? "sense" with
   | none | some .null => pure ()

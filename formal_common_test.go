@@ -80,7 +80,8 @@ func formalExe(tb testing.TB, exeName string) string {
 	lakePath := locateLakeBinary(tb)
 	var cmd *exec.Cmd
 	if flockPath, err := exec.LookPath("flock"); err == nil {
-		cmd = exec.CommandContext(tb.Context(), flockPath, "/tmp/goblin-formal-lake.lock", lakePath, "build", exeName)
+		lockPath := filepath.Join(os.TempDir(), "goblin-formal-lake.lock")
+		cmd = exec.CommandContext(tb.Context(), flockPath, lockPath, lakePath, "build", exeName)
 	} else {
 		cmd = exec.CommandContext(tb.Context(), lakePath, "build", exeName)
 	}

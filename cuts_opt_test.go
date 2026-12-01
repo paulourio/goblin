@@ -1445,4 +1445,40 @@ func TestFreeIntegerCMIRCutsCloseRootGap(t *testing.T) {
 			t.Fatalf("equality row with a free continuous column entered mirRows=%v", cache.mirRows)
 		}
 	})
+
+	t.Run("free_int_inexact_float_quotient_rejected", func(t *testing.T) {
+		t.Parallel()
+		// For delta = 1.5 + 2^-52 and a = 3*delta in float64, fl(a/delta)==3 and fl(3*delta)==a,
+		// yet exact a - 3*delta = 2^-52 > 0. Over a doubly-unbounded integer variable, large
+		// negative values amplify 2^-52 past 1, so separateCMIRFromSparseRow must reject this cut.
+		delta := 1.5 + math.Ldexp(1.0, -52)
+		a := 3.0 * delta
+		m := NewModel("cmir_free_int_inexact_quotient", Maximize)
+		x0 := m.AddIntVar("x0", math.Inf(-1), math.Inf(1))
+		x1 := m.AddIntVar("x1", 0, math.Inf(1))
+		x2 := m.AddIntVar("x2", 0, math.Inf(1))
+		x3 := m.AddContVar("x3", 0, math.Inf(1))
+		m.SetObjective(NewExpr(x0.T(3), x1.T(1), x2.T(-1.6e-16), x3.T(-10)))
+		m.AddConstraint("r0", NewExpr(x0.T(a), x1.T(delta), x3.T(-0.05)).Le(2.9))
+		m.AddConstraint("r1", NewExpr(x0.T(1), x2.T(1)).Ge(0))
+		m.AddConstraint("r2", NewExpr(x0.T(3), x1.T(1), x3.T(-0.5)).Le(2))
+		p := m.Compile()
+		tVal := float64(uint64(1) << 52)
+		wit := []float64{-tVal, 3*tVal + 2, tVal, 0}
+		if bV, rV, iV := p.MaxViolation(wit, true); bV != 0 || rV != 0 || iV != 0 {
+			t.Fatalf("witness not feasible: b=%g r=%g i=%g", bV, rV, iV)
+		}
+		witObj := p.EvaluateObjective(wit)
+		res, err := SolveCompiled(t.Context(), p, WithPureGo(), WithMaxNodes(200))
+		if err != nil {
+			t.Fatalf("solve failed: %v", err)
+		}
+		if res.Status == StatusOptimal && res.Objective < witObj-1e-3 {
+			t.Fatalf("unsound cut returned Optimal obj=%g < feasible witness obj=%g (cuts=%d)",
+				res.Objective, witObj, res.CutsAdded)
+		}
+		if res.BestBound < witObj-1e-3 {
+			t.Fatalf("invalid upper bound %g < feasible witness obj %g", res.BestBound, witObj)
+		}
+	})
 }

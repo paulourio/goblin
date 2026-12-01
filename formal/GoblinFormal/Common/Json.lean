@@ -9,6 +9,9 @@ import Init.Data.String.Termination
 
 namespace GoblinFormal
 
+/-- Upper bound on problem dimensions decoded by standalone JSON verifiers before allocation. -/
+def maxVerifierDim : Nat := 10_000_000
+
 /-- JSON value AST with exact decimal representation for numbers. -/
 inductive JsonVal where
   | null

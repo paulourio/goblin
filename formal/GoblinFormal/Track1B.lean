@@ -1846,16 +1846,19 @@ theorem checkMADEval_sound (inst : MADInstance) (cert : MADCert inst) (obj : Rat
                   exact evalGroupOptChecked_sound inst g (fun i => cert.assign i == g) optC hev m n hm hn
 
 /-- Verify global combinatorial optimality of a MAD witness via `checkMADEval` and verified exact
-    subset-bitmask DP (`runSubsetDP`). -/
+    subset-bitmask DP (`runSubsetDP`), with a single-group fast path (`numGroups == 1`). -/
 def checkMADOptimal (inst : MADInstance) (cert : MADCert inst) : Except String Rat := do
   let obj ← checkMADEval inst cert
-  match runSubsetDP inst with
-  | none => .error s!"subset DP failed or numItems={inst.numItems} exceeds maxDPItems={maxDPItems}"
-  | some lb =>
-    if decide (obj ≤ lb) then
-      .ok obj
-    else
-      .error s!"witness objective {obj} exceeds exact DP global optimum {lb}"
+  if inst.numGroups == 1 then
+    .ok obj
+  else
+    match runSubsetDP inst with
+    | none => .error s!"subset DP failed or numItems={inst.numItems} exceeds maxDPItems={maxDPItems}"
+    | some lb =>
+      if decide (obj ≤ lb) then
+        .ok obj
+      else
+        .error s!"witness objective {obj} exceeds exact DP global optimum {lb}"
 
 /-- Top-level global optimality theorem for `checkMADOptimal`: certifies that `cert` is feasible,
     attains `obj`, satisfies `bestBound ≤ obj`, and achieves the global minimum over ALL valid
@@ -1879,22 +1882,41 @@ theorem checkMADOptimal_sound (inst : MADInstance) (cert : MADCert inst) (obj : 
   | ok obj0 =>
     rw [heval] at hok
     dsimp only [bind, Except.bind] at hok
-    cases hdp : runSubsetDP inst with
-    | none => rw [hdp] at hok; cases hok
-    | some lb =>
-      rw [hdp] at hok
-      dsimp only at hok
-      split at hok
-      · next hle =>
-        injection hok with hobjeq
-        subst hobjeq
-        rcases checkMADEval_sound inst cert obj0 heval with
-          ⟨hA, hLS, hTot, hObj, hBnd, _⟩
-        refine ⟨hA, hLS, hTot, hObj, hBnd, ?_⟩
-        intro assign' levels' steps' hA' hLS'
-        exact Rat.le_trans (of_decide_eq_true hle)
-          (runSubsetDP_sound inst lb hdp assign' levels' steps' hA' hLS')
-      · cases hok
+    rcases checkMADEval_sound inst cert obj0 heval with
+      ⟨hA, hLS, hTot, hObj, hBnd, hGrpOpt⟩
+    by_cases h1 : inst.numGroups = 1
+    · have hbeq : (inst.numGroups == 1) = true := beq_iff_eq.mpr h1
+      simp only [hbeq, ↓reduceIte, Except.ok.injEq] at hok
+      subst hok
+      refine ⟨hA, hLS, hTot, hObj, hBnd, ?_⟩
+      intro assign' levels' steps' _ hLS'
+      have hassign : assign' = cert.assign := by
+        funext i
+        apply Fin.ext
+        have hi1 : (assign' i).val < inst.numGroups := (assign' i).isLt
+        have hi2 : (cert.assign i).val < inst.numGroups := (cert.assign i).isLt
+        omega
+      rw [hassign, ← hTot]
+      unfold totalMADObj
+      apply finSum_le_finSum
+      intro g
+      exact hGrpOpt g (levels' g) (steps' g) (hLS'.1 g) (fun hrt => hLS'.2 hrt g)
+    · have hbeq : (inst.numGroups == 1) = false := beq_false_of_ne h1
+      simp only [hbeq, Bool.false_eq_true, ↓reduceIte] at hok
+      cases hdp : runSubsetDP inst with
+      | none => rw [hdp] at hok; cases hok
+      | some lb =>
+        rw [hdp] at hok
+        dsimp only at hok
+        split at hok
+        · next hle =>
+          injection hok with hobjeq
+          subst hobjeq
+          refine ⟨hA, hLS, hTot, hObj, hBnd, ?_⟩
+          intro assign' levels' steps' hA' hLS'
+          exact Rat.le_trans (of_decide_eq_true hle)
+            (runSubsetDP_sound inst lb hdp assign' levels' steps' hA' hLS')
+        · cases hok
 
 /-! ### 6. Lower Bound on the Algebraic MILP Epigraph Formulation (`mad_detect.go`) -/
 

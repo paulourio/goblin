@@ -465,3 +465,27 @@ func TestLPPresolveSubstitutionResidualKeepsFeasibleLP(t *testing.T) {
 		t.Fatalf("x=%v, want (5, 0)", res.Values)
 	}
 }
+
+// TestLPPresolveDirectInfeasibleAfterSubstitutionFallsBack pins the fallback when LP presolve
+// itself declares infeasibility after chained fixed-column substitutions amplify float64 rounding.
+func TestLPPresolveDirectInfeasibleAfterSubstitutionFallsBack(t *testing.T) {
+	t.Parallel()
+	m := gb.NewModel("lp_presolve_chain_infeas", gb.Minimize)
+	x0 := m.AddContVar("x0", 0, math.Inf(1))
+	x1 := m.AddContVar("x1", -1, math.Inf(1))
+	x2 := m.AddContVar("x2", 0, math.Inf(1))
+	m.SetObjective(gb.NewExpr(x0.T(1), x1.T(1), x2.T(1)))
+	m.AddConstraint("r0", gb.NewExpr(x0.T(49)).Eq(1))
+	m.AddConstraint("r1", gb.NewExpr(x0.T(49000), x1.T(1e-4)).Eq(1000))
+	m.AddConstraint("r2", gb.NewExpr(x1.T(1e5), x2.T(1)).Eq(0))
+
+	p := m.Compile()
+	res, err := gb.SolveCompiled(t.Context(), p, gb.WithPureGo())
+	if err != nil || res.Status != gb.StatusOptimal {
+		t.Fatalf("default solve status=%v err=%v, want Optimal", res.Status, err)
+	}
+	wantObj := 1.0 / 49.0
+	if math.Abs(res.Objective-wantObj) > 1e-9 {
+		t.Fatalf("default obj=%.17g, want %.17g", res.Objective, wantObj)
+	}
+}

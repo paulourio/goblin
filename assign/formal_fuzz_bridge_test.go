@@ -139,7 +139,8 @@ func locateLSAPCheckBin(tb testing.TB) string {
 		}
 		var cmd *exec.Cmd
 		if flockPath, flockErr := exec.LookPath("flock"); flockErr == nil {
-			cmd = exec.CommandContext(tb.Context(), flockPath, "/tmp/goblin-formal-lake.lock", lakePath, "build", "lsap-check")
+			lockPath := filepath.Join(os.TempDir(), "goblin-formal-lake.lock")
+			cmd = exec.CommandContext(tb.Context(), flockPath, lockPath, lakePath, "build", "lsap-check")
 		} else {
 			cmd = exec.CommandContext(tb.Context(), lakePath, "build", "lsap-check")
 		}

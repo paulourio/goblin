@@ -1,0 +1,29 @@
+{
+  "lake_build_jobs": 85,
+  "kernel_theorem_counts": {
+    "Apps.BinCheck": 3,
+    "Apps.Common": 4,
+    "Apps.CutsCheck": 0,
+    "Apps.LpCheck": 3,
+    "Apps.LsapCheck": 21,
+    "Apps.MadCheck": 11,
+    "Apps.RulesCheck": 2,
+    "Apps.SimdCfgCheck": 0,
+    "Apps.ViprCheck": 0,
+    "GoblinFormal.Common.Basic": 98,
+    "GoblinFormal.Common.Json": 188,
+    "GoblinFormal.Track1": 110,
+    "GoblinFormal.Track1B": 179,
+    "GoblinFormal.Track2A": 314,
+    "GoblinFormal.Track2B": 97,
+    "GoblinFormal.Track2C": 334,
+    "GoblinFormal.Track3": 72,
+    "GoblinFormal.Track3B": 203,
+    "GoblinFormal.Track4": 690,
+    "GoblinFormal.Track5A": 648,
+    "GoblinFormal.Track5B": 408,
+    "GoblinFormal.Track5C": 185,
+    "GoblinFormal.Track5D": 377,
+    "GoblinFormal.Track5E": 2119
+  }
+}

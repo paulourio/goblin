@@ -2928,3 +2928,195 @@ func TestParseVIPRRatValueMatchesFullParse(t *testing.T) {
 		t.Fatalf("weak coverage: the fast path accepted %d inputs", accepted)
 	}
 }
+
+func TestReviewBatch1And2Regressions(t *testing.T) {
+	t.Parallel()
+
+	t.Run("P1_3_PublicCertifiedMADAllowZeroStepUnderflowNoPanic", func(t *testing.T) {
+		t.Parallel()
+		m := buildTestPMADModel("ch3", [][]float64{{-1e-310}}, [][]float64{{0}}, 1e15, 1.0, true, false, 0)
+		res, err := SolveCompiled(t.Context(), m.Compile(), WithCertified(true))
+		if err != nil || res.Status != StatusOptimal {
+			t.Fatalf("status=%v err=%v, want Optimal", res.Status, err)
+		}
+	})
+
+	t.Run("P1_4_HugeFloat64BoundedBoxNoInfiniteClone", func(t *testing.T) {
+		t.Parallel()
+		bigVal := float64(uint64(1) << 53)
+		if _, _, ok := branchSplitBounds(bigVal, bigVal, bigVal+4); ok {
+			t.Fatal("branchSplitBounds accepted non-shrinkable split at 2^53")
+		}
+		m := NewModel("bounded_5x5_huge_box", Minimize)
+		a0 := m.AddIntVar("a0", bigVal, bigVal+4)
+		a1 := m.AddIntVar("a1", bigVal, bigVal+4)
+		m.SetObjective(NewExpr(a0.T(1), a1.T(1)))
+		m.AddConstraint("r0", NewExpr(a0.T(2), a1.T(-2)).Eq(2))
+		res, err := m.Solve(t.Context(), WithMaxNodes(500))
+		if err != nil {
+			t.Fatalf("unexpected err=%v", err)
+		}
+		if res.Status != StatusNumericalError || res.Nodes > 2 {
+			t.Fatalf("status=%v nodes=%d, want NumericalError in <=2 nodes", res.Status, res.Nodes)
+		}
+	})
+
+	t.Run("P2_1_FinalizeStopsOnEntryAtExpiredEmitDeadline", func(t *testing.T) {
+		t.Parallel()
+		m := NewModel("finalize_entry_deadline", Minimize)
+		x := m.AddIntVar("x", 0, 10)
+		y := m.AddContVar("y", 0, 10)
+		m.SetObjective(NewExpr(x.T(1), y.T(1)))
+		m.AddConstraint("c1", NewExpr(x.T(1), y.T(1)).Ge(1.5))
+		p := m.Compile()
+		tr := NewVIPRTrace()
+		tr.reset(p)
+		rec := newBabVIPRRecorder(tr, p, true)
+		defer rec.close()
+		rec.setDeadline(time.Now().Add(-time.Hour), nil, true)
+		rec.rootCutsCertified = 77
+		rec.finalize(Result{Status: StatusOptimal, Objective: 1.5, Values: []float64{1, 0.5}})
+		if tr.rootCutsCertified != 0 || tr.HasCertificate() {
+			t.Fatalf("finalize ran past emitDeadline: rootCuts=%d hasCert=%v", tr.rootCutsCertified, tr.HasCertificate())
+		}
+	})
+
+	t.Run("P2_1_CertifiedLPWithVIPRTraceRespectsTimeLimit", func(t *testing.T) {
+		t.Parallel()
+		m := NewModel("lp_vipr_deadline", Minimize)
+		x := m.AddContVar("x", 0, 10)
+		m.SetObjective(NewExpr(x.T(1)))
+		m.AddConstraint("c0", NewExpr(x.T(1)).Ge(2))
+		p := m.Compile()
+		limit := 10 * time.Millisecond
+		t0 := time.Now()
+		tr := NewVIPRTrace()
+		ctx := withGoblinCertFault(t.Context(), func(_ *CompiledProblem, trace *VIPRTrace, _ *lpCertWitness, _ *Result) {
+			time.Sleep(time.Until(t0.Add(limit)) + 5*time.Millisecond)
+			if trace != nil {
+				trace.reset(p)
+			}
+		})
+		res, err := SolveCompiled(ctx, p, WithCertified(true), WithVIPRTrace(tr), WithTimeLimit(limit))
+		if err != nil || res.Status != StatusTimeLimit || tr.HasCertificate() {
+			t.Fatalf("got status=%v err=%v hasCert=%v, want TimeLimit with nil err and empty trace",
+				res.Status, err, tr.HasCertificate())
+		}
+	})
+
+	t.Run("P2_1_CertifiedMILPTimeoutClearsUnverifiedTrace", func(t *testing.T) {
+		t.Parallel()
+		m := NewModel("mip_timeout_clears_trace", Minimize)
+		x := m.AddIntVar("x", 0, 10)
+		y := m.AddContVar("y", 0, 10)
+		m.SetObjective(NewExpr(x.T(1), y.T(1)))
+		m.AddConstraint("c1", NewExpr(x.T(1), y.T(1)).Ge(1.5))
+		p := m.Compile()
+		limit := 10 * time.Millisecond
+		t0 := time.Now()
+		tr := NewVIPRTrace()
+		ctx := withGoblinCertFault(t.Context(), func(_ *CompiledProblem, trace *VIPRTrace, _ *lpCertWitness, _ *Result) {
+			time.Sleep(time.Until(t0.Add(limit)) + 5*time.Millisecond)
+			if trace != nil && trace.hasCert {
+				trace.cert.Mode = viprModeOptimal
+				trace.cert.RootStep = 999999
+			}
+		})
+		res, err := SolveCompiled(ctx, p, WithCertified(true), WithVIPRTrace(tr), WithTimeLimit(limit))
+		if err != nil || res.Status != StatusTimeLimit || tr.HasCertificate() {
+			t.Fatalf("got status=%v err=%v hasCert=%v, want TimeLimit with empty trace",
+				res.Status, err, tr.HasCertificate())
+		}
+	})
+
+	t.Run("P2_1_CertifiedLPRespectsMaxIter", func(t *testing.T) {
+		t.Parallel()
+		// Presolve solves in 0 iterations, but non-dyadic u0 = 1/3 misses the direct float
+		// primal check and enters buildCertifiedLPOptimalWitness's unpresolved LP solve,
+		// which needs >1 iterations and must respect MaxIter=1.
+		m := NewModel("lp_cert_maxiter", Minimize)
+		u0 := m.AddContVar("u0", 0, 10)
+		u1 := m.AddContVar("u1", 0, 10)
+		u2 := m.AddContVar("u2", 0, 10)
+		u3 := m.AddContVar("u3", 0, 10)
+		m.SetObjective(NewExpr(u0.T(-1), u1.T(-2), u2.T(-3), u3.T(-4)))
+		m.AddConstraint("c0", NewExpr(u0.T(3)).Eq(1))
+		m.AddConstraint("c1", NewExpr(u0.T(1), u1.T(1)).Eq(5))
+		m.AddConstraint("c2", NewExpr(u1.T(1), u2.T(1)).Eq(9))
+		m.AddConstraint("c3", NewExpr(u2.T(1), u3.T(1)).Eq(14))
+		p := m.Compile()
+		res, err := SolveCompiled(t.Context(), p, WithCertified(true), WithPresolve(true), WithMaxIter(1))
+		if err != nil || res.Status != StatusIterationLimit {
+			t.Fatalf("status=%v iters=%d err=%v, want IterationLimit", res.Status, res.Iterations, err)
+		}
+		if res.Iterations > 1 {
+			t.Fatalf("reported iters=%d exceeds MaxIter=1", res.Iterations)
+		}
+	})
+
+	t.Run("P2_3_ZeroVarVIPRTraceEmitsEmptyIncumbent", func(t *testing.T) {
+		t.Parallel()
+		m := NewModel("zero_var_vipr", Minimize)
+		m.SetObjective(NewExpr().AddConstant(7))
+		m.AddConstraint("c0", NewExpr().Le(3))
+		p := m.Compile()
+		tr := NewVIPRTrace()
+		res, err := SolveCompiled(t.Context(), p, WithVIPRTrace(tr))
+		if err != nil || res.Status != StatusOptimal || !tr.HasCertificate() {
+			t.Fatalf("traced status=%v err=%v hasCert=%v", res.Status, err, tr.HasCertificate())
+		}
+		if errV := VerifyVIPRTrace(p, tr, res, DefaultOptions()); errV != nil {
+			t.Fatalf("VerifyVIPRTrace failed on 0-var LP: %v", errV)
+		}
+		resC, errC := SolveCompiled(t.Context(), p, WithCertified(true), WithVIPRTrace(NewVIPRTrace()))
+		if errC != nil || resC.Status != StatusOptimal || resC.Objective != 7 {
+			t.Fatalf("certified+traced 0-var LP status=%v obj=%g err=%v", resC.Status, resC.Objective, errC)
+		}
+	})
+
+	t.Run("P2_4_ExactObjectiveUnderFloatCancellation", func(t *testing.T) {
+		t.Parallel()
+		m := NewModel("leaf_obj_cancel", Minimize)
+		z := m.AddBinaryVar("z")
+		y := m.AddContVar("y", 0, math.Inf(1))
+		m.SetObjective(NewExpr(y.T(49e12), z.T(1e12)).AddConstant(-1e12))
+		m.AddConstraint("eq", NewExpr(y.T(49e12), z.T(1e12)).Eq(1e12))
+		m.AddConstraint("z0", NewExpr(z.T(1)).Le(0))
+		p := m.Compile()
+		tr := NewVIPRTrace()
+		resTr, errTr := SolveCompiled(t.Context(), p, WithPureGo(), WithPresolve(false), WithVIPRTrace(tr))
+		if errTr != nil || resTr.Status != StatusOptimal || resTr.Objective != 0 {
+			t.Fatalf("traced status=%v obj=%.17g err=%v, want Optimal obj=0", resTr.Status, resTr.Objective, errTr)
+		}
+		if errV := VerifyVIPRTrace(p, tr, resTr, DefaultOptions()); errV != nil {
+			t.Fatalf("VerifyVIPRTrace failed: %v", errV)
+		}
+		var wit CertifiedWitness
+		resC, errC := SolveCompiled(t.Context(), p, WithPureGo(), WithPresolve(false), WithCertifiedWitness(&wit))
+		if errC != nil || resC.Status != StatusOptimal || resC.Objective != 0 || resC.BestBound != 0 {
+			t.Fatalf("certified status=%v obj=%.17g bb=%.17g err=%v, want Optimal 0/0",
+				resC.Status, resC.Objective, resC.BestBound, errC)
+		}
+	})
+
+	t.Run("P3_UnmarshalIncumbentPollStopAndSenseParityAndBitCap", func(t *testing.T) {
+		t.Parallel()
+		raw := viprRawJSON(`{"n":1,"mode":"optimal","incumbent":[0]}`)
+		pl := &viprPoller{stop: exactStop{alreadyCanceled: true}, calls: viprPollStride - 5}
+		if _, ok := unmarshalCertVIPRDocPoll(raw, pl); ok {
+			t.Fatal("unmarshalCertVIPRDocPoll succeeded after poller stop during incumbent trim")
+		}
+		for _, senseRaw := range []string{
+			`{"sense":"\u000bmin","n":1,"objConst":0,"obj":[1],"isInt":[false],"lb":[0],"ub":[1],"baseRows":[],"mode":"optimal","incumbent":[0],"steps":[{"rule":"safeDual","refs":[]}],"rootStep":0}`,
+			`{"sense":"\fmin","n":1,"objConst":0,"obj":[1],"isInt":[false],"lb":[0],"ub":[1],"baseRows":[],"mode":"optimal","incumbent":[0],"steps":[{"rule":"safeDual","refs":[]}],"rootStep":0}`,
+		} {
+			if _, err := verifyMiniVIPRBytesPoll([]byte(senseRaw), nil, newVIPRPoller(exactStop{})); err == nil {
+				t.Fatalf("accepted non-ASCII-JSON whitespace in sense: %s", senseRaw)
+			}
+		}
+		huge := new(big.Rat).SetInt(new(big.Int).Lsh(big.NewInt(1), maxVIPRDerivedRatBits+1))
+		if certRatWithinDerivedBitLimit(huge) {
+			t.Fatal("certRatWithinDerivedBitLimit accepted rational above cap")
+		}
+	})
+}

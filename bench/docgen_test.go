@@ -614,11 +614,14 @@ def helperWithString : String := "-- theorem notAComment"
 	if err := os.WriteFile(filepath.Join(formalDir, "Apps", "Common.lean"), []byte("def c : Nat := 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(formalDir, "manifest.json"), []byte(`{"lake_build_jobs":4,"kernel_theorem_counts":{"GoblinFormal.Track1":1,"Apps.Common":0}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var synthInv FormalInventory
 	if err := collectLeanInventory(tmp, &synthInv); err != nil {
 		t.Fatalf("collectLeanInventory symlink .lake test failed: %v", err)
 	}
-	if synthInv.LeanTotalFiles != 4 || synthInv.LeanTotalAuthored != 1 || synthInv.AxiomLocks != 1 {
+	if synthInv.LeanTotalFiles != 4 || synthInv.LeanTotalAuthored != 1 || synthInv.AxiomLocks != 1 || synthInv.LakeBuildJobs != 4 {
 		t.Fatalf("unexpected symlink .lake inventory: %+v", synthInv)
 	}
 
@@ -642,18 +645,29 @@ def helperWithString : String := "-- theorem notAComment"
 	if err != nil {
 		t.Fatalf("CollectFormalInventory: %v", err)
 	}
+	manifest, err := loadLeanManifest("../formal")
+	if err != nil {
+		t.Fatalf("loadLeanManifest: %v", err)
+	}
+	wantKernelTotal := 0
+	for _, cnt := range manifest.KernelTheoremCounts {
+		wantKernelTotal += cnt
+	}
+	if inv.LakeBuildJobs != manifest.LakeBuildJobs {
+		t.Fatalf("inv.LakeBuildJobs = %d, want %d from formal/manifest.json", inv.LakeBuildJobs, manifest.LakeBuildJobs)
+	}
 	if inv.LeanGoblinFiles != 17 || inv.LeanAppsFiles != 9 || inv.LeanTotalFiles != 26 {
 		t.Fatalf("unexpected Lean file counts: goblin=%d apps=%d total=%d", inv.LeanGoblinFiles, inv.LeanAppsFiles, inv.LeanTotalFiles)
 	}
-	if inv.LeanGoblinLOC != 53453 || inv.LeanAppsLOC != 3027 || inv.LeanTotalLOC != 56480 {
+	if inv.LeanGoblinLOC != 53475 || inv.LeanAppsLOC != 3022 || inv.LeanTotalLOC != 56497 {
 		t.Fatalf("unexpected Lean LOC: goblin=%d apps=%d total=%d", inv.LeanGoblinLOC, inv.LeanAppsLOC, inv.LeanTotalLOC)
 	}
 	if inv.LeanGoblinAuthored != 1389 || inv.LeanGoblinPublic != 634 || inv.LeanGoblinPrivate != 755 || inv.LeanAppsAuthored != 2 || inv.LeanTotalAuthored != 1391 {
 		t.Fatalf("unexpected authored theorem counts: %+v", inv)
 	}
-	if inv.LeanGoblinKernel != 6021 || inv.LeanAppsKernel != 44 || inv.LeanTotalKernel != 6065 || inv.AxiomLocks != 233 {
-		t.Fatalf("unexpected kernel/lock counts: kernel=(%d+%d=%d) locks=%d",
-			inv.LeanGoblinKernel, inv.LeanAppsKernel, inv.LeanTotalKernel, inv.AxiomLocks)
+	if inv.LeanGoblinKernel != 6022 || inv.LeanAppsKernel != 44 || inv.LeanTotalKernel != wantKernelTotal || inv.AxiomLocks != 233 {
+		t.Fatalf("unexpected kernel/lock counts: kernel=(%d+%d=%d, manifest=%d) locks=%d",
+			inv.LeanGoblinKernel, inv.LeanAppsKernel, inv.LeanTotalKernel, wantKernelTotal, inv.AxiomLocks)
 	}
 	if len(inv.ProdCertFiles) != 6 {
 		t.Fatalf("unexpected prod cert files=%d", len(inv.ProdCertFiles))

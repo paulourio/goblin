@@ -2015,7 +2015,8 @@ type babVIPRRecorder struct {
 	roundedBaseRow         []int
 	stagedCuts             []viprCertifiedCut
 	activeCutIDs           []int
-	cachedIncPtr           *float64
+	cachedIncSeq           uint64
+	cachedIncPrimal        []float64
 	cachedIncObjMin        float64
 	cachedIncRat           []*big.Rat
 	cachedIncObj           *big.Rat
@@ -2029,9 +2030,8 @@ type babVIPRRecorder struct {
 	rcfFixingsCertified    int
 	unbTightCertified      int
 	orbitBranchesCertified int
-	// emitDeadline is the deadline at which certificate emission stops: the solve deadline in a
-	// certified solve and zero otherwise. finalize clears deadline for exact refinement but
-	// keeps this one.
+	// emitDeadline is the deadline at which certified refinement and certificate emission stop:
+	// the solve deadline in a certified solve and zero otherwise.
 	emitDeadline time.Time
 }
 
@@ -2622,7 +2622,7 @@ func (r *babVIPRRecorder) polishNodeDualExactSimplex(vn *viprTreeNode, targetObj
 	var prod, alphaK, candRatio, bestRatio big.Rat
 
 	for range maxExactDualPivots {
-		if stopRequested(time.Time{}, r.done) {
+		if r.finalizeStopped() {
 			break
 		}
 		for q := range m {
@@ -2918,7 +2918,7 @@ func (r *babVIPRRecorder) polishNodeDualExactSimplex(vn *viprTreeNode, targetObj
 }
 
 func (r *babVIPRRecorder) closeNearOptimalLeafExact(vn *viprTreeNode, targetObj *big.Rat, depth int, budget *int) bool {
-	if r == nil || r.invalid || vn == nil || targetObj == nil || stopRequested(time.Time{}, r.done) {
+	if r == nil || r.invalid || vn == nil || targetObj == nil || r.finalizeStopped() {
 		return false
 	}
 	closed, infeas, xExact := r.polishNodeDualExactSimplex(vn, targetObj)
@@ -3432,21 +3432,21 @@ func (r *babVIPRRecorder) exactDualSearchMinFloor(vn *viprTreeNode, searchShift 
 	return exactRatToFloatFloor(bound), true
 }
 
-func (r *babVIPRRecorder) exactNodeGapClosed(vn *viprTreeNode, bestPrimal []float64) bool {
-	if r == nil || r.invalid || !r.cachedIncOK || vn == nil || vn.bestDualRHS == nil || len(bestPrimal) == 0 {
+func (r *babVIPRRecorder) exactNodeGapClosed(vn *viprTreeNode, incSeq uint64) bool {
+	if r == nil || r.invalid || !r.cachedIncOK || vn == nil || vn.bestDualRHS == nil || incSeq == 0 {
 		return false
 	}
-	if r.cachedIncPtr != &bestPrimal[0] || r.cachedIncObj == nil {
+	if r.cachedIncSeq != incSeq || r.cachedIncObj == nil {
 		return false
 	}
 	return r.cachedIncObj.Cmp(vn.bestDualRHS) <= 0
 }
 
-func (r *babVIPRRecorder) exactSubtreeGapClosed(vn *viprTreeNode, bestPrimal []float64) bool {
-	if r == nil || r.invalid || !r.cachedIncOK || vn == nil || len(bestPrimal) == 0 {
+func (r *babVIPRRecorder) exactSubtreeGapClosed(vn *viprTreeNode, incSeq uint64) bool {
+	if r == nil || r.invalid || !r.cachedIncOK || vn == nil || incSeq == 0 {
 		return false
 	}
-	if r.cachedIncPtr != &bestPrimal[0] || r.cachedIncObj == nil {
+	if r.cachedIncSeq != incSeq || r.cachedIncObj == nil {
 		return false
 	}
 	for cur := vn; cur != nil; cur = cur.parent {
@@ -3457,11 +3457,18 @@ func (r *babVIPRRecorder) exactSubtreeGapClosed(vn *viprTreeNode, bestPrimal []f
 	return false
 }
 
-func (r *babVIPRRecorder) exactTreeGapClosed(bestPrimal []float64) bool {
-	if r == nil || r.invalid || !r.cachedIncOK || r.root == nil || len(bestPrimal) == 0 {
+func (r *babVIPRRecorder) exactTreeGapClosed(incSeq uint64) bool {
+	if r == nil || r.invalid || !r.cachedIncOK || r.root == nil || incSeq == 0 {
 		return false
 	}
-	if r.cachedIncPtr != &bestPrimal[0] || r.cachedIncObj == nil {
+	if r.cachedIncSeq != incSeq || r.cachedIncObj == nil {
+		return false
+	}
+	return r.exactTreeGapClosedForObj(r.cachedIncObj)
+}
+
+func (r *babVIPRRecorder) exactTreeGapClosedForObj(incObj *big.Rat) bool {
+	if r == nil || r.invalid || r.root == nil || incObj == nil {
 		return false
 	}
 	var walk func(vn *viprTreeNode, bestAncRHS *big.Rat) bool
@@ -3473,7 +3480,7 @@ func (r *babVIPRRecorder) exactTreeGapClosed(bestPrimal []float64) bool {
 		if vn.bestDualRHS != nil && (curBest == nil || vn.bestDualRHS.Cmp(curBest) > 0) {
 			curBest = vn.bestDualRHS
 		}
-		if curBest != nil && r.cachedIncObj.Cmp(curBest) <= 0 {
+		if curBest != nil && incObj.Cmp(curBest) <= 0 {
 			return true
 		}
 		switch vn.kind {
@@ -3515,11 +3522,11 @@ func (r *babVIPRRecorder) solveCutScratchNode(lbR, ubR []*big.Rat, strictDual bo
 	return sc, res, true
 }
 
-func (r *babVIPRRecorder) tryTightenNodeDualForPrune(vn *viprTreeNode, bestPrimal []float64) (closed, infeas bool) {
-	if r == nil || r.invalid || !r.cachedIncOK || vn == nil || len(bestPrimal) == 0 {
+func (r *babVIPRRecorder) tryTightenNodeDualForPrune(vn *viprTreeNode, incSeq uint64) (closed, infeas bool) {
+	if r == nil || r.invalid || !r.cachedIncOK || vn == nil || incSeq == 0 {
 		return false, false
 	}
-	if r.exactNodeGapClosed(vn, bestPrimal) {
+	if r.exactNodeGapClosed(vn, incSeq) {
 		return true, false
 	}
 	closed, infeas, _ = r.polishNodeDualExactSimplex(vn, r.cachedIncObj)
@@ -3814,7 +3821,7 @@ func (r *babVIPRRecorder) certifyRowActivityFarkas(vn *viprTreeNode, row int) bo
 // reject every better exactly feasible incumbent while the exact gap stays open. Two candidates can
 // also tie in float64 while one beats the other exactly, and only the exact winner closes the gap.
 // The caller must use the returned objective as its cutoff.
-func (r *babVIPRRecorder) certifyIncumbent(cand, bestPrimal []float64, searchShift, bestObjMin float64) (float64, bool) {
+func (r *babVIPRRecorder) certifyIncumbent(cand []float64, curSeq uint64, searchShift, bestObjMin float64) (float64, bool) {
 	if r == nil || r.invalid || r.rp == nil || len(cand) == 0 || len(cand) < r.rp.n {
 		return 0, false
 	}
@@ -3826,14 +3833,15 @@ func (r *babVIPRRecorder) certifyIncumbent(cand, bestPrimal []float64, searchShi
 	if isNonFinite(objMin) || objMin > bestObjMin {
 		return 0, false
 	}
-	if len(bestPrimal) > 0 && r.cachedIncOK && r.cachedIncObj != nil && r.cachedIncPtr == &bestPrimal[0] {
+	if curSeq > 0 && r.cachedIncOK && r.cachedIncObj != nil && r.cachedIncSeq == curSeq {
 		if incObj.Cmp(r.cachedIncObj) >= 0 {
 			return 0, false
 		}
 	} else if objMin >= bestObjMin {
 		return 0, false
 	}
-	r.cachedIncPtr = &cand[0]
+	r.cachedIncSeq = curSeq + 1
+	r.cachedIncPrimal = cand[:r.rp.n]
 	r.cachedIncObjMin = objMin
 	r.cachedIncRat = incRat
 	r.cachedIncObj = incObj
@@ -3843,8 +3851,8 @@ func (r *babVIPRRecorder) certifyIncumbent(cand, bestPrimal []float64, searchShi
 
 // cachedIncumbentSearchMin returns the cached incumbent's exact search objective under
 // searchShift, rounded up to float64, and records it as the incumbent's cutoff.
-func (r *babVIPRRecorder) cachedIncumbentSearchMin(bestPrimal []float64, searchShift float64) (float64, bool) {
-	if r == nil || r.invalid || !r.cachedIncOK || r.cachedIncObj == nil || len(bestPrimal) == 0 || r.cachedIncPtr != &bestPrimal[0] {
+func (r *babVIPRRecorder) cachedIncumbentSearchMin(incSeq uint64, searchShift float64) (float64, bool) {
+	if r == nil || r.invalid || !r.cachedIncOK || r.cachedIncObj == nil || incSeq == 0 || r.cachedIncSeq != incSeq {
 		return 0, false
 	}
 	objMin := r.exactSearchMinCeil(r.cachedIncObj, searchShift)
@@ -3853,6 +3861,23 @@ func (r *babVIPRRecorder) cachedIncumbentSearchMin(bestPrimal []float64, searchS
 	}
 	r.cachedIncObjMin = objMin
 	return objMin, true
+}
+
+// cachedIncumbentUserObj returns the cached incumbent's exact user-sense objective rounded
+// to nearest float64, avoiding float64 cancellation on large-coefficient objective sums.
+func (r *babVIPRRecorder) cachedIncumbentUserObj(incSeq uint64) (float64, bool) {
+	if r == nil || r.invalid || !r.cachedIncOK || r.cachedIncObj == nil || r.rp == nil || incSeq == 0 || r.cachedIncSeq != incSeq {
+		return 0, false
+	}
+	obj := new(big.Rat).Add(r.rp.objConst, r.cachedIncObj)
+	if r.rp.p != nil && r.rp.p.sense == Maximize {
+		obj.Neg(obj)
+	}
+	f := exactRatToFloat(obj)
+	if isNonFinite(f) {
+		return 0, false
+	}
+	return f, true
 }
 
 // exactSearchMinCeil rounds the search objective of an exact objective without the constant up
@@ -4214,13 +4239,14 @@ func (r *babVIPRRecorder) exactCutoffRat(cutoff mipCutoffState) (*big.Rat, bool)
 		return nil, false
 	}
 	if len(cutoff.bestPrimal) == r.rp.n {
-		var ptr *float64
-		if len(cutoff.bestPrimal) > 0 {
-			ptr = &cutoff.bestPrimal[0]
+		cacheHit := cutoff.incumbentSeq > 0 && r.cachedIncSeq == cutoff.incumbentSeq && r.cachedIncObjMin == cutoff.bestObjMin
+		if !cacheHit && cutoff.incumbentSeq == 0 {
+			cacheHit = r.cachedIncOK && r.cachedIncObjMin == cutoff.bestObjMin && slices.Equal(r.cachedIncPrimal, cutoff.bestPrimal)
 		}
-		if r.cachedIncPtr != ptr || r.cachedIncObjMin != cutoff.bestObjMin {
+		if !cacheHit {
 			incRat, incObj, ok := r.rp.refineExactIncumbent(cutoff.bestPrimal, r.ensureBaseScratchLP)
-			r.cachedIncPtr = ptr
+			r.cachedIncSeq = cutoff.incumbentSeq
+			r.cachedIncPrimal = cutoff.bestPrimal
 			r.cachedIncObjMin = cutoff.bestObjMin
 			r.cachedIncRat = incRat
 			r.cachedIncObj = incObj
@@ -6675,7 +6701,7 @@ func (r *babVIPRRecorder) emitRootDualFallback() (*viprEmitter, int, *big.Rat, b
 }
 
 func (r *babVIPRRecorder) finalize(res Result) {
-	if r == nil || r.trace == nil || r.rp == nil || r.root == nil || stopRequested(time.Time{}, r.done) {
+	if r == nil || r.trace == nil || r.rp == nil || r.root == nil || r.finalizeStopped() {
 		return
 	}
 	if r.invalid && (!isLimitStatus(res.Status) || r.root.bestDualRHS == nil) {
@@ -6683,14 +6709,14 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	}
 	defer r.close()
 
-	// Clear the solver deadline on the scratch LPs so exact refinement runs to completion;
-	// emission still stops at emitDeadline.
-	r.deadline = time.Time{}
+	// Bound exact refinement and scratch LPs by emitDeadline: zero for uncertified traced solves
+	// so certificate emission finishes after search, and the solve deadline in certified solves.
+	r.deadline = r.emitDeadline
 	if r.baseScratchLP != nil {
-		r.baseScratchLP.Deadline = time.Time{}
+		r.baseScratchLP.Deadline = r.emitDeadline
 	}
 	if r.cutScratchLP != nil {
-		r.cutScratchLP.Deadline = time.Time{}
+		r.cutScratchLP.Deadline = r.emitDeadline
 	}
 
 	rp := r.rp
@@ -6704,11 +6730,7 @@ func (r *babVIPRRecorder) finalize(res Result) {
 	var incObjNoConst *big.Rat
 	var hasExactInc bool
 	if len(res.Values) == rp.n {
-		var ptr *float64
-		if len(res.Values) > 0 {
-			ptr = &res.Values[0]
-		}
-		if r.cachedIncPtr == ptr && r.cachedIncOK {
+		if r.cachedIncOK && r.cachedIncRat != nil && slices.Equal(r.cachedIncPrimal, res.Values) {
 			incRat = r.cachedIncRat
 			incObjNoConst = r.cachedIncObj
 			hasExactInc = true
@@ -6717,7 +6739,7 @@ func (r *babVIPRRecorder) finalize(res Result) {
 		}
 	}
 
-	if !r.invalid && res.Status == StatusOptimal && hasExactInc && !r.exactTreeGapClosed(res.Values) {
+	if !r.invalid && res.Status == StatusOptimal && hasExactInc && !r.exactTreeGapClosedForObj(incObjNoConst) {
 		r.polishNearClosedLeavesExact(incObjNoConst)
 	}
 	if r.finalizeStopped() {
@@ -7168,6 +7190,7 @@ func populateLPVIPRTraceFromWitness(p *CompiledProblem, trace *VIPRTrace, res Re
 	}
 }
 
+// String returns a concise summary of the recorded VIPR trace state.
 func (tr *VIPRTrace) String() string {
 	if tr == nil {
 		return "VIPRTrace(nil)"

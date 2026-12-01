@@ -1052,3 +1052,36 @@ func TestReferenceGroupChecksRejectNonOptimalLevels(t *testing.T) {
 		t.Fatalf("rounded optimum %s, want 11/2", got.RatString())
 	}
 }
+
+func TestCertifiedMADAllowZeroStepUnderflowAndEmptyDesignated(t *testing.T) {
+	t.Parallel()
+
+	t.Run("allow_zero_step_underflow_no_panic", func(t *testing.T) {
+		t.Parallel()
+		prob := Problem{
+			Groups:        1,
+			Baselines:     [][]float64{{-1e-310}},
+			Items:         [][]float64{{0}},
+			Step:          1e15,
+			RoundWeight:   1.0,
+			AllowZeroStep: true,
+		}
+		res, err := Solve(t.Context(), prob, WithCertified(true))
+		if err != nil || res.Status != StatusOptimal {
+			t.Fatalf("certified AllowZeroStep underflow got status=%v err=%v, want Optimal", res.Status, err)
+		}
+	})
+
+	t.Run("non_nil_empty_designated_items", func(t *testing.T) {
+		t.Parallel()
+		prob := Problem{
+			Groups:          2,
+			Items:           [][]float64{{1, 2}, {2, 1}},
+			DesignatedItems: []int{},
+		}
+		res, err := Solve(t.Context(), prob, WithCertified(true))
+		if err != nil || res.Status != StatusOptimal {
+			t.Fatalf("certified empty DesignatedItems got status=%v err=%v, want Optimal", res.Status, err)
+		}
+	})
+}

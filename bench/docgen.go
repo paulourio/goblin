@@ -2618,6 +2618,7 @@ type FormalInventory struct {
 	LeanGoblinKernel   int
 	LeanAppsKernel     int
 	LeanTotalKernel    int
+	LakeBuildJobs      int
 	AxiomLocks         int
 	LeanModules        []LeanModuleStats
 	ProdCertFiles      []GoFileStats
@@ -2637,33 +2638,28 @@ type FormalInventory struct {
 	TSVActiveRowCount  int
 }
 
-// leanKernelTheoremCounts tracks per-module Lean kernel TheoremInfo declarations checked
-// by Lean.collectAxioms in scripts/verify_formal.sh without spawning Lake during go test.
-var leanKernelTheoremCounts = map[string]int{
-	"GoblinFormal.Common.Basic": 98,
-	"GoblinFormal.Common.Json":  188,
-	"GoblinFormal.Track1":       110,
-	"GoblinFormal.Track1B":      178,
-	"GoblinFormal.Track2A":      314,
-	"GoblinFormal.Track2B":      97,
-	"GoblinFormal.Track2C":      334,
-	"GoblinFormal.Track3":       72,
-	"GoblinFormal.Track3B":      203,
-	"GoblinFormal.Track4":       690,
-	"GoblinFormal.Track5A":      648,
-	"GoblinFormal.Track5B":      408,
-	"GoblinFormal.Track5C":      185,
-	"GoblinFormal.Track5D":      377,
-	"GoblinFormal.Track5E":      2119,
-	"Apps.Common":               4,
-	"Apps.BinCheck":             3,
-	"Apps.CutsCheck":            0,
-	"Apps.LpCheck":              3,
-	"Apps.LsapCheck":            21,
-	"Apps.MadCheck":             11,
-	"Apps.RulesCheck":           2,
-	"Apps.SimdCfgCheck":         0,
-	"Apps.ViprCheck":            0,
+type leanManifest struct {
+	LakeBuildJobs       int            `json:"lake_build_jobs"`
+	KernelTheoremCounts map[string]int `json:"kernel_theorem_counts"`
+}
+
+func loadLeanManifest(formalDir string) (leanManifest, error) {
+	path := filepath.Join(formalDir, "manifest.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return leanManifest{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	var m leanManifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return leanManifest{}, fmt.Errorf("decode %s: %w", path, err)
+	}
+	if m.LakeBuildJobs <= 0 {
+		return leanManifest{}, fmt.Errorf("%s: lake_build_jobs must be positive, got %d", path, m.LakeBuildJobs)
+	}
+	if len(m.KernelTheoremCounts) == 0 {
+		return leanManifest{}, fmt.Errorf("%s: kernel_theorem_counts must not be empty", path)
+	}
+	return m, nil
 }
 
 var formalGeneratedBlocks = map[string]bool{
@@ -2900,6 +2896,11 @@ func leanModuleGroup(modName string) string {
 
 func collectLeanInventory(root string, inv *FormalInventory) error {
 	formalDir := filepath.Join(root, "formal")
+	manifest, err := loadLeanManifest(formalDir)
+	if err != nil {
+		return err
+	}
+	inv.LakeBuildJobs = manifest.LakeBuildJobs
 	moduleOrder := []string{
 		"Common", "Track1", "Track1B", "Track2A", "Track2B", "Track2C",
 		"Track3", "Track3B", "Track4", "Track5A", "Track5B", "Track5C", "Track5D", "Track5E", "Apps",
@@ -2910,7 +2911,8 @@ func collectLeanInventory(root string, inv *FormalInventory) error {
 	}
 
 	var axiomAuditStripped string
-	err := filepath.WalkDir(formalDir, func(path string, d fs.DirEntry, walkErr error) error {
+	seenManifestMods := make(map[string]bool, len(manifest.KernelTheoremCounts))
+	err = filepath.WalkDir(formalDir, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -2943,10 +2945,11 @@ func collectLeanInventory(root string, inv *FormalInventory) error {
 		}
 		kernelCount := 0
 		if modName != "GoblinFormal" && modName != "GoblinFormal.AxiomAudit" {
-			cnt, ok := leanKernelTheoremCounts[modName]
+			cnt, ok := manifest.KernelTheoremCounts[modName]
 			if !ok {
-				return fmt.Errorf("lean module %s missing from leanKernelTheoremCounts manifest", modName)
+				return fmt.Errorf("lean module %s missing from formal/manifest.json", modName)
 			}
+			seenManifestMods[modName] = true
 			kernelCount = cnt
 		}
 
@@ -2980,6 +2983,11 @@ func collectLeanInventory(root string, inv *FormalInventory) error {
 	})
 	if err != nil {
 		return fmt.Errorf("walk formal Lean files: %w", err)
+	}
+	for modName := range manifest.KernelTheoremCounts {
+		if !seenManifestMods[modName] {
+			return fmt.Errorf("formal/manifest.json references unknown module %s", modName)
+		}
 	}
 	if axiomAuditStripped == "" {
 		return errors.New("missing formal/GoblinFormal/AxiomAudit.lean")
@@ -3338,7 +3346,8 @@ func renderFormalBlock(blockName string, inv *FormalInventory) (string, error) {
 		)
 	case "FORMAL_OVERVIEW_STATS":
 		fmt.Fprintf(&b,
-			"All proofs and standalone verifiers live in [`formal/`](../formal/lakefile.toml), pinned to Lean `v4.36.0` with `batteries` `v4.36.0` as `lintDriver`, compiling across 85 Lake build jobs with zero warnings (`%d` Lean files, `%s` LOC: `%d` modules in `GoblinFormal` totaling `%s` LOC and `%d` files in `Apps/`, comprising shared `Apps/Common.lean` plus `%d` CLI executables, totaling `%s` LOC, paired with `%d` formal, certified, and VIPR Go files totaling `%s` LOC). Across that codebase, the suite contains `%s` authored `theorem` and `lemma` declarations (`%s` in `GoblinFormal`: `%s` public and `%s` private, plus `%d` private bounds lemmas in `Apps/LsapCheck.lean` and `Apps/MadCheck.lean`). Programmatic `Lean.collectAxioms` inspection via `#verify_all_goblin_axioms` (`GoblinFormal` and `Apps.Common` at build time) and `auditAllAppsModules` across all `%d` `Apps.*` modules checks `%s` kernel `TheoremInfo` declarations (`%s` in `GoblinFormal` plus `%s` in `Apps.*`, a total that includes compiler-synthesized helper, equation, and splitter lemmas) alongside `%d` `#guard_msgs in #print axioms` locks in [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean).",
+			"All proofs and standalone verifiers live in [`formal/`](../formal/lakefile.toml), pinned to Lean `v4.36.0` with `batteries` `v4.36.0` as `lintDriver`, compiling across %d Lake build jobs with zero warnings (`%d` Lean files, `%s` LOC: `%d` modules in `GoblinFormal` totaling `%s` LOC and `%d` files in `Apps/`, comprising shared `Apps/Common.lean` plus `%d` CLI executables, totaling `%s` LOC, paired with `%d` formal, certified, and VIPR Go files totaling `%s` LOC). Across that codebase, the suite contains `%s` authored `theorem` and `lemma` declarations (`%s` in `GoblinFormal`: `%s` public and `%s` private, plus `%d` private bounds lemmas in `Apps/LsapCheck.lean` and `Apps/MadCheck.lean`). Programmatic `Lean.collectAxioms` inspection via `#verify_all_goblin_axioms` (`GoblinFormal` and `Apps.Common` at build time) and `auditAllAppsModules` across all `%d` `Apps.*` modules checks `%s` kernel `TheoremInfo` declarations (`%s` in `GoblinFormal` plus `%s` in `Apps.*`, a total that includes compiler-synthesized helper, equation, and splitter lemmas) alongside `%d` `#guard_msgs in #print axioms` locks in [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean).",
+			inv.LakeBuildJobs,
 			inv.LeanTotalFiles,
 			formatCommaInt(inv.LeanTotalLOC),
 			inv.LeanGoblinFiles,
@@ -3507,7 +3516,7 @@ func renderFormalModuleMatrix(b *strings.Builder, inv *FormalInventory) {
 		)
 	}
 	fmt.Fprintf(b,
-		"| **Total / Axiom Lock** | [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean) (`%d` Lean files, `%s` LOC) | **`%s / %s / %s` (`%d`)** | `%s` authored `theorem`/`lemma` decls (`%s` in `GoblinFormal` + `%d` in `Apps/*`); `%s` kernel `TheoremInfo` entries include synthesized helpers; `%d` axiom locks + `#verify_all_goblin_axioms` + `auditAllAppsModules`; `0` `sorryAx` or custom axioms | Enforced by [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`scripts/pre-commit.sh`](../scripts/pre-commit.sh), `lake build --wfail && lake lint` (`85/85` jobs), `auditAllAppsModules`, and `lake env leanchecker --fresh GoblinFormal` |\n",
+		"| **Total / Axiom Lock** | [`AxiomAudit.lean`](../formal/GoblinFormal/AxiomAudit.lean) (`%d` Lean files, `%s` LOC) | **`%s / %s / %s` (`%d`)** | `%s` authored `theorem`/`lemma` decls (`%s` in `GoblinFormal` + `%d` in `Apps/*`); `%s` kernel `TheoremInfo` entries include synthesized helpers; `%d` axiom locks + `#verify_all_goblin_axioms` + `auditAllAppsModules`; `0` `sorryAx` or custom axioms | Enforced by [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`scripts/pre-commit.sh`](../scripts/pre-commit.sh), `lake build --wfail && lake lint` (`%d/%d` jobs), `auditAllAppsModules`, and `lake env leanchecker --fresh GoblinFormal` |\n",
 		inv.LeanTotalFiles,
 		formatCommaInt(inv.LeanTotalLOC),
 		formatCommaInt(inv.LeanTotalAuthored),
@@ -3519,6 +3528,8 @@ func renderFormalModuleMatrix(b *strings.Builder, inv *FormalInventory) {
 		inv.LeanAppsAuthored,
 		formatCommaInt(inv.LeanTotalKernel),
 		inv.AxiomLocks,
+		inv.LakeBuildJobs,
+		inv.LakeBuildJobs,
 	)
 }
 

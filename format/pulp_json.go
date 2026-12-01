@@ -310,6 +310,7 @@ func FromPuLPJSONBytes(data []byte) (*gb.Model, error) {
 }
 
 // FromPuLPJSON reads a PuLP JSON document from r and returns a *gb.Model.
+// It reads r to EOF into memory; callers reading untrusted input should wrap r with io.LimitReader.
 func FromPuLPJSON(r io.Reader) (*gb.Model, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -586,6 +587,7 @@ func FromPuLPJSONExactBytes(data []byte) (*gb.Model, error) {
 
 // FromPuLPJSONExact reads a PuLP JSON document from r and returns a *gb.Model
 // preserving exact rational bounds, coefficients, and constants.
+// It reads r to EOF into memory; callers reading untrusted input should wrap r with io.LimitReader.
 func FromPuLPJSONExact(r io.Reader) (*gb.Model, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {

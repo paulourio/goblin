@@ -318,6 +318,7 @@ type babEngine struct {
 	touchedCols        []int
 	sym                nodeSymmetry
 	orbitBuf           []int
+	incumbentSeq       uint64
 	vipr               babVIPRHook
 }
 
@@ -328,10 +329,11 @@ type viprBoundCand struct {
 }
 
 type mipCutoffState struct {
-	bestPrimal  []float64
-	bestObjMin  float64
-	searchShift float64
-	hasCutoff   bool
+	bestPrimal   []float64
+	bestObjMin   float64
+	searchShift  float64
+	incumbentSeq uint64
+	hasCutoff    bool
 }
 
 type branchNodeReq struct {
@@ -357,15 +359,16 @@ type babVIPRHook interface {
 	certifyRootInfeasible(s *LPSolver, lpRes LPResult)
 	recordNodeDual(vn *viprTreeNode, s *LPSolver, lpRes LPResult)
 	exactDualSearchMinFloor(vn *viprTreeNode, searchShift float64) (float64, bool)
-	exactNodeGapClosed(vn *viprTreeNode, bestPrimal []float64) bool
-	exactSubtreeGapClosed(vn *viprTreeNode, bestPrimal []float64) bool
-	exactTreeGapClosed(bestPrimal []float64) bool
-	tryTightenNodeDualForPrune(vn *viprTreeNode, bestPrimal []float64) (closed, infeas bool)
+	exactNodeGapClosed(vn *viprTreeNode, incSeq uint64) bool
+	exactSubtreeGapClosed(vn *viprTreeNode, incSeq uint64) bool
+	exactTreeGapClosed(incSeq uint64) bool
+	tryTightenNodeDualForPrune(vn *viprTreeNode, incSeq uint64) (closed, infeas bool)
 	certifyNodeFarkas(vn *viprTreeNode, s *LPSolver, lpRes LPResult)
 	certifyRowActivityFarkas(vn *viprTreeNode, row int) bool
 	certifyOrPolishFixedLeaf(vn *viprTreeNode, s *LPSolver, lpRes *LPResult, searchShift float64) (objMin float64, infeas, ok bool)
-	certifyIncumbent(cand, bestPrimal []float64, searchShift, bestObjMin float64) (float64, bool)
-	cachedIncumbentSearchMin(bestPrimal []float64, searchShift float64) (float64, bool)
+	certifyIncumbent(cand []float64, curSeq uint64, searchShift, bestObjMin float64) (float64, bool)
+	cachedIncumbentSearchMin(incSeq uint64, searchShift float64) (float64, bool)
+	cachedIncumbentUserObj(incSeq uint64) (float64, bool)
 	stageCertifiedCutRound(s *LPSolver, lpPrimal []float64, maxCuts int, minEff float64, ws *cutGenWorkspace) bool
 	commitStagedCutPlanes(lpSolver *LPSolver, isRoot bool) int
 	snapshotActiveCuts() int
@@ -770,7 +773,7 @@ func solveBranchAndCutWithDone(p *CompiledProblem, opts Options, startTime, dead
 			if b.bestPrimal != nil {
 				b.bestObjMin = b.evalSearchMin(b.bestPrimal)
 				if b.vipr != nil {
-					if exactMin, ok := b.vipr.cachedIncumbentSearchMin(b.bestPrimal, b.searchShift); ok {
+					if exactMin, ok := b.vipr.cachedIncumbentSearchMin(b.incumbentSeq, b.searchShift); ok {
 						b.bestObjMin = exactMin
 					}
 				}
@@ -1131,7 +1134,7 @@ func (b *babEngine) rootGapClosed(rootVN *viprTreeNode, boundMin *float64) bool 
 		return prune
 	}
 	return b.gapClosed(*boundMin, b.bestObjMin, b.opts.RelGapTol) ||
-		(b.vipr != nil && b.vipr.exactNodeGapClosed(rootVN, b.bestPrimal))
+		(b.vipr != nil && b.vipr.exactNodeGapClosed(rootVN, b.incumbentSeq))
 }
 
 func (b *babEngine) shouldPruneNode(vn *viprTreeNode, nodeMin *float64, pruneRelTol float64) (prune, infeas bool) {
@@ -1140,7 +1143,7 @@ func (b *babEngine) shouldPruneNode(vn *viprTreeNode, nodeMin *float64, pruneRel
 		if b.bestPrimal == nil {
 			return false, false
 		}
-		if b.vipr.exactSubtreeGapClosed(vn, b.bestPrimal) {
+		if b.vipr.exactSubtreeGapClosed(vn, b.incumbentSeq) {
 			if f, ok := b.vipr.exactDualSearchMinFloor(vn, b.searchShift); ok && f > *nodeMin {
 				*nodeMin = f
 			}
@@ -1150,7 +1153,7 @@ func (b *babEngine) shouldPruneNode(vn *viprTreeNode, nodeMin *float64, pruneRel
 		if !nearCutoff {
 			return false, false
 		}
-		closed, inf := b.vipr.tryTightenNodeDualForPrune(vn, b.bestPrimal)
+		closed, inf := b.vipr.tryTightenNodeDualForPrune(vn, b.incumbentSeq)
 		if inf {
 			return false, true
 		}
@@ -1162,7 +1165,7 @@ func (b *babEngine) shouldPruneNode(vn *viprTreeNode, nodeMin *float64, pruneRel
 		}
 		return false, false
 	}
-	if !floatPrune && (b.vipr == nil || !b.vipr.exactNodeGapClosed(vn, b.bestPrimal)) {
+	if !floatPrune && (b.vipr == nil || !b.vipr.exactNodeGapClosed(vn, b.incumbentSeq)) {
 		return false, false
 	}
 	return true, false
@@ -1585,8 +1588,17 @@ const (
 	postFixLimitStop
 )
 
+func (b *babEngine) bestUserObjective() float64 {
+	if b.vipr != nil {
+		if exactObj, ok := b.vipr.cachedIncumbentUserObj(b.incumbentSeq); ok {
+			return exactObj
+		}
+	}
+	return b.p.EvaluateObjective(b.bestPrimal)
+}
+
 func (b *babEngine) optimalRootResult(boundMin, rootCutBound float64, nodes, cutsAdded int) Result {
-	obj := b.p.EvaluateObjective(b.bestPrimal)
+	obj := b.bestUserObjective()
 	bestBound := clampBestBoundToObj(b.p.sense, b.userObjFromSearchMin(boundMin), obj)
 	return b.optimalOrNumErr(Result{
 		modelID:      b.p.modelID,
@@ -1605,10 +1617,11 @@ func (b *babEngine) optimalRootResult(boundMin, rootCutBound float64, nodes, cut
 
 func (b *babEngine) cutoffState() mipCutoffState {
 	return mipCutoffState{
-		bestPrimal:  b.bestPrimal,
-		bestObjMin:  b.bestObjMin,
-		searchShift: b.searchShift,
-		hasCutoff:   b.opts.hasCutoff,
+		bestPrimal:   b.bestPrimal,
+		bestObjMin:   b.bestObjMin,
+		searchShift:  b.searchShift,
+		incumbentSeq: b.incumbentSeq,
+		hasCutoff:    b.opts.hasCutoff,
 	}
 }
 
@@ -2093,7 +2106,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 	}
 	for len(b.pq) > 0 || b.plungeNode != nil {
 		// A traced search stops once the exact dual bound of the root reaches the incumbent.
-		if b.vipr != nil && b.vipr.exactNodeGapClosed(b.vipr.rootNode(), b.bestPrimal) {
+		if b.vipr != nil && b.vipr.exactNodeGapClosed(b.vipr.rootNode(), b.incumbentSeq) {
 			break
 		}
 		if b.opts.RelGapTol > 1.0 && b.bestPrimal != nil && b.gapClosed(b.currentGlobalBound(), b.bestObjMin, b.opts.RelGapTol) {
@@ -2153,7 +2166,7 @@ func (b *babEngine) exploreTree(curLPRes LPResult) (Result, bool) {
 		// A traced search prunes by bound on the float gap only when a gap tolerance is set and an
 		// incumbent exists; otherwise an exact dual bound in the certificate must reach the incumbent.
 		if b.gapClosed(node.lowerBound, b.bestObjMin, pruneRelTol) &&
-			(b.vipr == nil || (!b.strictExactVIPRGap() && b.bestPrimal != nil) || b.vipr.exactSubtreeGapClosed(node.viprNode, b.bestPrimal)) {
+			(b.vipr == nil || (!b.strictExactVIPRGap() && b.bestPrimal != nil) || b.vipr.exactSubtreeGapClosed(node.viprNode, b.incumbentSeq)) {
 			b.prunedMinBound = min(b.prunedMinBound, node.lowerBound)
 			continue
 		}
@@ -3503,7 +3516,7 @@ func (b *babEngine) finalizeResult() Result {
 	exactTreeClosed := b.vipr != nil &&
 		!b.hitTimeLimit && !b.hitIterLimit && !b.hitNodeLimit &&
 		math.IsInf(b.unsolvedMinBound, 1) && b.hitLPLimitStatus == StatusNotSolved &&
-		b.vipr.exactTreeGapClosed(b.bestPrimal)
+		b.vipr.exactTreeGapClosed(b.incumbentSeq)
 	if exactTreeClosed {
 		bestBoundMin = b.bestObjMin
 	} else if (b.strictExactVIPRGap() && b.limitStatus() != StatusOptimal) || !b.gapClosed(bestBoundMin, b.bestObjMin, b.opts.RelGapTol) {
@@ -3523,7 +3536,7 @@ func (b *babEngine) finalizeResult() Result {
 		}
 	}
 
-	obj := p.EvaluateObjective(b.bestPrimal)
+	obj := b.bestUserObjective()
 	bestBoundUser := clampBestBoundToObj(p.sense, b.userObjFromSearchMin(bestBoundMin), obj)
 	if isLimitStatus(status) && (math.IsNaN(bestBoundUser) || isOppositeInfBound(p.sense, bestBoundUser)) {
 		bestBoundUser = trivialDualBound(p.sense)
@@ -3602,7 +3615,7 @@ func (b *babEngine) acceptIncumbentWith(cand []float64, candMin float64, dualChe
 		return false
 	}
 	if b.vipr != nil {
-		exactMin, ok := b.vipr.certifyIncumbent(cand, b.bestPrimal, b.searchShift, b.bestObjMin)
+		exactMin, ok := b.vipr.certifyIncumbent(cand, b.incumbentSeq, b.searchShift, b.bestObjMin)
 		if !ok {
 			return false
 		}
@@ -3610,6 +3623,7 @@ func (b *babEngine) acceptIncumbentWith(cand []float64, candMin float64, dualChe
 	}
 	b.bestObjMin = candMin
 	b.bestPrimal = cand
+	b.incumbentSeq++
 	return true
 }
 
@@ -3639,12 +3653,13 @@ func (b *babEngine) acceptExactLeafIncumbent(leafPrimal []float64, leafMin float
 	if violatesExactIntRows(b.p, b.exactIntRows, cand) {
 		return false
 	}
-	exactMin, ok := b.vipr.certifyIncumbent(cand, b.bestPrimal, b.searchShift, b.bestObjMin)
+	exactMin, ok := b.vipr.certifyIncumbent(cand, b.incumbentSeq, b.searchShift, b.bestObjMin)
 	if !ok {
 		return false
 	}
 	b.bestObjMin = exactMin
 	b.bestPrimal = cand
+	b.incumbentSeq++
 	return true
 }
 
@@ -3775,6 +3790,39 @@ func compactAncestorDeltas(node *searchNode) []boundDelta {
 	return out
 }
 
+// branchSplitBounds computes integer down (x <= floorVal) and up (x >= ceilVal) child bounds
+// inside [curLB, curUB]. It reports ok=false when float64 spacing cannot strictly shrink both
+// child domains without skipping integers (for example, when |v| >= 2^53 and v + 1 == v).
+func branchSplitBounds(brVal, curLB, curUB float64) (floorVal, ceilVal float64, ok bool) {
+	if math.IsNaN(brVal) || math.IsNaN(curLB) || math.IsNaN(curUB) || curLB >= curUB {
+		return 0, 0, false
+	}
+	// Clamp into the node domain: a value below curLB (LP bound-violation noise) would make
+	// floor(brVal) < curLB while ceilVal is bumped past curLB, dropping x = curLB from both children.
+	brVal = min(max(brVal, curLB), curUB)
+	floorVal = math.Floor(brVal)
+	ceilVal = math.Ceil(brVal)
+	if !math.IsInf(curUB, 1) && floorVal >= curUB {
+		floorVal = curUB - 1.0
+	}
+	if !math.IsInf(curLB, -1) && ceilVal <= curLB {
+		ceilVal = curLB + 1.0
+	}
+	if ceilVal <= floorVal {
+		ceilVal = floorVal + 1.0
+	}
+	if math.IsNaN(floorVal) || math.IsNaN(ceilVal) || math.IsInf(floorVal, 0) || math.IsInf(ceilVal, 0) {
+		return floorVal, ceilVal, false
+	}
+	if floorVal < curLB || ceilVal > curUB {
+		return floorVal, ceilVal, false
+	}
+	if !(floorVal < curUB && ceilVal > curLB && ceilVal-floorVal == 1.0) {
+		return floorVal, ceilVal, false
+	}
+	return floorVal, ceilVal, true
+}
+
 func createChildNodes(
 	parentLB float64,
 	depth int,
@@ -3785,20 +3833,8 @@ func createChildNodes(
 	pc pseudoCost,
 	counter *int,
 ) (downNode, upNode *searchNode) {
-	// Clamp into the node domain: a value below curLB (LP bound-violation noise) would make
-	// floor(brVal) < curLB while ceilVal is bumped past curLB, dropping x = curLB from both children.
 	brVal = min(max(brVal, curLB), curUB)
-	floorVal := math.Floor(brVal)
-	ceilVal := math.Ceil(brVal)
-	if !math.IsInf(curUB, 1) && floorVal >= curUB {
-		floorVal = curUB - 1.0
-	}
-	if !math.IsInf(curLB, -1) && ceilVal <= curLB {
-		ceilVal = curLB + 1.0
-	}
-	if ceilVal <= floorVal {
-		ceilVal = floorVal + 1.0
-	}
+	floorVal, ceilVal, _ := branchSplitBounds(brVal, curLB, curUB)
 	fDown := min(max(brVal-floorVal, 0.0), 1.0)
 	fUp := min(max(ceilVal-brVal, 0.0), 1.0)
 
@@ -3908,7 +3944,7 @@ func evalBranchCand(p *CompiledProblem, col int, xVal, lb, ub float64, pc pseudo
 	if f <= intFeasTol || f >= 1.0-intFeasTol {
 		return branchCand{}, false
 	}
-	if math.Floor(v) >= ub || math.Ceil(v) <= lb {
+	if _, _, ok := branchSplitBounds(v, lb, ub); !ok {
 		return branchCand{}, false
 	}
 	dEst := f * pc.avgDown()
@@ -4248,20 +4284,24 @@ func selectNearIntegralBranchVar(p *CompiledProblem, x, curLB, curUB []float64) 
 			continue
 		}
 		v := min(max(x[col], lb), ub)
-		if math.Floor(v) < ub && math.Ceil(v) > lb {
+		if _, _, ok := branchSplitBounds(v, lb, ub); ok && math.Floor(v) < ub && math.Ceil(v) > lb {
 			if d := math.Abs(v - math.Round(v)); d > bestDist {
 				best, bestDist, bestVal = col, d, v
 			}
 		}
 		if fallbackCol == -1 && !math.IsNaN(v) {
-			fallbackCol = col
+			var candVal float64
 			switch {
 			case !math.IsInf(lb, -1) && v <= lb:
-				fallbackVal = lb + halfFracTarget
+				candVal = lb + halfFracTarget
 			case !math.IsInf(ub, 1) && v >= ub:
-				fallbackVal = ub - halfFracTarget
+				candVal = ub - halfFracTarget
 			default:
-				fallbackVal = math.Floor(v) + halfFracTarget
+				candVal = math.Floor(v) + halfFracTarget
+			}
+			if _, _, ok := branchSplitBounds(candVal, lb, ub); ok {
+				fallbackCol = col
+				fallbackVal = candVal
 			}
 		}
 	}

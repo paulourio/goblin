@@ -175,14 +175,32 @@ func checkFormalMADJSONL(tb testing.TB, reqJSON []byte) (*big.Rat, error) {
 	if !resp.OK {
 		return nil, fmt.Errorf("mad-check --jsonl rejected certificate: %s", resp.Error)
 	}
-	if resp.Bound == nil {
-		return nil, errors.New("mad-check --jsonl returned nil bound")
+	var ratField *gb.FormalRatJSON
+	switch resp.Mode {
+	case "eval":
+		if resp.Bound != nil {
+			return nil, errors.New("mad-check --jsonl eval mode unexpectedly populated bound")
+		}
+		if resp.Objective == nil {
+			return nil, errors.New("mad-check --jsonl eval mode returned nil objective")
+		}
+		ratField = resp.Objective
+	case "optimal":
+		if resp.Objective != nil {
+			return nil, errors.New("mad-check --jsonl optimal mode unexpectedly populated objective")
+		}
+		if resp.Bound == nil {
+			return nil, errors.New("mad-check --jsonl optimal mode returned nil bound")
+		}
+		ratField = resp.Bound
+	default:
+		return nil, fmt.Errorf("mad-check --jsonl unexpected mode %q", resp.Mode)
 	}
-	b, bErr := resp.Bound.BigRat()
-	if bErr != nil {
-		return nil, fmt.Errorf("mad-check --jsonl invalid bound: %w", bErr)
+	val, vErr := ratField.BigRat()
+	if vErr != nil {
+		return nil, fmt.Errorf("mad-check --jsonl invalid %s value: %w", resp.Mode, vErr)
 	}
-	return b, nil
+	return val, nil
 }
 
 type madCheckReqJSON struct {

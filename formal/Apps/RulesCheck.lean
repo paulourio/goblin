@@ -280,8 +280,8 @@ private def handleBinStrengthen (v : JsonVal) : Except String String := do
 
 private def handleOrbitCheck (v : JsonVal) : Except String String := do
   let numVars ← v.getNat "num_vars"
-  if numVars > Track3B.maxVerifierDim then
-    throw s!"num_vars={numVars} exceeds maxVerifierDim ({Track3B.maxVerifierDim})"
+  if numVars > maxVerifierDim then
+    throw s!"num_vars={numVars} exceeds maxVerifierDim ({maxVerifierDim})"
   let isInt ← parseBoolArray (← v.getArray "is_int")
   let lb ← parseExtRatArray (← v.getArray "lb")
   let ub ← parseExtRatArray (← v.getArray "ub")
@@ -295,8 +295,8 @@ private def handleOrbitCheck (v : JsonVal) : Except String String := do
     let rhs ← rv.getRat "rhs"
     pure ({ active, cols, vals, sense, rhs } : OrbitWorkRow)
   let gCount ← v.getNat "g_count"
-  if gCount > Track3B.maxVerifierDim then
-    throw s!"g_count={gCount} exceeds maxVerifierDim ({Track3B.maxVerifierDim})"
+  if gCount > maxVerifierDim then
+    throw s!"g_count={gCount} exceeds maxVerifierDim ({maxVerifierDim})"
   let orbits ← parseNatArray (← v.getArray "orbits")
   let rowTuples ← parseNatArray (← v.getArray "row_tuples")
   let colOrbit ← parseIntArray (← v.getArray "col_orbit")

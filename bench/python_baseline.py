@@ -13,13 +13,9 @@ from __future__ import annotations
 import argparse
 import atexit
 import glob
-import hashlib
-import importlib.metadata
 import json
 import os
-import shutil
 import statistics
-import subprocess
 import sys
 import tempfile
 import time
@@ -30,10 +26,12 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 from _bench_common import (
-    CBC_DIST_DIR,
     bootstrap_venv,
     cpu_affinity,
-    prepend_cbc_lib_dir,
+    detect_cbc_version,
+    detect_pulp_version,
+    file_sha256_short,
+    make_cbc_solver,
     repo_provenance,
 )
 
@@ -53,50 +51,6 @@ _WORKER_LP_SPAWN_FLOOR_MS: float = 0.0
 _WORKER_PROVENANCE: dict[str, Any] = {}
 
 
-def _detect_pulp_version() -> str:
-    ver = getattr(pulp, "__version__", None)
-    if ver:
-        return str(ver)
-    try:
-        return importlib.metadata.version("PuLP")
-    except importlib.metadata.PackageNotFoundError:
-        return "unknown"
-
-
-def _file_sha256_short(path: str) -> str:
-    if not path or not os.path.isfile(path):
-        return "unknown"
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        while chunk := fh.read(65536):
-            h.update(chunk)
-    return h.hexdigest()[:16]
-
-
-def _detect_cbc_version(cbc_path: str) -> str:
-    if not cbc_path or not os.path.isfile(cbc_path):
-        return "unknown"
-    cbc_lib_dir = os.path.join(CBC_DIST_DIR, "lib")
-    env = dict(os.environ)
-    if os.path.isdir(cbc_lib_dir):
-        ld = env.get("LD_LIBRARY_PATH", "")
-        env["LD_LIBRARY_PATH"] = f"{cbc_lib_dir}:{ld}" if ld else cbc_lib_dir
-    try:
-        out = subprocess.check_output(
-            [cbc_path, "-quit"], text=True, stderr=subprocess.STDOUT, env=env, timeout=5
-        )
-        lines = [line.strip() for line in out.splitlines() if line.strip()]
-        for s in lines:
-            if s.startswith("Version:"):
-                return s.split("Version:", 1)[1].strip()
-        for s in lines:
-            if "CBC" in s or "Coin" in s:
-                return s.split(" \u2014", 1)[0].strip()
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"[python_baseline] CBC version probe failed: {exc}", file=sys.stderr)
-    return "unknown"
-
-
 def _extract_solve_status(solve_ret: Any, prob: Any) -> tuple[int, str]:
     if hasattr(solve_ret, "status"):
         st = solve_ret.status
@@ -113,34 +67,6 @@ def _extract_solve_status(solve_ret: Any, prob: Any) -> tuple[int, str]:
     ):
         return 1, "Optimal"
     return code, name
-
-
-def _make_cbc_solver(mip: bool = True) -> tuple[Any, str]:
-    prepend_cbc_lib_dir()
-
-    mip_opts = ["ratioGap=1e-6", "allowableGap=1e-6"] if mip else []
-    candidates = [
-        os.environ.get("CBC_BIN", ""),
-        os.path.join(CBC_DIST_DIR, "bin", "cbc"),
-        shutil.which("cbc") or "",
-    ]
-    for cand in candidates:
-        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
-            return (
-                pulp.COIN_CMD(
-                    path=cand, msg=False, mip=mip, threads=1, options=mip_opts
-                ),
-                cand,
-            )
-
-    pulp_cbc = getattr(pulp, "PULP_CBC_CMD", None)
-    if pulp_cbc is not None:
-        solver = pulp_cbc(msg=False, mip=mip, threads=1, options=mip_opts)
-        if solver.available():
-            return solver, getattr(solver, "path", "") or ""
-
-    solver = pulp.COIN_CMD(msg=False, mip=mip, threads=1, options=mip_opts)
-    return solver, getattr(solver, "path", "") or ""
 
 
 def _cleanup_worker() -> None:
@@ -207,12 +133,12 @@ def _init_worker(warmup_json_path: str, prov: dict[str, Any]) -> None:
         _WORKER_CBC_SHA256
     global _WORKER_SPAWN_FLOOR_MS, _WORKER_LP_SPAWN_FLOOR_MS, _WORKER_PROVENANCE
     _WORKER_PROVENANCE = dict(prov)
-    _WORKER_MIP_SOLVER, cbc_path = _make_cbc_solver(mip=True)
-    _WORKER_LP_SOLVER, _ = _make_cbc_solver(mip=False)
-    _WORKER_PULP_VERSION = _detect_pulp_version()
+    _WORKER_MIP_SOLVER, cbc_path = make_cbc_solver(log_tag="python_baseline", mip=True)
+    _WORKER_LP_SOLVER, _ = make_cbc_solver(log_tag="python_baseline", mip=False)
+    _WORKER_PULP_VERSION = detect_pulp_version()
     _WORKER_CBC_PATH = cbc_path
-    _WORKER_CBC_VERSION = _detect_cbc_version(cbc_path)
-    _WORKER_CBC_SHA256 = _file_sha256_short(cbc_path)
+    _WORKER_CBC_VERSION = detect_cbc_version(cbc_path, log_tag="python_baseline")
+    _WORKER_CBC_SHA256 = file_sha256_short(cbc_path)
     _WORKER_TMPDIR = tempfile.TemporaryDirectory(prefix="pulp_warm_")
     atexit.register(_cleanup_worker)
 

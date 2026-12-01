@@ -94,6 +94,9 @@ type Options struct {
 	EnableCombinatorialSearch bool
 	// Certified enables fail-closed exact rational verification on the original problem.
 	// When Certified is true, any gap tolerance not explicitly set defaults to 0.
+	// Callers must enable this via WithCertified(true) or WithCertifiedWitness rather than a
+	// bare struct literal, which fails closed with ErrCertificationFailed so uncertified binaries
+	// dead-code-eliminate the certification engine.
 	Certified bool
 
 	hasCutoff            bool
@@ -180,6 +183,8 @@ func applyRootOptionsSlow(opts []Option) Options {
 // Setting Options.Certified to true in a struct literal without calling
 // WithCertified(true) intentionally fails closed with ErrCertificationFailed
 // so default builds dead-code-eliminate the certification engine.
+// WithOptions replaces all fields and resets functional hooks, so pass it before
+// WithCertified, WithCertifiedWitness, or WithVIPRTrace.
 func WithOptions(o Options) Option {
 	return func(cfg *Options) {
 		*cfg = o
@@ -575,7 +580,7 @@ func solveCompensatedEngineCore(ctx context.Context, p *CompiledProblem, opt Opt
 		baseProb = p.exactTightenedProblem()
 	}
 	workProb := baseProb
-	var lpPre LPPresolveResult
+	var lpPre lpPresolveResult
 	usedLPPresolve := false
 	if opt.EnablePresolve && p.isMIP {
 		if opt.viprTrace != nil {
@@ -627,7 +632,10 @@ func solveCompensatedEngineCore(ctx context.Context, p *CompiledProblem, opt Opt
 				SolveTime: time.Since(start),
 			}
 		}
-		if lpPre.Infeasible {
+		// Trust lpPre.Infeasible directly only when no fixed-column substitution ran;
+		// float64 substitution residuals can make a feasible LP look infeasible, so fall
+		// through to the original LP whenever FixedSubst > 0.
+		if lpPre.Infeasible && lpPre.FixedSubst == 0 {
 			return Result{
 				modelID:   p.modelID,
 				Backend:   backend,
@@ -635,7 +643,7 @@ func solveCompensatedEngineCore(ctx context.Context, p *CompiledProblem, opt Opt
 				SolveTime: time.Since(start),
 			}
 		}
-		if lpPre.Reduced != nil && lpPre.Reduced != p && lpPre.Reduced.invalidErr == nil {
+		if !lpPre.Infeasible && lpPre.Reduced != nil && lpPre.Reduced != p && lpPre.Reduced.invalidErr == nil {
 			workProb = lpPre.Reduced
 			usedLPPresolve = true
 		}

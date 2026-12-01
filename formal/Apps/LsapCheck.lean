@@ -187,8 +187,6 @@ private def parseFlatCostMatrix (v : JsonVal) (rows cols : Nat) (negate bitsEnco
         flat := flat.push cell
     .ok flat
 
-private def maxVerifierDim : Nat := 10_000_000
-
 private def parseDims (root : JsonVal) : Except String (Nat × Nat) := do
   let (r, c) ←
     match root.getField? "rows", root.getField? "cols" with

@@ -40,14 +40,11 @@ func ctxErrFn(ctx context.Context) func() error {
 }
 
 func checkBudget(done <-chan struct{}, ctxErr func() error, deadline time.Time, hasDeadline bool, ops *uint64) error {
-	if done == nil && !hasDeadline {
-		return nil
-	}
 	*ops++
-	if (*ops & (cancelCheckStride - 1)) != 0 {
-		return nil
+	if *ops&(cancelCheckStride-1) == 0 {
+		return checkBudgetNow(done, ctxErr, deadline, hasDeadline)
 	}
-	return checkBudgetNow(done, ctxErr, deadline, hasDeadline)
+	return nil
 }
 
 // checkBudgetNow reports cancellation or an expired deadline without counting operations. Loops

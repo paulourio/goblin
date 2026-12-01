@@ -32,8 +32,6 @@ private structure VerifyResult where
   mode : Mode
   obj : Rat
 
-private def maxVerifierDim : Nat := 10_000_000
-
 private def usageText : String :=
   "Usage: mad-check [--optimal | --eval] [--jsonl | --batch <array.json | ->] [<certificate.json | ->]\n" ++
   "  --optimal       Verify primal witness, per-group exact optimality, and global subset-DP optimality (default)\n" ++
@@ -91,10 +89,13 @@ private def parseEncodingFlag (root : JsonVal) : Except String Bool := do
 
 private def asRatCell (v : JsonVal) (bitsEncoding : Bool) (label : String) : Except String Rat := do
   if bitsEncoding then
-    let bits ← v.asUInt64
-    match float64BitsToRat bits with
-    | some r => .ok r
-    | none => .error s!"{label}: non-finite float64 bits (Inf/NaN)"
+    match v with
+    | .obj _ => asRatOrBitsWith JsonVal.asUInt64 v
+    | _ =>
+      let bits ← v.asUInt64
+      match float64BitsToRat bits with
+      | some r => .ok r
+      | none => .error s!"{label}: non-finite float64 bits (Inf/NaN)"
   else
     asRatOrBitsWith JsonVal.asUInt64 v
 
@@ -118,15 +119,11 @@ private def parseFlatRatMatrix (v : JsonVal) (rows cols : Nat) (bitsEncoding : B
   else if rows * cols > maxVerifierDim then
     .error s!"{label}: cell count {rows * cols} exceeds maxVerifierDim ({maxVerifierDim})"
   else
-    let mut parsedRows : Array (Array JsonVal) := Array.mkEmpty rows
+    let mut flat : Array Rat := Array.mkEmpty (rows * cols)
     for r in [:rows] do
       let rowArr ← rowVals[r]!.asArray
       if rowArr.size != cols then
         throw s!"{label}[{r}]: expected length {cols}, got {rowArr.size}"
-      parsedRows := parsedRows.push rowArr
-    let mut flat : Array Rat := Array.mkEmpty (rows * cols)
-    for r in [:rows] do
-      let rowArr := parsedRows[r]!
       for c in [:cols] do
         let cell ← asRatCell rowArr[c]! bitsEncoding s!"{label}[{r}][{c}]"
         flat := flat.push cell
@@ -186,6 +183,17 @@ private theorem flatIdx_lt {rows cols : Nat} (r : Fin rows) (c : Fin cols) :
   rw [Nat.add_mul, Nat.one_mul] at h1
   omega
 
+private def firstRowLen? (mat? : Option JsonVal) : Except String (Option Nat) := do
+  match mat? with
+  | none => .ok none
+  | some mv =>
+    let rows ← mv.asArray
+    if rows.isEmpty then
+      .ok none
+    else
+      let r0 ← rows[0]!.asArray
+      .ok (some r0.size)
+
 private def verifyJson (root : JsonVal) (modeOverride : Option Mode) :
     Except String VerifyResult := do
   let mode ← parseMode root modeOverride
@@ -211,23 +219,11 @@ private def verifyJson (root : JsonVal) (modeOverride : Option Mode) :
     match optNonNullField? root "periods" with
     | some pv => pv.asNat
     | none =>
-      match baselinesVal? with
-      | some bv =>
-        let rows ← bv.asArray
-        if rows.size > 0 then pure (← rows[0]!.asArray).size
-        else
-          match itemsVal? with
-          | some iv =>
-            let irows ← iv.asArray
-            if irows.size > 0 then pure (← irows[0]!.asArray).size
-            else throw "cannot infer 'periods' from empty 'baselines' and 'items'"
-          | none => throw "cannot infer 'periods' from empty 'baselines'"
+      match ← firstRowLen? baselinesVal? with
+      | some p => pure p
       | none =>
-        match itemsVal? with
-        | some iv =>
-          let irows ← iv.asArray
-          if irows.size > 0 then pure (← irows[0]!.asArray).size
-          else throw "cannot infer 'periods' when both 'baselines' and 'items' are empty"
+        match ← firstRowLen? itemsVal? with
+        | some p => pure p
         | none => throw "missing required field 'periods' (or non-empty 'baselines'/'items')"
 
   if numGroups == 0 || numPeriods == 0 then
@@ -319,11 +315,11 @@ private def verifyJson (root : JsonVal) (modeOverride : Option Mode) :
   let stepsFn ← toFinFn stepsArr numGroups "steps length mismatch"
 
   let objVal ← root.getField "objective"
-  let objClaim ← asRatCell objVal false "objective"
+  let objClaim ← asRatCell objVal bitsEncoding "objective"
   let bestBoundClaim ←
     match optNonNullField? root "bestBound" with
     | none => pure objClaim
-    | some bv => asRatCell bv false "bestBound"
+    | some bv => asRatCell bv bitsEncoding "bestBound"
 
   let cert : MADCert inst := {
     assign := assignFn
@@ -342,8 +338,11 @@ private def verifyJson (root : JsonVal) (modeOverride : Option Mode) :
 private def verifyOneJsonl (modeOverride : Option Mode) (v : JsonVal) : Except String String := do
   let res ← verifyJson v modeOverride
   let detail := s!"VERIFIED mode={res.mode.toStr}"
+  let valueKey := match res.mode with
+    | .optimal => "bound"
+    | .eval => "objective"
   .ok ("{\"ok\":true,\"mode\":" ++ jsonQuote res.mode.toStr ++
-    ",\"bound\":" ++ ratObjJson res.obj ++
+    ",\"" ++ valueKey ++ "\":" ++ ratObjJson res.obj ++
     ",\"detail\":" ++ jsonQuote detail ++ "}")
 
 private def madBatchFormat : BatchFormat := {

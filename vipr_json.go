@@ -986,7 +986,7 @@ func checkVIPRMinimizationSenseField(key string, val viprRawJSON) bool {
 		if !okS {
 			return false
 		}
-		low := strings.ToLower(strings.Trim(s, " \t\n\r\v\f"))
+		low := strings.ToLower(strings.Trim(s, " \t\n\r"))
 		return low == "min" || low == "minimize"
 	}
 	b, okB := viprUnmarshalBool(t)
@@ -1056,7 +1056,10 @@ func unmarshalCertVIPRDocPoll(raw viprRawJSON, pl *viprPoller) (certVIPRDoc, boo
 			doc.HasIncumbent = true
 			doc.IncumbentRaw = val
 			t, okT := trimVIPRJSONPoll(val, pl)
-			if okT && len(t) > 0 && t[0] == '[' {
+			if !okT {
+				return false
+			}
+			if len(t) > 0 && t[0] == '[' {
 				elems, okA := viprUnmarshalRawArrayPoll(t, pl)
 				if !okA {
 					return false
@@ -1436,7 +1439,7 @@ func marshalVIPRCertJSON(c viprCertJSON, pl *viprPoller) ([]byte, bool) {
 		dst = append(dst, `,"targetLB":`...)
 		dst = appendVIPRRatPayload(dst, *c.TargetLB)
 	}
-	if len(c.Incumbent) > 0 {
+	if c.Incumbent != nil {
 		dst = append(dst, `,"incumbent":`...)
 		dst = appendVIPRRatSlice(dst, c.Incumbent)
 	}

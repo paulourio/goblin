@@ -1001,7 +1001,7 @@ func assertGeneralCBCDiffEquivalence(t *testing.T, tag string, p *gb.CompiledPro
 		if resGo.Status == gb.StatusOptimal && resCBC.Status == gb.StatusOptimal {
 			tol := 1e-5 * max(1.0, max(math.Abs(resGo.Objective), math.Abs(resCBC.Objective)))
 			if math.Abs(resGo.Objective-resCBC.Objective) > tol &&
-				!goOptimumIsCertified(t, p, resGo, tol) && !optimumGapIsToleranceArtifact(p, resGo, resCBC) {
+				!goOptimumIsCertified(t, p, resGo, tol) && !optimumGapIsToleranceArtifact(t, p, resGo, resCBC, tol) {
 				t.Fatalf("[%s] optimal objective mismatch: go=%.10g vs cbc=%.10g (tol=%.2e)",
 					tag, resGo.Objective, resCBC.Objective, tol)
 			}
@@ -1406,13 +1406,33 @@ func goOptimumIsCertified(t *testing.T, p *gb.CompiledProblem, resGo gb.Result, 
 
 // optimumGapIsToleranceArtifact reports whether two optimal objectives differ only because the
 // solver with the better objective used a point that satisfies the model within its feasibility
-// tolerance but not exactly, while the other solver's point satisfies it exactly. The general
-// generator builds rows such as 1e-8*x0 + x1 <= 0 with x0 in [0, 10]: x0 = 10 misses the row by
-// 1e-7, inside the tolerance, and moves the objective far from the exact optimum.
-func optimumGapIsToleranceArtifact(p *gb.CompiledProblem, resGo, resCBC gb.Result) bool {
+// tolerance but not exactly, while the other solver's objective matches the certified exact
+// rational optimum. Checking exact certification instead of raw float64 feasibility avoids
+// masking genuine suboptimality on models whose exact optimum has non-dyadic coordinates.
+func optimumGapIsToleranceArtifact(t *testing.T, p *gb.CompiledProblem, resGo, resCBC gb.Result, tol float64) bool {
+	t.Helper()
 	better, worse := resGo, resCBC
 	if (p.Sense() == gb.Minimize) == (resCBC.Objective < resGo.Objective) {
 		better, worse = resCBC, resGo
 	}
-	return !isExactRatMIPFeasible(p, better.Values) && isExactRatMIPFeasible(p, worse.Values)
+	if isExactRatMIPFeasible(p, better.Values) {
+		return false
+	}
+	certRes, certErr := gb.SolveCompiled(t.Context(), p, gb.WithPureGo(), gb.WithCertified(true), gb.WithTimeLimit(2*time.Second))
+	return certErr == nil && certRes.Status == gb.StatusOptimal && math.Abs(certRes.Objective-worse.Objective) <= tol
+}
+
+func TestOptimumGapIsToleranceArtifactDoesNotMaskNonDyadicSuboptimality(t *testing.T) {
+	t.Parallel()
+	m := gb.NewModel("nondyadic_opt_mask", gb.Minimize)
+	x0 := m.AddContVar("x0", 0, 1)
+	x1 := m.AddContVar("x1", 0, math.Inf(1))
+	m.SetObjective(gb.NewExpr(x1.T(1000)))
+	m.AddConstraint("eq", gb.NewExpr(x0.T(49), x1.T(1)).Eq(1))
+	p := m.Compile()
+	better := gb.Result{Status: gb.StatusOptimal, Objective: 0, Values: []float64{1.0 / 49.0, 0}}
+	worse := gb.Result{Status: gb.StatusOptimal, Objective: 1000, Values: []float64{0, 1}}
+	if optimumGapIsToleranceArtifact(t, p, better, worse, 1e-2) {
+		t.Fatal("optimumGapIsToleranceArtifact masked a genuine 0 vs 1000 suboptimality on a non-dyadic equality")
+	}
 }

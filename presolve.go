@@ -3605,9 +3605,9 @@ type lpSingletonAction struct {
 	isUpper bool
 }
 
-// LPPresolveResult holds a dual-exact reduced LP problem and the postsolve mapping
+// lpPresolveResult holds a dual-exact reduced LP problem and the postsolve mapping
 // needed to recover primal, dual, and reduced-cost KKT vectors on the original LP.
-type LPPresolveResult struct {
+type lpPresolveResult struct {
 	Reduced         *CompiledProblem
 	Infeasible      bool
 	TimedOut        bool
@@ -3620,28 +3620,28 @@ type LPPresolveResult struct {
 
 // presolveLPWithDeadline performs dual-exact LP presolve (fixed-variable substitution,
 // singleton bound absorption, redundant/empty row dropping, and dual-dominated column fixing).
-func presolveLPWithDeadline(orig *CompiledProblem, maxPasses int, deadline time.Time, done <-chan struct{}) LPPresolveResult {
+func presolveLPWithDeadline(orig *CompiledProblem, maxPasses int, deadline time.Time, done <-chan struct{}) lpPresolveResult {
 	return presolveLPWithObserver(orig, maxPasses, deadline, done, nil)
 }
 
-func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Time, done <-chan struct{}, obs *presolveObserver) LPPresolveResult {
+func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.Time, done <-chan struct{}, obs *presolveObserver) lpPresolveResult {
 	if maxPasses <= 0 {
 		maxPasses = defaultPresolveMaxPass
 	}
 	if stopRequested(deadline, done) {
-		return LPPresolveResult{Reduced: orig, TimedOut: true}
+		return lpPresolveResult{Reduced: orig, TimedOut: true}
 	}
 	n := orig.numVars
 	m := orig.numConstraints
 	if n == 0 || m == 0 {
-		return LPPresolveResult{Reduced: orig}
+		return lpPresolveResult{Reduced: orig}
 	}
 
 	lb := slices.Clone(orig.varLB)
 	ub := slices.Clone(orig.varUB)
 	for j := range n {
 		if lb[j] > ub[j] {
-			return LPPresolveResult{Infeasible: true}
+			return lpPresolveResult{Infeasible: true}
 		}
 	}
 
@@ -3707,7 +3707,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 
 	for range maxPasses {
 		if stopRequested(deadline, done) {
-			return LPPresolveResult{Reduced: orig, TimedOut: true}
+			return lpPresolveResult{Reduced: orig, TimedOut: true}
 		}
 		progress := false
 
@@ -3812,7 +3812,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 			}
 			if len(r.cols) == 0 {
 				if emptyRowInfeasible(r.sense, r.rhs, rowMaxA[i], rowFixedL1[i]) {
-					return LPPresolveResult{Infeasible: true}
+					return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 				}
 				r.active = false
 				removedRows++
@@ -3839,11 +3839,11 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 						}
 						if sense == Equal {
 							if imp < lb[col]-colFeasTol || imp > ub[col]+colFeasTol {
-								return LPPresolveResult{Infeasible: true}
+								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 							}
 							clamped := min(max(imp, lb[col]), ub[col])
 							if res := exactSingletonRes(a, clamped, r.rhs); math.IsNaN(res) || math.Abs(res) > sngRowTol {
-								return LPPresolveResult{Infeasible: true}
+								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 							}
 							if imp >= lb[col] && imp <= ub[col] {
 								if lb[col] < clamped-presolveBoundChangeTol || ub[col] > clamped+presolveBoundChangeTol {
@@ -3868,7 +3868,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 							}
 						} else if isUpper {
 							if imp < lb[col]-colFeasTol {
-								return LPPresolveResult{Infeasible: true}
+								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 							}
 							if imp < lb[col] {
 								res := exactSingletonRes(a, lb[col], r.rhs)
@@ -3877,7 +3877,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 									viol = -res
 								}
 								if math.IsNaN(viol) || viol > sngRowTol {
-									return LPPresolveResult{Infeasible: true}
+									return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 								}
 							} else if imp < ub[col]-presolveBoundChangeTol {
 								ub[col] = imp
@@ -3910,7 +3910,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 							}
 						} else if isLower {
 							if imp > ub[col]+colFeasTol {
-								return LPPresolveResult{Infeasible: true}
+								return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 							}
 							if imp > ub[col] {
 								res := exactSingletonRes(a, ub[col], r.rhs)
@@ -3919,7 +3919,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 									viol = -res
 								}
 								if math.IsNaN(viol) || viol > sngRowTol {
-									return LPPresolveResult{Infeasible: true}
+									return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 								}
 							} else if imp > lb[col]+presolveBoundChangeTol {
 								lb[col] = imp
@@ -3965,7 +3965,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 					infeasTol := s.infeasTol(rowActScale)
 					redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
 					if s.minInfCount == 0 && s.slackHi < -infeasTol {
-						return LPPresolveResult{Infeasible: true}
+						return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 					}
 					if s.maxInfCount == 0 && s.deficitLo > redundTol {
 						r.active = false
@@ -3983,7 +3983,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 					infeasTol := s.infeasTol(rowActScale)
 					redundTol := max(lpRedundMargin, max(presolveFeasTol, presolveRelScaleTol*max(1.0, rowActScale)))
 					if s.maxInfCount == 0 && s.deficitLo > infeasTol {
-						return LPPresolveResult{Infeasible: true}
+						return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 					}
 					if s.minInfCount == 0 && s.slackHi < -redundTol {
 						r.active = false
@@ -4101,7 +4101,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 	}
 
 	if tightened == 0 && removedRows == 0 && fixedSubst == 0 {
-		return LPPresolveResult{Reduced: orig}
+		return lpPresolveResult{Reduced: orig}
 	}
 
 	for i := range rows {
@@ -4118,7 +4118,7 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 		}
 		if kept == 0 {
 			if emptyRowInfeasible(r.sense, r.rhs, rowMaxA[i], rowFixedL1[i]) {
-				return LPPresolveResult{Infeasible: true}
+				return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 			}
 			if obs != nil && obs.onLPStep != nil {
 				obs.onLPStep(lpPresolveEvent{kind: lpStepDropRedundantRow, row: i})
@@ -4148,10 +4148,10 @@ func presolveLPWithObserver(orig *CompiledProblem, maxPasses int, deadline time.
 
 	red, origRowIdx, droppedEmpty, infeas := buildCompiledDirectWithRowMap(orig, rows, lb, ub, rowMaxA, rowFixedL1, true)
 	if infeas {
-		return LPPresolveResult{Infeasible: true}
+		return lpPresolveResult{Infeasible: true, FixedSubst: fixedSubst}
 	}
 	removedRows += droppedEmpty
-	return LPPresolveResult{
+	return lpPresolveResult{
 		Reduced:         red,
 		OrigRowIdx:      origRowIdx,
 		Singletons:      singletons,
@@ -4213,7 +4213,7 @@ func evalOrigRowSlack(orig *CompiledProblem, row int, x []float64) (slack, rowL1
 
 // postsolveLP reconstructs original-model Duals and ReducedCosts from a solved reduced LP,
 // unwinds absorbed singleton bounds in reverse order, and verifies primal/dual KKT conditions.
-func postsolveLP(orig *CompiledProblem, pre *LPPresolveResult, res *Result) bool {
+func postsolveLP(orig *CompiledProblem, pre *lpPresolveResult, res *Result) bool {
 	if orig == nil || pre == nil || res == nil || len(res.Values) != orig.numVars || len(res.Duals) != len(pre.OrigRowIdx) {
 		return false
 	}

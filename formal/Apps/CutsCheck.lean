@@ -97,8 +97,6 @@ private def handleRowLegalMu (v : JsonVal) : Except String String := do
         throw s!"illegal multiplier mu={mu} for sense={repr sense}"
       pure "VERIFIED"
 
-private def maxVerifierDim : Nat := 10_000_000
-
 private def checkDimBounds (v : JsonVal) : Except String Unit := do
   for key in ["numVars", "numRows"] do
     if let some fv := optNonNullField? v key then

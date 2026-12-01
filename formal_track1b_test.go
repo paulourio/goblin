@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -209,23 +210,72 @@ func TestFormalTrack1B_MADCheck(t *testing.T) {
 		for i := range items {
 			items[i] = []float64{float64(i + 1), float64((i * 3) % 7)}
 		}
-		prob := mad.Problem{
+		prob1G := mad.Problem{
 			Groups:    1,
 			Baselines: [][]float64{{0, 0}},
 			Items:     items,
 		}
-		res, err := mad.Solve(t.Context(), prob, mad.WithCertified(true))
+		res1G, err := mad.Solve(t.Context(), prob1G, mad.WithCertified(true))
 		if err != nil {
-			t.Fatalf("mad.Solve(I=15) failed: %v", err)
+			t.Fatalf("mad.Solve(G=1, I=15) failed: %v", err)
 		}
-		verifyFormalMADResult(t, "I15_eval", prob, res, "eval")
+		verifyFormalMADResult(t, "I15_1g_eval", prob1G, res1G, "eval")
+		verifyFormalMADResult(t, "I15_1g_optimal", prob1G, res1G, "optimal")
 
-		rawOpt, _, err := encodeFormalMADCheckJSON(prob, res, "optimal")
+		prob2G := mad.Problem{
+			Groups:    2,
+			Baselines: [][]float64{{0, 0}, {1, 1}},
+			Items:     items,
+		}
+		res2G, err := mad.Solve(t.Context(), prob2G, mad.WithStrategy(mad.StrategyDP))
+		if err != nil {
+			t.Fatalf("mad.Solve(G=2, I=15) failed: %v", err)
+		}
+		verifyFormalMADResult(t, "I15_2g_eval", prob2G, res2G, "eval")
+
+		rawOpt, _, err := encodeFormalMADCheckJSON(prob2G, res2G, "optimal")
 		if err != nil {
 			t.Fatalf("encode optimal: %v", err)
 		}
 		if _, err := checkFormalMADJSONL(t, rawOpt); err == nil {
-			t.Fatal("expected optimal mode to fail closed when numItems=15 > maxDPItems=14")
+			t.Fatal("expected optimal mode to fail closed when numGroups=2 and numItems=15 > maxDPItems=14")
+		}
+	})
+
+	t.Run("RawBitsEncodingObjectiveAndBestBound", func(t *testing.T) {
+		t.Parallel()
+		bitsStr := func(v float64) string {
+			return strconv.FormatUint(math.Float64bits(v), 10)
+		}
+		// 1 group, 2 periods, 1 item: series is [0+2, 2+4] = [2, 6]; level 4 gives |2-4| + |6-4| = 4.
+		posBits := fmt.Sprintf(
+			`{"mode":"optimal","encoding":"bits","groups":1,"periods":2,"baselines":[[%s,%s]],"items":[[%s,%s]],"assignment":[0],"levels":[%s],"steps":[0],"objective":%s,"bestBound":%s}`,
+			bitsStr(0), bitsStr(2), bitsStr(2), bitsStr(4), bitsStr(4), bitsStr(4), bitsStr(4),
+		)
+		gotObj, err := checkFormalMADJSONL(t, []byte(posBits))
+		if err != nil {
+			t.Fatalf("bits encoding payload with raw uint64 objective/bestBound rejected: %v", err)
+		}
+		if gotObj.Cmp(big.NewRat(4, 1)) != 0 {
+			t.Fatalf("bits encoding objective=%s, want 4", gotObj.RatString())
+		}
+
+		// Raw UInt64 NaN/Inf bits in objective or bestBound must fail closed.
+		nanBits := bitsStr(math.NaN())
+		infBits := bitsStr(math.Inf(1))
+		badObj := fmt.Sprintf(
+			`{"mode":"eval","encoding":"bits","groups":1,"periods":2,"baselines":[[%s,%s]],"items":[[%s,%s]],"assignment":[0],"levels":[%s],"steps":[0],"objective":%s,"bestBound":%s}`,
+			bitsStr(0), bitsStr(2), bitsStr(2), bitsStr(4), bitsStr(4), nanBits, bitsStr(4),
+		)
+		if _, err := checkFormalMADJSONL(t, []byte(badObj)); err == nil {
+			t.Fatal("mad-check unexpectedly accepted NaN bits in objective")
+		}
+		badBound := fmt.Sprintf(
+			`{"mode":"eval","encoding":"bits","groups":1,"periods":2,"baselines":[[%s,%s]],"items":[[%s,%s]],"assignment":[0],"levels":[%s],"steps":[0],"objective":%s,"bestBound":%s}`,
+			bitsStr(0), bitsStr(2), bitsStr(2), bitsStr(4), bitsStr(4), bitsStr(4), infBits,
+		)
+		if _, err := checkFormalMADJSONL(t, []byte(badBound)); err == nil {
+			t.Fatal("mad-check unexpectedly accepted +Inf bits in bestBound")
 		}
 	})
 

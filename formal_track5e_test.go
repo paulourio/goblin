@@ -36,7 +36,8 @@ func runTrack5ELeanStdin(tb testing.TB, formalDir, lakePath, pathEnv, script str
 	tb.Helper()
 	var cmd *exec.Cmd
 	if flockPath, err := exec.LookPath("flock"); err == nil {
-		cmd = exec.CommandContext(tb.Context(), flockPath, "-s", "/tmp/goblin-formal-lake.lock", lakePath, "env", "lean", "--stdin")
+		lockPath := filepath.Join(os.TempDir(), "goblin-formal-lake.lock")
+		cmd = exec.CommandContext(tb.Context(), flockPath, "-s", lockPath, lakePath, "env", "lean", "--stdin")
 	} else {
 		cmd = exec.CommandContext(tb.Context(), lakePath, "env", "lean", "--stdin")
 	}
@@ -63,9 +64,10 @@ func ensureTrack5EBuilt(tb testing.TB, formalDir, lakePath, pathEnv string) {
 	var code int
 	var out string
 	if flockPath, err := exec.LookPath("flock"); err == nil {
+		lockPath := filepath.Join(os.TempDir(), "goblin-formal-lake.lock")
 		code, out = runTrack5ECmd(
 			tb, formalDir, []string{pathEnv},
-			flockPath, "/tmp/goblin-formal-lake.lock", lakePath, "build", "GoblinFormal.Track5E",
+			flockPath, lockPath, lakePath, "build", "GoblinFormal.Track5E",
 		)
 	} else {
 		code, out = runTrack5ECmd(

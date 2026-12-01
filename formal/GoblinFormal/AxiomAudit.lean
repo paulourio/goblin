@@ -1118,15 +1118,18 @@ local elab "#verify_all_goblin_axioms" : command => do
 #verify_all_goblin_axioms
 
 open Lean Elab Command in
+/-- All 9 `Apps.*` CLI modules audited by `auditAllAppsModules` and `verify_formal.sh`. -/
+def GoblinFormal.AxiomAudit.appMods : List Name := [
+  `Apps.Common, `Apps.BinCheck, `Apps.CutsCheck, `Apps.LpCheck,
+  `Apps.LsapCheck, `Apps.MadCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
+]
+
+open Lean Elab Command in
 /-- Audits all 9 `Apps.*` CLI modules individually via `Lean.importModules` (avoiding `_root_.main`
 collisions across the 8 executable roots) and verifies zero custom/forbidden axioms. -/
 def GoblinFormal.AxiomAudit.auditAllAppsModules : CommandElabM Unit := do
   let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
-  let appMods : List Name := [
-    `Apps.Common, `Apps.BinCheck, `Apps.CutsCheck, `Apps.LpCheck,
-    `Apps.LsapCheck, `Apps.MadCheck, `Apps.RulesCheck, `Apps.SimdCfgCheck, `Apps.ViprCheck
-  ]
-  for modName in appMods do
+  for modName in GoblinFormal.AxiomAudit.appMods do
     let mEnv ← importModules #[{ module := modName }] {}
     let (declCount, axDecls, badDecls) ← liftCoreM <| withEnv mEnv do
       let mut axDecls : List Name := []

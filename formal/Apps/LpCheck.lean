@@ -134,8 +134,8 @@ private def parseLPInstance (root : JsonVal) : Except String LPInstance := do
   checkMinimizationSense root
   let numVars ← root.getNat "numVars"
   let numRows ← root.getNat "numRows"
-  if numVars > Track3B.maxVerifierDim || numRows > Track3B.maxVerifierDim then
-    throw s!"LP dimensions (numVars={numVars}, numRows={numRows}) exceed maxVerifierDim ({Track3B.maxVerifierDim})"
+  if numVars > maxVerifierDim || numRows > maxVerifierDim then
+    throw s!"LP dimensions (numVars={numVars}, numRows={numRows}) exceed maxVerifierDim ({maxVerifierDim})"
   let objConst ← match optNonNullField? root "objConst" with
     | none => pure (0 : Rat)
     | some v => asRatOrBits v

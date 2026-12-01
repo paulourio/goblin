@@ -73,12 +73,10 @@ func decomposeFloat64(v float64) (neg bool, mant uint64, exp int, isZero bool) {
 	b := math.Float64bits(v)
 	neg = (b >> 63) != 0
 	expBits := int((b >> 52) & 0x7ff)
-	frac := b & ((uint64(1) << 52) - 1)
-	if expBits == 0 {
-		mant = frac
-		exp = -1074
-	} else {
-		mant = (uint64(1) << 52) | frac
+	mant = b & ((uint64(1) << 52) - 1)
+	exp = -1074
+	if expBits != 0 {
+		mant |= uint64(1) << 52
 		exp = expBits - 1075
 	}
 	tz := bits.TrailingZeros64(mant)
@@ -156,7 +154,9 @@ func buildDyadicSpecBudget(
 			eM = eB
 		}
 		eMin = eM + min(0, eWr)
-		nMax := max(float64(nMin), math.Ceil(uMaxF/prob.Step))
+		// Size series limbs for at least n = 1 even when AllowZeroStep is true and uMaxF/Step
+		// underflows to 0, because exact rounded evaluation probes candidate step n = 1.
+		nMax := max(1.0, float64(nMin), math.Ceil(uMaxF/prob.Step))
 		peakLevel = max(peakLevel, prob.Step*nMax)
 	}
 
@@ -322,6 +322,9 @@ func limbsSetProdU64Scaled(dst []uint64, factor, n uint64, shift int) {
 	}
 	hi, lo := bits.Mul64(factor, n)
 	wIdx := shift / 64
+	if wIdx < 0 || wIdx >= len(dst) {
+		return
+	}
 	bOff := uint(shift % 64)
 	dst[wIdx] = lo << bOff
 	if bOff == 0 {
@@ -2162,7 +2165,7 @@ func referenceOptimumDyadic(
 		desigMask |= 1 << uint(it)
 	}
 	allowed := func(s int) bool {
-		return prob.DesignatedItems == nil || bits.OnesCount(uint(s&desigMask)) == 1
+		return len(prob.DesignatedItems) == 0 || bits.OnesCount(uint(s&desigMask)) == 1
 	}
 
 	// Each item's contribution on the series grid, and its negation, per period.

@@ -84,6 +84,8 @@ type Options struct {
 	// DisableSIMD forces the scalar reduced-cost kernels even when built with `GOEXPERIMENT=simd`.
 	DisableSIMD bool
 	// Certified enables fail-closed exact rational verification on the original cost matrix.
+	// Callers must pass WithCertified(true) rather than setting this field in a struct literal
+	// so the checker hook attaches without defeating linker dead-code elimination.
 	Certified bool
 }
 

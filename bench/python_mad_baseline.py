@@ -11,11 +11,8 @@ execution across all 131 trials with full git, binary, and CPU affinity provenan
 from __future__ import annotations
 
 import argparse
-import hashlib
-import importlib.metadata
 import json
 import os
-import shutil
 import statistics
 import subprocess
 import sys
@@ -27,108 +24,19 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 from _bench_common import (
-    CBC_DIST_DIR,
     GOBLIN_ROOT,
     bootstrap_venv,
     cpu_affinity,
-    prepend_cbc_lib_dir,
+    detect_cbc_version,
+    detect_pulp_version,
+    file_sha256_short,
+    make_cbc_solver,
     repo_provenance,
 )
 
 bootstrap_venv(include_pulp=True)
 
 import pulp
-
-
-def _detect_pulp_version() -> str:
-    ver = getattr(pulp, "__version__", None)
-    if ver:
-        return str(ver)
-    try:
-        return importlib.metadata.version("PuLP")
-    except importlib.metadata.PackageNotFoundError:
-        return "unknown"
-
-
-def _file_sha256_short(path: str) -> str:
-    if not path or not os.path.isfile(path):
-        return "unknown"
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        while chunk := fh.read(65536):
-            h.update(chunk)
-    return h.hexdigest()[:16]
-
-
-def _detect_cbc_version(cbc_path: str) -> str:
-    if not cbc_path or not os.path.isfile(cbc_path):
-        return "unknown"
-    cbc_lib_dir = os.path.join(CBC_DIST_DIR, "lib")
-    env = dict(os.environ)
-    if os.path.isdir(cbc_lib_dir):
-        ld = env.get("LD_LIBRARY_PATH", "")
-        env["LD_LIBRARY_PATH"] = f"{cbc_lib_dir}:{ld}" if ld else cbc_lib_dir
-    try:
-        out = subprocess.check_output(
-            [cbc_path, "-quit"], text=True, stderr=subprocess.STDOUT, env=env, timeout=5
-        )
-        lines = [line.strip() for line in out.splitlines() if line.strip()]
-        for s in lines:
-            if s.startswith("Version:"):
-                return s.split("Version:", 1)[1].strip()
-        for s in lines:
-            if "CBC" in s or "Coin" in s:
-                return s.split(" \u2014", 1)[0].strip()
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"[python_mad_baseline] CBC version probe failed: {exc}", file=sys.stderr)
-    return "unknown"
-
-
-def _make_cbc_solver(time_limit_s: float) -> tuple[Any, str]:
-    prepend_cbc_lib_dir()
-    mip_opts = ["ratioGap=1e-6", "allowableGap=1e-6"]
-    candidates = [
-        os.environ.get("CBC_BIN", ""),
-        os.path.join(CBC_DIST_DIR, "bin", "cbc"),
-        shutil.which("cbc") or "",
-    ]
-    for cand in candidates:
-        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
-            return (
-                pulp.COIN_CMD(
-                    path=cand,
-                    msg=False,
-                    mip=True,
-                    threads=1,
-                    timeLimit=time_limit_s,
-                    timeMode="elapsed",
-                    options=mip_opts,
-                ),
-                cand,
-            )
-
-    pulp_cbc = getattr(pulp, "PULP_CBC_CMD", None)
-    if pulp_cbc is not None:
-        solver = pulp_cbc(
-            msg=False,
-            mip=True,
-            threads=1,
-            timeLimit=time_limit_s,
-            timeMode="elapsed",
-            options=mip_opts,
-        )
-        if solver.available():
-            return solver, getattr(solver, "path", "") or ""
-
-    solver = pulp.COIN_CMD(
-        msg=False,
-        mip=True,
-        threads=1,
-        timeLimit=time_limit_s,
-        timeMode="elapsed",
-        options=mip_opts,
-    )
-    return solver, getattr(solver, "path", "") or ""
 
 
 def _extract_mad_solve_result(
@@ -351,8 +259,12 @@ def main() -> None:
     args = parser.parse_args()
 
     prov = repo_provenance()
-    solver, cbc_path = _make_cbc_solver(args.time_limit_ms / 1000.0)
-    cbc_version = _detect_cbc_version(cbc_path)
+    solver, cbc_path = make_cbc_solver(
+        log_tag="python_mad_baseline",
+        mip=True,
+        time_limit_s=args.time_limit_ms / 1000.0,
+    )
+    cbc_version = detect_cbc_version(cbc_path, log_tag="python_mad_baseline")
     if args.require_cbc_version and not cbc_version.startswith(
         args.require_cbc_version
     ):
@@ -362,10 +274,10 @@ def main() -> None:
         )
 
     meta: dict[str, Any] = {
-        "pulp_version": _detect_pulp_version(),
+        "pulp_version": detect_pulp_version(),
         "cbc_path": os.path.basename(cbc_path),
         "cbc_version": cbc_version,
-        "cbc_sha256": _file_sha256_short(cbc_path),
+        "cbc_sha256": file_sha256_short(cbc_path),
         "cpu_affinity": cpu_affinity(),
         "git_commit": prov.get("git_commit", ""),
         "git_dirty": bool(prov.get("git_dirty", True)),
