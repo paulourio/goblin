@@ -4,7 +4,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 
 ## P1: Before the Next Merge
@@ -18,13 +17,6 @@ No entries are open.
 ## P3: Cleanups
 
 Every code change in this section touches sources that the telemetry fingerprint covers, so each one needs a full telemetry refresh in its own commit, and the changes on hot paths also need the appendix procedure. Batch these changes so that they share refreshes.
-
-### R13. Public-Instance Timing
-
-Every speed claim in `docs/benchmarks.md` comes from synthetic families of at most 4,036 variables. Each instance is timed once per harness, the harnesses run one after another, and no timing table in the guide uses the public Netlib and MIPLIB models under `testdata/public`.
-
-- **Next step**: add a public-instance suite to `cmd/goblin-bench` that repeats each instance and interleaves goblin and CBC trials on one pinned core, and generate its table into `docs/benchmarks.md` from the telemetry.
-- **Done when**: the benchmark guide reports public-instance timings with per-instance spread.
 
 ### R15. Proved Checkers on Request
 

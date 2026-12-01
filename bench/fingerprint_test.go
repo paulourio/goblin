@@ -45,7 +45,7 @@ func TestSourceFingerprintScope(t *testing.T) {
 	}
 	base := fp()
 
-	for _, rel := range []string{"solver_test.go", "internal/mad/mad_test.go", "internal/mad/certified_test.go", "bench/docgen.go", "bench/difftest_cbc.py", "cmd/other/main.go", "testdata/public/afiro.json"} {
+	for _, rel := range []string{"solver_test.go", "internal/mad/mad_test.go", "internal/mad/certified_test.go", "bench/docgen.go", "bench/difftest_cbc.py", "cmd/other/main.go"} {
 		write(rel, "package x // edited\n")
 		if got := fp(); got != base {
 			t.Fatalf("editing %s changed the fingerprint", rel)
@@ -64,6 +64,8 @@ func TestSourceFingerprintScope(t *testing.T) {
 		"testdata/corpus/t1.json",
 		"testdata/assign_corpus/manifest.json",
 		"testdata/mad_corpus/manifest.json",
+		"testdata/public/manifest.json",
+		"testdata/public/afiro.json",
 		"cmd/goblin-bench/main.go",
 		"go.mod",
 	} {

@@ -16,16 +16,16 @@
     "vipr_bytes": 0,
     "cert_syms": 17,
     "cert_bytes": 21698,
-    "git_commit": "a37c283a6dcdf33406fafbabc637581eeb86eadc",
+    "git_commit": "51b27246f40d45e33ed0dfd9d15645fe7688c882",
     "git_dirty": true,
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
     "goarch": "amd64",
     "goamd64": "v1",
-    "source_fingerprint": "3661bac456019d78",
+    "source_fingerprint": "a236852f3ae6e83e",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T15:04:48Z"
+    "measured_at": "2026-12-01T15:48:12Z"
   },
   "assign_default": {
     "id": "assign_default",
@@ -44,16 +44,16 @@
     "vipr_bytes": 0,
     "cert_syms": 0,
     "cert_bytes": 0,
-    "git_commit": "a37c283a6dcdf33406fafbabc637581eeb86eadc",
+    "git_commit": "51b27246f40d45e33ed0dfd9d15645fe7688c882",
     "git_dirty": true,
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
     "goarch": "amd64",
     "goamd64": "v1",
-    "source_fingerprint": "3661bac456019d78",
+    "source_fingerprint": "a236852f3ae6e83e",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T15:04:48Z"
+    "measured_at": "2026-12-01T15:48:12Z"
   },
   "goblin_certified_vipr": {
     "id": "goblin_certified_vipr",
@@ -72,16 +72,16 @@
     "vipr_bytes": 356230,
     "cert_syms": 21,
     "cert_bytes": 82854,
-    "git_commit": "a37c283a6dcdf33406fafbabc637581eeb86eadc",
+    "git_commit": "51b27246f40d45e33ed0dfd9d15645fe7688c882",
     "git_dirty": true,
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
     "goarch": "amd64",
     "goamd64": "v1",
-    "source_fingerprint": "3661bac456019d78",
+    "source_fingerprint": "a236852f3ae6e83e",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T15:04:48Z"
+    "measured_at": "2026-12-01T15:48:12Z"
   },
   "goblin_default": {
     "id": "goblin_default",
@@ -100,15 +100,15 @@
     "vipr_bytes": 0,
     "cert_syms": 0,
     "cert_bytes": 0,
-    "git_commit": "a37c283a6dcdf33406fafbabc637581eeb86eadc",
+    "git_commit": "51b27246f40d45e33ed0dfd9d15645fe7688c882",
     "git_dirty": true,
     "default_go_version": "go1.27.3-X:nodwarf5",
     "simd_go_version": "go1.27.3-X:simd",
     "goos": "linux",
     "goarch": "amd64",
     "goamd64": "v1",
-    "source_fingerprint": "3661bac456019d78",
+    "source_fingerprint": "a236852f3ae6e83e",
     "uname_release": "6.18.64-gentoo-r1-x86_64",
-    "measured_at": "2026-12-01T15:04:48Z"
+    "measured_at": "2026-12-01T15:48:12Z"
   }
 }

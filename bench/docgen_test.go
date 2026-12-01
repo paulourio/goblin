@@ -1055,3 +1055,112 @@ func TestCheckMADParityAndCorpusValidationNegativeControls(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicBenchStatsParityAndRendering(t *testing.T) {
+	t.Parallel()
+	med, iqr, minV, maxV, mean, sd := SpreadStatsMS([]float64{10, 2, 4, 8, 6})
+	if med != 6 || iqr != 4 || minV != 2 || maxV != 10 || mean != 6 || math.Abs(sd-math.Sqrt(10)) > 1e-12 {
+		t.Fatalf("SpreadStatsMS = (%g, %g, %g, %g, %g, %g)", med, iqr, minV, maxV, mean, sd)
+	}
+
+	specs, err := LoadPublicManifest("../testdata/public")
+	if err != nil {
+		t.Fatalf("LoadPublicManifest: %v", err)
+	}
+	if len(specs) != 21 {
+		t.Fatalf("LoadPublicManifest count = %d, want 21", len(specs))
+	}
+
+	valid := PublicBenchResult{
+		ID:                 "netlib_afiro",
+		Collection:         "netlib",
+		UpstreamName:       "afiro",
+		IsMIP:              false,
+		Sense:              "Minimize",
+		NumVars:            32,
+		NumConstraints:     27,
+		ReferenceObjective: -464.753142857,
+		Trials:             5,
+		TimeLimitMS:        5000,
+		PairedABBA:         true,
+		GoStatus:           "Optimal",
+		GoObjective:        -464.753142857,
+		GoBestBound:        -464.753142857,
+		GoMedianMS:         0.20,
+		GoIQRMS:            0.04,
+		GoMinMS:            0.18,
+		GoMaxMS:            0.25,
+		GoTrialsMS:         []float64{0.18, 0.19, 0.20, 0.23, 0.25},
+		CBCStatus:          "Optimal",
+		CBCObjective:       -464.753142857,
+		CBCBestBound:       -464.753142857,
+		CBCMedianMS:        0.80,
+		CBCIQRMS:           0.10,
+		CBCMinMS:           0.75,
+		CBCMaxMS:           0.90,
+		CBCTrialsMS:        []float64{0.75, 0.78, 0.80, 0.88, 0.90},
+		ParityOK:           true,
+	}
+	if errs := CheckPublicParity(valid); len(errs) != 0 {
+		t.Fatalf("CheckPublicParity(valid) = %v, want empty", errs)
+	}
+
+	badObj := valid
+	badObj.GoObjective = -400.0
+	if errs := CheckPublicParity(badObj); len(errs) == 0 || !strings.Contains(errs[0], "objective=") {
+		t.Fatalf("CheckPublicParity(badObj) = %v, want objective mismatch", errs)
+	}
+
+	badBound := valid
+	badBound.GoStatus = "TimeLimit"
+	badBound.GoBestBound = -450.0 // > ref (-464.75) for Minimize -> invalid lower bound
+	if errs := CheckPublicParity(badBound); len(errs) == 0 || !strings.Contains(errs[0], "invalid lower bound") {
+		t.Fatalf("CheckPublicParity(badBound) = %v, want invalid lower bound", errs)
+	}
+
+	badUnpaired := valid
+	badUnpaired.PairedABBA = false
+	if errs := CheckPublicParity(badUnpaired); len(errs) == 0 || !strings.Contains(errs[0], "paired_ab_ba") {
+		t.Fatalf("CheckPublicParity(badUnpaired) = %v, want paired_ab_ba error", errs)
+	}
+
+	// Render PUBLIC_SUMMARY_TABLE and PUBLIC_TIMING_TABLE on a synthetic bundle covering manifest IDs.
+	pubMap := make(map[string]PublicBenchResult, len(specs))
+	for _, sp := range specs {
+		r := valid
+		r.ID = sp.ID
+		r.Collection = sp.Collection
+		r.UpstreamName = sp.UpstreamName
+		r.IsMIP = sp.IsMIP
+		r.NumVars = sp.NumVars
+		r.NumConstraints = sp.NumConstraints
+		r.ReferenceObjective = sp.ReferenceObjective
+		r.GoObjective = sp.ReferenceObjective
+		r.GoBestBound = sp.ReferenceObjective
+		r.CBCObjective = sp.ReferenceObjective
+		r.CBCBestBound = sp.ReferenceObjective
+		if sp.ID == "coinor_capplan1" {
+			r.GoStatus = "TimeLimit"
+			r.GoBestBound = sp.ReferenceObjective - 10.0
+			r.GoNodes = 42
+		}
+		pubMap[sp.ID] = r
+	}
+	tb := &TelemetryBundle{Public: pubMap}
+	var sumBuf, tblBuf bytes.Buffer
+	if err := renderPublicSummaryTable(&sumBuf, specs, tb); err != nil {
+		t.Fatalf("renderPublicSummaryTable: %v", err)
+	}
+	if !strings.Contains(sumBuf.String(), "All 20 optimal public instances") ||
+		!strings.Contains(sumBuf.String(), "| 6/6 |") ||
+		!strings.Contains(sumBuf.String(), "| 14/14 |") ||
+		!strings.Contains(sumBuf.String(), "n/a (Go `TimeLimit`)") {
+		t.Fatalf("unexpected PUBLIC_SUMMARY_TABLE output:\n%s", sumBuf.String())
+	}
+	if err := renderPublicTimingTable(&tblBuf, specs, tb); err != nil {
+		t.Fatalf("renderPublicTimingTable: %v", err)
+	}
+	if !strings.Contains(tblBuf.String(), "`netlib_afiro`") || !strings.Contains(tblBuf.String(), "`coinor_capplan1`") {
+		t.Fatalf("unexpected PUBLIC_TIMING_TABLE output:\n%s", tblBuf.String())
+	}
+}

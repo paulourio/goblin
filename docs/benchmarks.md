@@ -1,6 +1,6 @@
 # Benchmark Methodology and Corpus Results
 
-The benchmark protocol below evaluates pure-Go `goblin` (`BackendGo`, zero `cgo` by default), Python `PuLP` driving the `COIN-OR CBC` (`c1c171ec`) command-line binary, and `goblin (CBC)` (`BackendCBC`, built with `-tags cbc`), which calls the same `c1c171ec` CBC/CLP stack in-process through `cgo`. Every timing and binary-size measurement in this document comes from a generated block rendered by [`bench/docgen.go`](../bench/docgen.go) from the JSON telemetry in `bench/results/`; the prose contains no hardcoded timings. The test [`doc_sync_test.go`](../doc_sync_test.go) fails `go test ./...` when a block drifts from the telemetry, when a parity check fails, or when any of the ten telemetry files lacks uniform git, source-fingerprint, and host-kernel provenance.
+The benchmark protocol below evaluates pure-Go `goblin` (`BackendGo`, zero `cgo` by default), Python `PuLP` driving the `COIN-OR CBC` (`c1c171ec`) command-line binary, and `goblin (CBC)` (`BackendCBC`, built with `-tags cbc`), which calls the same `c1c171ec` CBC/CLP stack in-process through `cgo`. Every timing and binary-size measurement in this document comes from a generated block rendered by [`bench/docgen.go`](../bench/docgen.go) from the JSON telemetry in `bench/results/`; the prose contains no hardcoded timings. The test [`doc_sync_test.go`](../doc_sync_test.go) fails `go test ./...` when a block drifts from the telemetry, when a parity check fails, or when any of the eleven telemetry files lacks uniform git, source-fingerprint, and host-kernel provenance.
 
 ---
 
@@ -17,16 +17,16 @@ go run ./cmd/goblin-bench -check-docs
 - **Experimental build**: `GOEXPERIMENT=simd`, compared to the default build only in section 5.
 
 <!-- BEGIN GENERATED:PROVENANCE -->
-- **Unified telemetry source**: fingerprint `3661bac456019d78` (working tree on top of commit `a37c283a6dcdf33406fafbabc637581eeb86eadc`), Go toolchains default `go1.27.3-X:nodwarf5` and SIMD `go1.27.3-X:simd`, Linux kernel `6.18.64-gentoo-r1-x86_64`; the documentation gate rejects any telemetry file whose commit, fingerprint, toolchain SIMD mode, or kernel differs.
-- **CPU affinity**: goblin `10`; Python + CBC `10`; Python + SciPy `10`.
+- **Unified telemetry source**: fingerprint `a236852f3ae6e83e` (working tree on top of commit `51b27246f40d45e33ed0dfd9d15645fe7688c882`), Go toolchains default `go1.27.3-X:nodwarf5` and SIMD `go1.27.3-X:simd`, Linux kernel `6.18.64-gentoo-r1-x86_64`; the documentation gate rejects any telemetry file whose commit, fingerprint, toolchain SIMD mode, or kernel differs.
+- **CPU affinity**: goblin `8`; Python + CBC `8`; Python + SciPy `8`.
 - **Python MILP reference**: PuLP `4.2.0`, `CBC devel (git:c1c171ec)` (`cbc`, SHA-256 `0be2af228dd0056d`, `ratioGap=1e-6`, `allowableGap=1e-6`).
 - **Python LSAP reference**: SciPy `1.18.1` (`scipy.optimize.linear_sum_assignment`, C++ `rectangular_lsap`), NumPy `2.5.4`.
-- **CBC subprocess spawn floor**: 6.82 ms median on a 1-variable MILP and 6.77 ms median on a 1-variable LP (measured separately for provenance; summary tables report unadjusted wall times and paired ratios without floor subtraction).
+- **CBC subprocess spawn floor**: 6.46 ms median on a 1-variable MILP and 6.25 ms median on a 1-variable LP (measured separately for provenance; summary tables report unadjusted wall times and paired ratios without floor subtraction).
 - **goblin `WithCBC()` backend**: COIN-OR CBC/CLP `devel` (commit `c1c171ec`, vendored in `third_party/Cbc` and built with `-O3 -DNDEBUG`), linked in-process through `cgo` when built with `-tags cbc` (`gb.WithCBC()`). Both Python `PuLP + CBC` and in-process `BackendCBC` run the same `c1c171ec` solver stack at matching `1e-6` relative and absolute MIP gap tolerances; untouched default settings map `MaxCutPasses` to `passC = 30` on `BackendCBC`, neither backend caps nodes by default, and both honor explicit `WithMaxNodes` and `WithMaxCutPasses` overrides.
 <!-- END GENERATED:PROVENANCE -->
 
 <!-- BEGIN GENERATED:HOST_TOPOLOGY_BULLET -->
-- **Single-threaded, sequential, pinned execution**: every solve runs single-threaded (`threads=1` in CBC, one goroutine in `gb.SolveCompiled`), all harnesses run with `workers=1` on the same Linux kernel, and each harness is pinned with `taskset` to the same core recorded above. Recorded `lscpu -e` telemetry lists 30 online logical CPUs (5.8 GHz on CPUs 8, 10; 5.5 GHz on CPUs 0-7, 12-15; 4.3 GHz on CPUs 16-31) and offline CPUs 9, 11. Active hyperthread sibling pairs are 0/1, 2/3, 4/5, 6/7, 12/13, 14/15, so pinned runs also require an idle sibling; the recorded pinned CPU `10` has sibling status `offline`.
+- **Single-threaded, sequential, pinned execution**: every solve runs single-threaded (`threads=1` in CBC, one goroutine in `gb.SolveCompiled`), all harnesses run with `workers=1` on the same Linux kernel, and each harness is pinned with `taskset` to the same core recorded above. Recorded `lscpu -e` telemetry lists 30 online logical CPUs (5.8 GHz on CPUs 8, 10; 5.5 GHz on CPUs 0-7, 12-15; 4.3 GHz on CPUs 16-31) and offline CPUs 9, 11. Active hyperthread sibling pairs are 0/1, 2/3, 4/5, 6/7, 12/13, 14/15, so pinned runs also require an idle sibling; the recorded pinned CPU `8` has sibling status `offline`.
 <!-- END GENERATED:HOST_TOPOLOGY_BULLET -->
 - **Warm state**: each harness runs an untimed worker warmup (`_init_worker` in [`bench/python_baseline.py`](../bench/python_baseline.py), `warmWorker` in [`cmd/goblin-bench/main.go`](../cmd/goblin-bench/main.go)), then 2 untimed warmup solves per family on Tiers 1-2 and 1 on Tier 3.
 - **Synthetic corpus and held-out public benchmarks**: each synthetic family in `testdata/corpus/trials/<id>.jsonl` holds 11 distinct seeded problem instances (Tiers 1-2) or 5 (Tier 3), 293 instances across 31 synthetic families (including 8 planted-gap MAD families and 10 spawn-dominated Tier 1 micro-models, compared against Python `PuLP`+`cbc` subprocess in Sections 2 to 4 and in-process `BackendCBC` in Section 9); `WriteCorpusJSON` rejects duplicate trial payloads. Trial $k$ is the identical problem instance in every harness, enabling paired per-instance ratios rather than repeated runs on a fixed matrix. Complementing the synthetic timing corpus, [`public_benchmarks_test.go`](../public_benchmarks_test.go) verifies optimal status, objective parity, and primal feasibility across 14 held-out Netlib LPs and 6 MIPLIB 3.0 MIPs in `testdata/public/manifest.json`, plus a valid dual lower bound under a 25-node budget with cuts and heuristics disabled (`WithCuts(false)`, `WithHeuristics(false)`, `WithMaxNodes(25)`) on `coinor_capplan1` (`21` public instances total).
@@ -40,15 +40,15 @@ go run ./cmd/goblin-bench -check-docs
 <!-- BEGIN GENERATED:TIER_SUMMARY_TABLE -->
 | Workload Subset | Families (Trials) | Equal-Family `Py / Go` GeoMean [Clustered 95% CI] | Pooled Trial `Py / Go` | Equal-Family `Go / CBC` | `Go` Trial (Med) Sum (ms) | `CBC` Trial (Med) Sum (ms) | `Py` Trial (Med) Sum (ms) | Per-Instance `Py / Go` Median [Min-Max] |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tier 1: Canonical micro-models (`N <= 26`, spawn-dominated) | 10 (110) | **326.29x** [154.78x-687.83x] | 326.29x | 0.06x | 10.2 (0.9) | 149.7 (14.0) | 1117.9 (104.3) | 497.04x [36.92x-1731.83x] |
-| Tier 2: Target p90 MILPs (`30 <= N <= 84`) | 13 (143) | **18.70x** [11.49x-30.45x] | 18.70x | 0.19x | 553.2 (36.5) | 1703.8 (152.7) | 4393.5 (423.8) | 22.15x [1.35x-149.04x] |
-| Tier 3: Large tail MILPs (`145 <= N <= 4036`) | 8 (40) | **9.36x** [4.54x-19.30x] | 9.36x | 0.28x | 911.1 (169.5) | 2621.8 (533.0) | 6565.8 (1118.7) | 9.13x [1.13x-58.32x] |
-| **Tier 2+3 non-planted MILPs (solver-dominated)** | 14 (130) | **11.89x** [7.21x-19.59x] | 13.03x | 0.23x | 1130.9 (156.5) | 2921.1 (383.6) | 6913.9 (1008.6) | 12.51x [1.35x-149.04x] |
-| Tier 3 non-MAD MILPs | 4 (20) | **7.23x** [1.27x-41.26x] | 7.23x | 0.30x | 586.9 (120.8) | 1275.3 (235.7) | 2888.7 (617.8) | 5.23x [1.43x-58.32x] |
-| Planted-gap MAD family (zero root LP gap by design) | 8 (64) | **25.67x** [11.52x-57.22x] | 34.01x | 0.18x | 334.5 (49.6) | 1416.9 (303.2) | 4156.0 (544.0) | 34.26x [1.13x-148.02x] |
-| Random-weight MAD (negative controls) | 3 (33) | **15.37x** [0.93x-254.92x] | 15.37x | 0.20x | 322.2 (21.4) | 955.7 (95.8) | 2283.6 (250.7) | 15.61x [1.35x-95.53x] |
-| All non-planted families (Tiers 1-3) | 23 (229) | **45.64x** [19.72x-105.65x] | 55.37x | 0.13x | 1140.0 (157.3) | 3058.4 (396.5) | 7921.1 (1102.8) | 40.58x [1.35x-1731.83x] |
-| All 31 synthetic corpus families | 31 (293) | **39.34x** [20.75x-74.60x] | 49.78x | 0.14x | 1474.4 (206.9) | 4475.3 (699.7) | 12077.1 (1646.9) | 38.75x [1.13x-1731.83x] |
+| Tier 1: Canonical micro-models (`N <= 26`, spawn-dominated) | 10 (110) | **321.12x** [148.05x-696.53x] | 321.12x | 0.06x | 9.9 (0.9) | 147.4 (13.7) | 1080.8 (101.5) | 399.73x [37.68x-2665.48x] |
+| Tier 2: Target p90 MILPs (`30 <= N <= 84`) | 13 (143) | **18.49x** [11.40x-30.00x] | 18.49x | 0.19x | 551.5 (35.5) | 1693.9 (151.0) | 4364.2 (423.3) | 22.83x [1.33x-154.38x] |
+| Tier 3: Large tail MILPs (`145 <= N <= 4036`) | 8 (40) | **9.33x** [4.57x-19.03x] | 9.33x | 0.28x | 911.1 (172.1) | 2620.9 (530.6) | 6537.3 (1110.4) | 9.55x [1.08x-60.43x] |
+| **Tier 2+3 non-planted MILPs (solver-dominated)** | 14 (130) | **12.05x** [7.20x-20.19x] | 13.25x | 0.22x | 1126.3 (157.4) | 2911.2 (383.3) | 6887.8 (1001.2) | 12.59x [1.33x-154.38x] |
+| Tier 3 non-MAD MILPs | 4 (20) | **7.21x** [1.28x-40.53x] | 7.21x | 0.30x | 584.4 (122.7) | 1273.3 (237.0) | 2872.6 (609.5) | 5.30x [1.43x-60.43x] |
+| Planted-gap MAD family (zero root LP gap by design) | 8 (64) | **24.78x** [11.25x-54.56x] | 32.45x | 0.19x | 337.2 (50.3) | 1415.9 (299.5) | 4122.2 (542.4) | 30.63x [1.08x-132.72x] |
+| Random-weight MAD (negative controls) | 3 (33) | **15.31x** [0.89x-263.49x] | 15.31x | 0.20x | 324.2 (21.3) | 950.6 (95.2) | 2276.4 (250.7) | 15.83x [1.33x-103.91x] |
+| All non-planted families (Tiers 1-3) | 23 (229) | **45.54x** [19.67x-105.45x] | 55.24x | 0.13x | 1135.3 (158.2) | 3046.4 (396.0) | 7860.0 (1092.7) | 43.79x [1.33x-2665.48x] |
+| All 31 synthetic corpus families | 31 (293) | **38.92x** [20.52x-73.82x] | 49.18x | 0.14x | 1472.5 (208.5) | 4462.3 (695.4) | 11982.2 (1635.2) | 36.11x [1.08x-2665.48x] |
 <!-- END GENERATED:TIER_SUMMARY_TABLE -->
 
 How to read the aggregate table:
@@ -100,17 +100,17 @@ In the planted-gap generator ([`bench/corpus.go`](../bench/corpus.go)), regular 
 <!-- BEGIN GENERATED:MAD_PIPELINE_TABLE -->
 | Problem ID | $G \times I$ | Vars | Rows | Paired `Py / Go` [Min-Max] | GoTotal Med (ms) | PyTotal Med (ms) | GoSolve Med (ms) | PySolve Med (ms) | GoPrep (ms) | PyPrep (ms) | Trial 0 Obj | Parity |
 | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `t1_mad_g2_i4` | $2 \times 4$ | 26 | 34 | **104.8x** [52.2x-148.0x] | 0.08 | 10.06 | 0.06 | 9.83 | 0.029 | 0.224 | 2400.0 | `OK` |
-| `t1_mad_rand_g2_i4` | $2 \times 4$ | 26 | 34 | **55.9x** [36.9x-95.5x] | 0.57 | 34.48 | 0.54 | 34.24 | 0.043 | 0.253 | 4601.0 | `OK` |
-| `t2_mad_g2_i8` | $2 \times 8$ | 34 | 38 | **58.6x** [47.3x-68.5x] | 0.17 | 10.19 | 0.14 | 9.90 | 0.034 | 0.310 | 2400.0 | `OK` |
-| `t2_mad_g3_i9` | $3 \times 9$ | 54 | 54 | **48.2x** [32.2x-64.8x] | 0.20 | 10.68 | 0.15 | 10.26 | 0.049 | 0.434 | 4800.0 | `OK` |
-| `t2_mad_g4_i12` | $4 \times 12$ | 84 | 72 | **29.4x** [22.4x-34.8x] | 0.39 | 12.14 | 0.32 | 11.51 | 0.074 | 0.635 | 8000.0 | `OK` |
-| `t2_mad_rand_g2_i8` | $2 \times 8$ | 34 | 38 | **9.6x** [3.4x-28.0x] | 3.31 | 47.99 | 3.24 | 47.70 | 0.043 | 0.322 | 5975.0 | `OK` |
-| `t2_mad_rand_g3_i9` | $3 \times 9$ | 54 | 54 | **6.8x** [1.4x-28.9x] | 17.50 | 168.23 | 17.42 | 167.77 | 0.062 | 0.466 | 7720.0 | `OK` |
-| `t3_mad_g5_i20` | $5 \times 20$ | 145 | 95 | **24.4x** [20.4x-33.7x] | 0.87 | 19.16 | 0.57 | 17.96 | 0.245 | 1.095 | 12000.0 | `OK` |
-| `t3_mad_g6_i30` | $6 \times 30$ | 234 | 120 | **14.8x** [9.0x-18.3x] | 1.20 | 19.61 | 0.88 | 17.77 | 0.359 | 1.818 | 16800.0 | `OK` |
-| `t3_mad_g10_i100` | $10 \times 100$ | 1090 | 250 | **5.8x** [1.1x-14.9x] | 8.99 | 65.73 | 7.93 | 56.64 | 1.059 | 9.052 | 88000.0 | `OK` |
-| `t3_mad_g4_i1000` | $4 \times 1000$ | 4036 | 1060 | **10.4x** [4.5x-25.4x] | 37.70 | 396.44 | 31.27 | 358.18 | 4.512 | 38.493 | 208000.0 | `OK` |
+| `t1_mad_g2_i4` | $2 \times 4$ | 26 | 34 | **114.7x** [92.6x-132.7x] | 0.08 | 9.94 | 0.05 | 9.70 | 0.030 | 0.229 | 2400.0 | `OK` |
+| `t1_mad_rand_g2_i4` | $2 \times 4$ | 26 | 34 | **56.7x** [37.7x-103.9x] | 0.64 | 34.41 | 0.60 | 34.14 | 0.037 | 0.249 | 4601.0 | `OK` |
+| `t2_mad_g2_i8` | $2 \times 8$ | 34 | 38 | **53.6x** [49.3x-61.5x] | 0.18 | 9.19 | 0.14 | 8.91 | 0.035 | 0.269 | 2400.0 | `OK` |
+| `t2_mad_g3_i9` | $3 \times 9$ | 54 | 54 | **37.1x** [27.7x-55.0x] | 0.27 | 9.99 | 0.20 | 9.58 | 0.084 | 0.405 | 4800.0 | `OK` |
+| `t2_mad_g4_i12` | $4 \times 12$ | 84 | 72 | **29.4x** [26.9x-32.2x] | 0.42 | 12.43 | 0.33 | 11.81 | 0.081 | 0.638 | 8000.0 | `OK` |
+| `t2_mad_rand_g2_i8` | $2 \times 8$ | 34 | 38 | **9.4x** [3.4x-24.7x] | 3.26 | 47.65 | 3.19 | 47.31 | 0.050 | 0.334 | 5975.0 | `OK` |
+| `t2_mad_rand_g3_i9` | $3 \times 9$ | 54 | 54 | **6.8x** [1.3x-28.7x] | 17.42 | 168.63 | 17.35 | 168.19 | 0.069 | 0.467 | 7720.0 | `OK` |
+| `t3_mad_g5_i20` | $5 \times 20$ | 145 | 95 | **22.6x** [16.8x-28.6x] | 0.81 | 18.49 | 0.57 | 17.32 | 0.250 | 1.101 | 12000.0 | `OK` |
+| `t3_mad_g6_i30` | $6 \times 30$ | 234 | 120 | **15.7x** [10.5x-22.8x] | 1.16 | 19.23 | 0.92 | 17.44 | 0.246 | 1.809 | 16800.0 | `OK` |
+| `t3_mad_g10_i100` | $10 \times 100$ | 1090 | 250 | **5.8x** [1.1x-14.4x] | 8.88 | 64.54 | 7.85 | 56.16 | 1.267 | 9.049 | 88000.0 | `OK` |
+| `t3_mad_g4_i1000` | $4 \times 1000$ | 4036 | 1060 | **10.3x** [4.5x-24.8x] | 38.47 | 398.63 | 31.52 | 359.16 | 4.583 | 38.142 | 208000.0 | `OK` |
 <!-- END GENERATED:MAD_PIPELINE_TABLE -->
 
 ### MAD Cross-Instance Latency Dispersion Across Randomized Instances (`Mean ± SD [95% CI]`)
@@ -118,17 +118,17 @@ In the planted-gap generator ([`bench/corpus.go`](../bench/corpus.go)), regular 
 <!-- BEGIN GENERATED:MAD_STATS_TABLE -->
 | Problem ID | $G \times I$ | Trials | `goblin (Go)` Scalar Total (Mean $\pm$ SD [95% CI], ms) | Python `PuLP + CBC` Total (Mean $\pm$ SD [95% CI], ms) | `goblin (Go)` SIMD Total (Mean $\pm$ SD [95% CI], ms) |
 | :--- | :---: | ---: | ---: | ---: | ---: |
-| `t1_mad_g2_i4` | $2 \times 4$ | 11 | $0.10 \pm 0.04$ ($\pm 0.02$) | $10.06 \pm 0.57$ ($\pm 0.38$) | $0.10 \pm 0.03$ ($\pm 0.02$) |
-| `t1_mad_rand_g2_i4` | $2 \times 4$ | 11 | $0.60 \pm 0.26$ ($\pm 0.18$) | $31.53 \pm 9.36$ ($\pm 6.29$) | $0.64 \pm 0.29$ ($\pm 0.19$) |
-| `t2_mad_g2_i8` | $2 \times 8$ | 11 | $0.18 \pm 0.02$ ($\pm 0.01$) | $10.44 \pm 0.62$ ($\pm 0.42$) | $0.24 \pm 0.06$ ($\pm 0.04$) |
-| `t2_mad_g3_i9` | $3 \times 9$ | 11 | $0.22 \pm 0.05$ ($\pm 0.03$) | $10.61 \pm 0.35$ ($\pm 0.24$) | $0.21 \pm 0.03$ ($\pm 0.02$) |
-| `t2_mad_g4_i12` | $4 \times 12$ | 11 | $0.43 \pm 0.07$ ($\pm 0.05$) | $12.43 \pm 0.98$ ($\pm 0.66$) | $0.49 \pm 0.08$ ($\pm 0.06$) |
-| `t2_mad_rand_g2_i8` | $2 \times 8$ | 11 | $4.43 \pm 3.50$ ($\pm 2.35$) | $36.17 \pm 16.69$ ($\pm 11.21$) | $4.44 \pm 3.38$ ($\pm 2.27$) |
-| `t2_mad_rand_g3_i9` | $3 \times 9$ | 11 | $24.26 \pm 24.41$ ($\pm 16.40$) | $139.90 \pm 63.77$ ($\pm 42.84$) | $24.35 \pm 24.96$ ($\pm 16.76$) |
-| `t3_mad_g5_i20` | $5 \times 20$ | 5 | $0.79 \pm 0.15$ ($\pm 0.18$) | $19.08 \pm 2.20$ ($\pm 2.73$) | $0.73 \pm 0.17$ ($\pm 0.21$) |
-| `t3_mad_g6_i30` | $6 \times 30$ | 5 | $1.37 \pm 0.44$ ($\pm 0.55$) | $19.58 \pm 0.30$ ($\pm 0.37$) | $1.33 \pm 0.48$ ($\pm 0.59$) |
-| `t3_mad_g10_i100` | $10 \times 100$ | 5 | $18.09 \pm 22.36$ ($\pm 27.76$) | $67.63 \pm 3.57$ ($\pm 4.43$) | $18.54 \pm 23.29$ ($\pm 28.91$) |
-| `t3_mad_g4_i1000` | $4 \times 1000$ | 5 | $44.60 \pm 15.53$ ($\pm 19.28$) | $629.13 \pm 670.91$ ($\pm 832.91$) | $43.73 \pm 15.77$ ($\pm 19.58$) |
+| `t1_mad_g2_i4` | $2 \times 4$ | 11 | $0.09 \pm 0.01$ ($\pm 0.01$) | $9.87 \pm 0.51$ ($\pm 0.34$) | $0.07 \pm 0.01$ ($\pm 0.01$) |
+| `t1_mad_rand_g2_i4` | $2 \times 4$ | 11 | $0.58 \pm 0.25$ ($\pm 0.17$) | $31.27 \pm 9.53$ ($\pm 6.40$) | $0.54 \pm 0.24$ ($\pm 0.16$) |
+| `t2_mad_g2_i8` | $2 \times 8$ | 11 | $0.17 \pm 0.01$ ($\pm 0.00$) | $9.39 \pm 0.56$ ($\pm 0.37$) | $0.18 \pm 0.02$ ($\pm 0.01$) |
+| `t2_mad_g3_i9` | $3 \times 9$ | 11 | $0.28 \pm 0.06$ ($\pm 0.04$) | $10.00 \pm 0.32$ ($\pm 0.21$) | $0.27 \pm 0.04$ ($\pm 0.03$) |
+| `t2_mad_g4_i12` | $4 \times 12$ | 11 | $0.42 \pm 0.02$ ($\pm 0.01$) | $12.33 \pm 0.52$ ($\pm 0.35$) | $0.40 \pm 0.02$ ($\pm 0.01$) |
+| `t2_mad_rand_g2_i8` | $2 \times 8$ | 11 | $4.44 \pm 3.49$ ($\pm 2.34$) | $36.07 \pm 16.95$ ($\pm 11.39$) | $4.43 \pm 3.54$ ($\pm 2.37$) |
+| `t2_mad_rand_g3_i9` | $3 \times 9$ | 11 | $24.44 \pm 24.65$ ($\pm 16.56$) | $139.60 \pm 63.67$ ($\pm 42.77$) | $24.22 \pm 24.37$ ($\pm 16.37$) |
+| `t3_mad_g5_i20` | $5 \times 20$ | 5 | $0.83 \pm 0.06$ ($\pm 0.08$) | $18.94 \pm 2.57$ ($\pm 3.19$) | $0.75 \pm 0.16$ ($\pm 0.20$) |
+| `t3_mad_g6_i30` | $6 \times 30$ | 5 | $1.27 \pm 0.35$ ($\pm 0.43$) | $19.35 \pm 0.45$ ($\pm 0.56$) | $1.39 \pm 0.68$ ($\pm 0.84$) |
+| `t3_mad_g10_i100` | $10 \times 100$ | 5 | $18.36 \pm 23.25$ ($\pm 28.86$) | $67.28 \pm 4.15$ ($\pm 5.15$) | $18.19 \pm 22.80$ ($\pm 28.31$) |
+| `t3_mad_g4_i1000` | $4 \times 1000$ | 5 | $44.88 \pm 15.81$ ($\pm 19.62$) | $627.36 \pm 662.90$ ($\pm 822.96$) | $42.24 \pm 15.43$ ($\pm 19.16$) |
 <!-- END GENERATED:MAD_STATS_TABLE -->
 
 ### MAD Solver-Core Checkpoint Progression
@@ -138,17 +138,17 @@ Checkpoints `CP4 Base` (branch-and-bound without presolve, cuts, or heuristics),
 <!-- BEGIN GENERATED:MAD_CHECKPOINT_TABLE -->
 | Problem ID | CP7 Full (ms / nodes / cuts) | CP6 +Cuts (ms / nodes / cuts) | CP5 +Presolve (ms / nodes) | CP4 Base (ms / nodes) | Root LP (ms) | Trial 0 Obj | Root LP Obj |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `t1_mad_g2_i4` | **0.06** (1 / 0) | 0.06 (1 / 0) | 0.07 (1) | 0.59 (4) | 0.091 | 2400.00 | 2400.00 |
-| `t1_mad_rand_g2_i4` | **0.54** (2 / 0) | 0.60 (12 / 0) | 0.58 (12) | 0.83 (109) | 0.112 | 4601.00 | 4257.00 |
-| `t2_mad_g2_i8` | **0.14** (1 / 0) | 0.93 (8 / 0) | 0.78 (8) | 0.77 (9) | 0.106 | 2400.00 | 2400.00 |
-| `t2_mad_g3_i9` | **0.15** (1 / 0) | 0.14 (2 / 0) | 0.15 (2) | 2.84 (13) | 0.266 | 4800.00 | 4800.00 |
-| `t2_mad_g4_i12` | **0.32** (1 / 0) | 3.49 (22 / 0) | 3.20 (22) | 5.62 (23) | 0.378 | 8000.00 | 8000.00 |
-| `t2_mad_rand_g2_i8` | **3.24** (43 / 0) | 3.13 (112 / 0) | 3.07 (112) | 3.87 (45) | 0.157 | 5975.00 | 5894.00 |
-| `t2_mad_rand_g3_i9` | **17.42** (196 / 0) | 34.16 (188 / 0) | 34.30 (188) | 86.90 (682) | 0.298 | 7720.00 | 6060.00 |
-| `t3_mad_g5_i20` | **0.57** (1 / 0) | 3.36 (17 / 0) | 2.90 (17) | 0.55 (1) | 0.664 | 12000.00 | 12000.00 |
-| `t3_mad_g6_i30` | **0.88** (1 / 0) | 9.15 (58 / 0) | 8.54 (58) | 14.49 (74) | 1.626 | 16800.00 | 16800.00 |
-| `t3_mad_g10_i100` | **7.93** (2 / 0) | 22.50 (25 / 0) | 20.25 (25) | 250.19 (153, `TimeLimit`) | 2.714 | 88000.00 | 88000.00 |
-| `t3_mad_g4_i1000` | **31.27** (1 / 0) | 35.81 (2 / 0) | 31.98 (2) | 250.51 (9, `TimeLimit`) | 60.131 | 208000.00 | 208000.00 |
+| `t1_mad_g2_i4` | **0.05** (1 / 0) | 0.05 (1 / 0) | 0.07 (1) | 0.55 (4) | 0.087 | 2400.00 | 2400.00 |
+| `t1_mad_rand_g2_i4` | **0.60** (2 / 0) | 0.60 (12 / 0) | 0.57 (12) | 0.81 (109) | 0.116 | 4601.00 | 4257.00 |
+| `t2_mad_g2_i8` | **0.14** (1 / 0) | 0.90 (8 / 0) | 0.79 (8) | 0.79 (9) | 0.109 | 2400.00 | 2400.00 |
+| `t2_mad_g3_i9` | **0.20** (1 / 0) | 0.14 (2 / 0) | 0.14 (2) | 3.23 (13) | 0.261 | 4800.00 | 4800.00 |
+| `t2_mad_g4_i12` | **0.33** (1 / 0) | 3.60 (22 / 0) | 3.29 (22) | 5.93 (23) | 0.378 | 8000.00 | 8000.00 |
+| `t2_mad_rand_g2_i8` | **3.19** (43 / 0) | 3.14 (112 / 0) | 3.28 (112) | 4.00 (45) | 0.158 | 5975.00 | 5894.00 |
+| `t2_mad_rand_g3_i9` | **17.35** (196 / 0) | 34.35 (188 / 0) | 33.98 (188) | 86.93 (682) | 0.301 | 7720.00 | 6060.00 |
+| `t3_mad_g5_i20` | **0.57** (1 / 0) | 3.27 (17 / 0) | 2.91 (17) | 0.56 (1) | 0.676 | 12000.00 | 12000.00 |
+| `t3_mad_g6_i30` | **0.92** (1 / 0) | 9.21 (58 / 0) | 8.47 (58) | 14.35 (74) | 1.604 | 16800.00 | 16800.00 |
+| `t3_mad_g10_i100` | **7.85** (2 / 0) | 22.59 (25 / 0) | 21.71 (25) | 250.25 (153, `TimeLimit`) | 2.677 | 88000.00 | 88000.00 |
+| `t3_mad_g4_i1000` | **31.52** (1 / 0) | 33.31 (2 / 0) | 34.31 (2) | 250.44 (9, `TimeLimit`) | 59.555 | 208000.00 | 208000.00 |
 <!-- END GENERATED:MAD_CHECKPOINT_TABLE -->
 
 ---
@@ -163,37 +163,37 @@ The synthetic corpus spans 31 families in three tiers:
 <!-- BEGIN GENERATED:FULL_PIPELINE_TABLE -->
 | Problem ID | Vars | Rows | Paired `Py / Go` [Min-Max] | GoTotal Med (ms) | PyTotal Med (ms) | GoSolve Med (ms) | PySolve Med (ms) | GoPrep (ms) | PyPrep (ms) | Parity |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `t1_std_lp` | 3 | 3 | **664.4x** [504.8x-930.6x] | 0.01 | 6.59 | 0.00 | 6.53 | 0.005 | 0.058 | `OK` |
-| `t1_std_lp_max` | 3 | 3 | **584.1x** [353.2x-859.3x] | 0.01 | 6.42 | 0.00 | 6.38 | 0.006 | 0.047 | `OK` |
-| `t1_std_mip` | 3 | 3 | **652.9x** [494.5x-807.2x] | 0.01 | 7.89 | 0.01 | 7.82 | 0.006 | 0.062 | `OK` |
-| `t1_mip_float_obj` | 3 | 3 | **712.3x** [522.4x-928.0x] | 0.01 | 7.78 | 0.00 | 7.71 | 0.005 | 0.064 | `OK` |
-| `t1_whiskas` | 6 | 5 | **410.4x** [272.2x-620.9x] | 0.02 | 6.58 | 0.01 | 6.50 | 0.009 | 0.075 | `OK` |
-| `t1_furniture` | 2 | 3 | **252.9x** [75.6x-745.1x] | 0.03 | 8.43 | 0.02 | 8.37 | 0.005 | 0.060 | `OK` |
-| `t1_knapsack_12` | 12 | 3 | **97.5x** [46.7x-256.6x] | 0.12 | 9.59 | 0.10 | 9.50 | 0.012 | 0.099 | `OK` |
-| `t1_infeasible_mip` | 2 | 1 | **1279.3x** [870.2x-1731.8x] | 0.01 | 6.52 | 0.00 | 6.48 | 0.005 | 0.055 | `OK` |
-| `t1_mad_g2_i4` | 26 | 34 | **104.8x** [52.2x-148.0x] | 0.08 | 10.06 | 0.06 | 9.83 | 0.029 | 0.224 | `OK` |
-| `t1_mad_rand_g2_i4` | 26 | 34 | **55.9x** [36.9x-95.5x] | 0.57 | 34.48 | 0.54 | 34.24 | 0.043 | 0.253 | `OK` |
-| `t2_mkp_30` | 30 | 6 | **10.4x** [5.2x-14.6x] | 2.44 | 28.75 | 2.42 | 28.56 | 0.019 | 0.190 | `OK` |
-| `t2_mkp_50` | 50 | 8 | **5.0x** [2.5x-28.9x] | 5.50 | 17.96 | 5.46 | 17.68 | 0.034 | 0.277 | `OK` |
-| `t2_cflp_36` | 36 | 11 | **47.8x** [19.3x-149.0x] | 0.19 | 9.02 | 0.17 | 8.84 | 0.020 | 0.159 | `OK` |
-| `t2_cflp_49` | 49 | 13 | **25.2x** [12.1x-74.7x] | 0.46 | 10.20 | 0.41 | 9.99 | 0.051 | 0.203 | `OK` |
-| `t2_gap_45` | 45 | 13 | **18.2x** [4.3x-63.1x] | 0.90 | 14.58 | 0.87 | 14.36 | 0.031 | 0.214 | `OK` |
-| `t2_lotsizing_48` | 48 | 32 | **11.6x** [5.1x-26.7x] | 4.17 | 69.51 | 4.09 | 69.22 | 0.036 | 0.270 | `OK` |
-| `t2_binpack_44` | 44 | 14 | **12.6x** [4.9x-24.6x] | 1.03 | 13.49 | 1.00 | 13.30 | 0.024 | 0.187 | `OK` |
-| `t2_setcover_50` | 50 | 20 | **37.8x** [5.6x-88.1x] | 0.27 | 11.04 | 0.21 | 10.73 | 0.057 | 0.309 | `OK` |
-| `t2_mad_g2_i8` | 34 | 38 | **58.6x** [47.3x-68.5x] | 0.17 | 10.19 | 0.14 | 9.90 | 0.034 | 0.310 | `OK` |
-| `t2_mad_g3_i9` | 54 | 54 | **48.2x** [32.2x-64.8x] | 0.20 | 10.68 | 0.15 | 10.26 | 0.049 | 0.434 | `OK` |
-| `t2_mad_g4_i12` | 84 | 72 | **29.4x** [22.4x-34.8x] | 0.39 | 12.14 | 0.32 | 11.51 | 0.074 | 0.635 | `OK` |
-| `t2_mad_rand_g2_i8` | 34 | 38 | **9.6x** [3.4x-28.0x] | 3.31 | 47.99 | 3.24 | 47.70 | 0.043 | 0.322 | `OK` |
-| `t2_mad_rand_g3_i9` | 54 | 54 | **6.8x** [1.4x-28.9x] | 17.50 | 168.23 | 17.42 | 167.77 | 0.062 | 0.466 | `OK` |
-| `t3_mkp_200` | 200 | 8 | **4.1x** [3.2x-5.5x] | 24.43 | 116.84 | 24.35 | 116.21 | 0.084 | 0.671 | `OK` |
-| `t3_cflp_300` | 300 | 34 | **30.4x** [7.5x-58.3x] | 6.45 | 255.77 | 6.35 | 254.79 | 0.130 | 0.972 | `OK` |
-| `t3_lotsizing_504` | 504 | 336 | **2.4x** [1.4x-4.4x] | 80.94 | 159.58 | 80.69 | 157.60 | 0.230 | 1.998 | `OK` |
-| `t3_sched_1000` | 1000 | 100 | **8.9x** [4.0x-13.3x] | 8.94 | 85.60 | 8.63 | 82.44 | 0.313 | 2.962 | `OK` |
-| `t3_mad_g5_i20` | 145 | 95 | **24.4x** [20.4x-33.7x] | 0.87 | 19.16 | 0.57 | 17.96 | 0.245 | 1.095 | `OK` |
-| `t3_mad_g6_i30` | 234 | 120 | **14.8x** [9.0x-18.3x] | 1.20 | 19.61 | 0.88 | 17.77 | 0.359 | 1.818 | `OK` |
-| `t3_mad_g10_i100` | 1090 | 250 | **5.8x** [1.1x-14.9x] | 8.99 | 65.73 | 7.93 | 56.64 | 1.059 | 9.052 | `OK` |
-| `t3_mad_g4_i1000` | 4036 | 1060 | **10.4x** [4.5x-25.4x] | 37.70 | 396.44 | 31.27 | 358.18 | 4.512 | 38.493 | `OK` |
+| `t1_std_lp` | 3 | 3 | **424.5x** [192.6x-746.8x] | 0.01 | 6.42 | 0.01 | 6.38 | 0.005 | 0.047 | `OK` |
+| `t1_std_lp_max` | 3 | 3 | **441.7x** [205.5x-758.6x] | 0.01 | 6.26 | 0.00 | 6.21 | 0.006 | 0.046 | `OK` |
+| `t1_std_mip` | 3 | 3 | **379.5x** [105.1x-820.9x] | 0.02 | 7.27 | 0.01 | 7.22 | 0.006 | 0.051 | `OK` |
+| `t1_mip_float_obj` | 3 | 3 | **766.1x** [454.4x-912.9x] | 0.01 | 7.32 | 0.00 | 7.26 | 0.004 | 0.049 | `OK` |
+| `t1_whiskas` | 6 | 5 | **526.6x** [378.9x-655.9x] | 0.01 | 6.66 | 0.01 | 6.58 | 0.006 | 0.077 | `OK` |
+| `t1_furniture` | 2 | 3 | **276.7x** [75.2x-973.5x] | 0.02 | 7.75 | 0.02 | 7.71 | 0.004 | 0.049 | `OK` |
+| `t1_knapsack_12` | 12 | 3 | **98.6x** [47.7x-330.7x] | 0.11 | 9.25 | 0.11 | 9.15 | 0.008 | 0.084 | `OK` |
+| `t1_infeasible_mip` | 2 | 1 | **2288.3x** [1888.6x-2665.5x] | 0.00 | 6.23 | 0.00 | 6.19 | 0.002 | 0.039 | `OK` |
+| `t1_mad_g2_i4` | 26 | 34 | **114.7x** [92.6x-132.7x] | 0.08 | 9.94 | 0.05 | 9.70 | 0.030 | 0.229 | `OK` |
+| `t1_mad_rand_g2_i4` | 26 | 34 | **56.7x** [37.7x-103.9x] | 0.64 | 34.41 | 0.60 | 34.14 | 0.037 | 0.249 | `OK` |
+| `t2_mkp_30` | 30 | 6 | **10.0x** [5.1x-14.2x] | 2.43 | 28.06 | 2.41 | 27.89 | 0.020 | 0.180 | `OK` |
+| `t2_mkp_50` | 50 | 8 | **4.8x** [2.1x-21.0x] | 5.19 | 18.03 | 5.16 | 17.75 | 0.032 | 0.261 | `OK` |
+| `t2_cflp_36` | 36 | 11 | **54.6x** [22.4x-154.4x] | 0.18 | 10.31 | 0.15 | 10.11 | 0.020 | 0.185 | `OK` |
+| `t2_cflp_49` | 49 | 13 | **33.9x** [20.1x-90.6x] | 0.35 | 10.21 | 0.33 | 10.00 | 0.026 | 0.196 | `OK` |
+| `t2_gap_45` | 45 | 13 | **17.0x** [4.0x-50.0x] | 0.92 | 14.83 | 0.89 | 14.61 | 0.033 | 0.192 | `OK` |
+| `t2_lotsizing_48` | 48 | 32 | **12.1x** [4.7x-30.4x] | 3.56 | 69.00 | 3.53 | 68.74 | 0.029 | 0.255 | `OK` |
+| `t2_binpack_44` | 44 | 14 | **13.3x** [5.3x-26.8x] | 1.02 | 13.77 | 0.99 | 13.55 | 0.023 | 0.205 | `OK` |
+| `t2_setcover_50` | 50 | 20 | **33.2x** [5.5x-75.8x] | 0.32 | 11.15 | 0.25 | 10.80 | 0.065 | 0.319 | `OK` |
+| `t2_mad_g2_i8` | 34 | 38 | **53.6x** [49.3x-61.5x] | 0.18 | 9.19 | 0.14 | 8.91 | 0.035 | 0.269 | `OK` |
+| `t2_mad_g3_i9` | 54 | 54 | **37.1x** [27.7x-55.0x] | 0.27 | 9.99 | 0.20 | 9.58 | 0.084 | 0.405 | `OK` |
+| `t2_mad_g4_i12` | 84 | 72 | **29.4x** [26.9x-32.2x] | 0.42 | 12.43 | 0.33 | 11.81 | 0.081 | 0.638 | `OK` |
+| `t2_mad_rand_g2_i8` | 34 | 38 | **9.4x** [3.4x-24.7x] | 3.26 | 47.65 | 3.19 | 47.31 | 0.050 | 0.334 | `OK` |
+| `t2_mad_rand_g3_i9` | 54 | 54 | **6.8x** [1.3x-28.7x] | 17.42 | 168.63 | 17.35 | 168.19 | 0.069 | 0.467 | `OK` |
+| `t3_mkp_200` | 200 | 8 | **4.3x** [3.2x-5.5x] | 24.77 | 116.63 | 24.69 | 115.99 | 0.090 | 0.645 | `OK` |
+| `t3_cflp_300` | 300 | 34 | **30.4x** [7.7x-60.4x] | 6.73 | 252.31 | 6.62 | 251.33 | 0.122 | 0.994 | `OK` |
+| `t3_lotsizing_504` | 504 | 336 | **2.5x** [1.4x-4.2x] | 82.94 | 158.79 | 82.70 | 156.79 | 0.244 | 1.964 | `OK` |
+| `t3_sched_1000` | 1000 | 100 | **8.4x** [3.7x-12.0x] | 8.31 | 81.79 | 7.96 | 78.67 | 0.379 | 2.988 | `OK` |
+| `t3_mad_g5_i20` | 145 | 95 | **22.6x** [16.8x-28.6x] | 0.81 | 18.49 | 0.57 | 17.32 | 0.250 | 1.101 | `OK` |
+| `t3_mad_g6_i30` | 234 | 120 | **15.7x** [10.5x-22.8x] | 1.16 | 19.23 | 0.92 | 17.44 | 0.246 | 1.809 | `OK` |
+| `t3_mad_g10_i100` | 1090 | 250 | **5.8x** [1.1x-14.4x] | 8.88 | 64.54 | 7.85 | 56.16 | 1.267 | 9.049 | `OK` |
+| `t3_mad_g4_i1000` | 4036 | 1060 | **10.3x** [4.5x-24.8x] | 38.47 | 398.63 | 31.52 | 359.16 | 4.583 | 38.142 | `OK` |
 <!-- END GENERATED:FULL_PIPELINE_TABLE -->
 
 ---
@@ -250,44 +250,44 @@ Primary CBC and SciPy differential comparison tables in Sections 2 to 4 and 6 to
 ### 5.2 Local AVX2 Host (`i9-13900K`) Scalar vs. `GOEXPERIMENT=simd`
 
 <!-- BEGIN GENERATED:SIMD_SUMMARY -->
-- **Negative controls** (`n + m < 32`, no AVX2 kernel can run): 3 of 8 have a 95% interval excluding 1. Observed shifts on these micro-models reflect binary code layout and run-to-run variance under `GOEXPERIMENT=simd`, not vector execution.
-- **Instances where AVX2 can run**: 3 faster, 2 slower, 18 with no detectable effect, out of 23.
+- **Negative controls** (`n + m < 32`, no AVX2 kernel can run): 2 of 8 have a 95% interval excluding 1. Observed shifts on these micro-models reflect binary code layout and run-to-run variance under `GOEXPERIMENT=simd`, not vector execution.
+- **Instances where AVX2 can run**: 4 faster, 0 slower, 19 with no detectable effect, out of 23.
 <!-- END GENERATED:SIMD_SUMMARY -->
 
 <!-- BEGIN GENERATED:SIMD_EFFECT_TABLE -->
 | Problem ID | `n + m` | AVX2 `Dot64`/`Axpy64` reachable | Verdict | Paired `scalar / SIMD` GeoMean [95% CI] | Scalar Solve (ms) | SIMD Solve (ms) | Trials |
 | :--- | ---: | :---: | :--- | ---: | ---: | ---: | ---: |
-| `t1_std_lp` | 6 | no (control) | identical source | 1.06x [0.97x-1.16x] | 0.005 | 0.004 | 11 |
-| `t1_std_lp_max` | 6 | no (control) | identical source | 1.01x [0.99x-1.03x] | 0.004 | 0.004 | 11 |
-| `t1_std_mip` | 6 | no (control) | identical source | 1.02x [0.97x-1.08x] | 0.005 | 0.005 | 11 |
-| `t1_mip_float_obj` | 6 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.14x [1.01x-1.29x] | 0.005 | 0.004 | 11 |
-| `t1_whiskas` | 11 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.12x [1.03x-1.22x] | 0.006 | 0.005 | 11 |
-| `t1_furniture` | 5 | no (control) | identical source | 1.04x [0.89x-1.21x] | 0.019 | 0.016 | 11 |
-| `t1_knapsack_12` | 15 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.05x [1.02x-1.08x] | 0.105 | 0.105 | 11 |
-| `t1_infeasible_mip` | 3 | no (control) | identical source | 1.01x [0.92x-1.10x] | 0.000 | 0.000 | 11 |
-| `t1_mad_g2_i4` | 60 | possible | no detectable effect | 0.99x [0.86x-1.15x] | 0.056 | 0.060 | 11 |
-| `t1_mad_rand_g2_i4` | 60 | possible | SIMD slower | 0.95x [0.93x-0.97x] | 0.536 | 0.538 | 11 |
-| `t2_mkp_30` | 36 | possible | no detectable effect | 1.00x [0.99x-1.01x] | 2.416 | 2.421 | 11 |
-| `t2_mkp_50` | 58 | possible | no detectable effect | 1.02x [0.99x-1.05x] | 5.457 | 5.293 | 11 |
-| `t2_cflp_36` | 47 | possible | SIMD faster | 1.03x [1.00x-1.05x] | 0.168 | 0.162 | 11 |
-| `t2_cflp_49` | 62 | possible | no detectable effect | 1.13x [0.94x-1.37x] | 0.408 | 0.353 | 11 |
-| `t2_gap_45` | 58 | possible | SIMD faster | 1.08x [1.01x-1.16x] | 0.870 | 0.864 | 11 |
-| `t2_lotsizing_48` | 80 | possible | no detectable effect | 1.02x [0.95x-1.10x] | 4.092 | 3.622 | 11 |
-| `t2_binpack_44` | 58 | possible | no detectable effect | 1.00x [0.98x-1.02x] | 1.004 | 1.005 | 11 |
-| `t2_setcover_50` | 70 | possible | SIMD faster | 1.13x [1.02x-1.25x] | 0.207 | 0.154 | 11 |
-| `t2_mad_g2_i8` | 72 | possible | SIMD slower | 0.84x [0.73x-0.96x] | 0.140 | 0.170 | 11 |
-| `t2_mad_g3_i9` | 108 | possible | no detectable effect | 1.06x [0.99x-1.14x] | 0.148 | 0.137 | 11 |
-| `t2_mad_g4_i12` | 156 | possible | no detectable effect | 0.92x [0.79x-1.06x] | 0.322 | 0.380 | 11 |
-| `t2_mad_rand_g2_i8` | 72 | possible | no detectable effect | 0.99x [0.95x-1.04x] | 3.244 | 3.144 | 11 |
-| `t2_mad_rand_g3_i9` | 108 | possible | no detectable effect | 1.00x [0.98x-1.03x] | 17.421 | 17.306 | 11 |
-| `t3_mkp_200` | 208 | possible | no detectable effect | 1.10x [0.97x-1.25x] | 24.347 | 22.143 | 5 |
-| `t3_cflp_300` | 334 | possible | no detectable effect | 1.02x [0.95x-1.09x] | 6.346 | 6.279 | 5 |
-| `t3_lotsizing_504` | 840 | possible | no detectable effect | 1.03x [0.99x-1.06x] | 80.690 | 81.155 | 5 |
-| `t3_sched_1000` | 1100 | possible | no detectable effect | 0.99x [0.82x-1.20x] | 8.627 | 7.755 | 5 |
-| `t3_mad_g5_i20` | 240 | possible | no detectable effect | 1.07x [0.88x-1.31x] | 0.567 | 0.475 | 5 |
-| `t3_mad_g6_i30` | 354 | possible | no detectable effect | 1.05x [0.96x-1.15x] | 0.881 | 0.883 | 5 |
-| `t3_mad_g10_i100` | 1340 | possible | no detectable effect | 1.01x [0.91x-1.13x] | 7.929 | 7.877 | 5 |
-| `t3_mad_g4_i1000` | 5096 | possible | no detectable effect | 1.06x [0.99x-1.12x] | 31.275 | 28.811 | 5 |
+| `t1_std_lp` | 6 | no (control) | identical source; interval excludes 1 (build/run effect) | 0.71x [0.51x-0.99x] | 0.005 | 0.007 | 11 |
+| `t1_std_lp_max` | 6 | no (control) | identical source | 0.88x [0.74x-1.05x] | 0.004 | 0.005 | 11 |
+| `t1_std_mip` | 6 | no (control) | identical source; interval excludes 1 (build/run effect) | 0.84x [0.73x-0.96x] | 0.006 | 0.007 | 11 |
+| `t1_mip_float_obj` | 6 | no (control) | identical source | 0.92x [0.80x-1.07x] | 0.004 | 0.005 | 11 |
+| `t1_whiskas` | 11 | no (control) | identical source | 0.93x [0.84x-1.03x] | 0.005 | 0.005 | 11 |
+| `t1_furniture` | 5 | no (control) | identical source | 0.92x [0.84x-1.01x] | 0.017 | 0.017 | 11 |
+| `t1_knapsack_12` | 15 | no (control) | identical source | 0.99x [0.97x-1.01x] | 0.105 | 0.103 | 11 |
+| `t1_infeasible_mip` | 3 | no (control) | identical source | 1.01x [0.97x-1.04x] | 0.000 | 0.000 | 11 |
+| `t1_mad_g2_i4` | 60 | possible | SIMD faster | 1.19x [1.11x-1.28x] | 0.054 | 0.045 | 11 |
+| `t1_mad_rand_g2_i4` | 60 | possible | SIMD faster | 1.09x [1.05x-1.13x] | 0.600 | 0.573 | 11 |
+| `t2_mkp_30` | 36 | possible | no detectable effect | 1.00x [0.99x-1.01x] | 2.414 | 2.435 | 11 |
+| `t2_mkp_50` | 58 | possible | no detectable effect | 1.04x [0.97x-1.11x] | 5.158 | 5.078 | 11 |
+| `t2_cflp_36` | 47 | possible | no detectable effect | 0.99x [0.98x-1.01x] | 0.153 | 0.153 | 11 |
+| `t2_cflp_49` | 62 | possible | no detectable effect | 1.01x [0.99x-1.03x] | 0.329 | 0.315 | 11 |
+| `t2_gap_45` | 58 | possible | no detectable effect | 1.01x [0.98x-1.04x] | 0.893 | 0.868 | 11 |
+| `t2_lotsizing_48` | 80 | possible | no detectable effect | 0.95x [0.89x-1.02x] | 3.526 | 3.584 | 11 |
+| `t2_binpack_44` | 58 | possible | no detectable effect | 0.97x [0.92x-1.02x] | 0.994 | 1.015 | 11 |
+| `t2_setcover_50` | 70 | possible | no detectable effect | 1.17x [0.98x-1.40x] | 0.245 | 0.191 | 11 |
+| `t2_mad_g2_i8` | 72 | possible | no detectable effect | 0.99x [0.94x-1.04x] | 0.140 | 0.142 | 11 |
+| `t2_mad_g3_i9` | 108 | possible | no detectable effect | 0.99x [0.86x-1.14x] | 0.195 | 0.187 | 11 |
+| `t2_mad_g4_i12` | 156 | possible | SIMD faster | 1.04x [1.03x-1.06x] | 0.332 | 0.320 | 11 |
+| `t2_mad_rand_g2_i8` | 72 | possible | no detectable effect | 1.01x [0.99x-1.04x] | 3.186 | 3.210 | 11 |
+| `t2_mad_rand_g3_i9` | 108 | possible | no detectable effect | 1.01x [1.00x-1.02x] | 17.353 | 17.311 | 11 |
+| `t3_mkp_200` | 208 | possible | SIMD faster | 1.06x [1.05x-1.07x] | 24.691 | 22.963 | 5 |
+| `t3_cflp_300` | 334 | possible | no detectable effect | 1.07x [0.97x-1.18x] | 6.625 | 6.255 | 5 |
+| `t3_lotsizing_504` | 840 | possible | no detectable effect | 1.00x [0.97x-1.02x] | 82.695 | 83.860 | 5 |
+| `t3_sched_1000` | 1100 | possible | no detectable effect | 1.03x [0.93x-1.15x] | 7.955 | 8.813 | 5 |
+| `t3_mad_g5_i20` | 240 | possible | no detectable effect | 1.10x [0.89x-1.36x] | 0.575 | 0.497 | 5 |
+| `t3_mad_g6_i30` | 354 | possible | no detectable effect | 0.97x [0.76x-1.23x] | 0.917 | 0.917 | 5 |
+| `t3_mad_g10_i100` | 1340 | possible | no detectable effect | 1.00x [0.95x-1.04x] | 7.854 | 7.647 | 5 |
+| `t3_mad_g4_i1000` | 5096 | possible | no detectable effect | 1.07x [1.00x-1.15x] | 31.515 | 28.824 | 5 |
 <!-- END GENERATED:SIMD_EFFECT_TABLE -->
 
 ---
@@ -297,37 +297,37 @@ Primary CBC and SciPy differential comparison tables in Sections 2 to 4 and 6 to
 <!-- BEGIN GENERATED:FULL_CHECKPOINT_TABLE -->
 | Problem ID | CP7 Full (ms / nodes / cuts) | CP6 +Cuts (ms / nodes / cuts) | CP5 +Presolve (ms / nodes) | CP4 Base (ms / nodes) | Root LP (ms) | Trial 0 Obj | Root LP Obj |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `t1_std_lp` | **0.00** (1 / 0) | 0.00 (1 / 0) | 0.00 (1) | 0.00 (1) | 0.002 | 54.00 | 54.00 |
+| `t1_std_lp` | **0.01** (1 / 0) | 0.00 (1 / 0) | 0.00 (1) | 0.00 (1) | 0.003 | 54.00 | 54.00 |
 | `t1_std_lp_max` | **0.00** (1 / 0) | 0.00 (1 / 0) | 0.00 (1) | 0.00 (1) | 0.002 | 80.00 | 80.00 |
-| `t1_std_mip` | **0.01** (1 / 0) | 0.01 (1 / 0) | 0.00 (1) | 0.01 (3) | 0.002 | 64.00 | 58.00 |
-| `t1_mip_float_obj` | **0.00** (1 / 0) | 0.01 (1 / 0) | 0.01 (1) | 0.01 (3) | 0.002 | 64.95 | 58.90 |
-| `t1_whiskas` | **0.01** (1 / 0) | 0.01 (1 / 0) | 0.01 (1) | 0.01 (1) | 0.004 | 0.52 | 0.52 |
-| `t1_furniture` | **0.02** (1 / 0) | 0.01 (1 / 0) | 0.02 (1) | 0.01 (1) | 0.003 | 1075.00 | 1075.00 |
-| `t1_knapsack_12` | **0.10** (1 / 8) | 0.12 (2 / 8) | 0.17 (18) | 0.26 (35) | 0.008 | 513.24 | 578.65 |
+| `t1_std_mip` | **0.01** (1 / 0) | 0.00 (1 / 0) | 0.00 (1) | 0.01 (3) | 0.002 | 64.00 | 58.00 |
+| `t1_mip_float_obj` | **0.00** (1 / 0) | 0.00 (1 / 0) | 0.00 (1) | 0.01 (3) | 0.002 | 64.95 | 58.90 |
+| `t1_whiskas` | **0.01** (1 / 0) | 0.00 (1 / 0) | 0.01 (1) | 0.00 (1) | 0.003 | 0.52 | 0.52 |
+| `t1_furniture` | **0.02** (1 / 0) | 0.01 (1 / 0) | 0.01 (1) | 0.01 (1) | 0.003 | 1075.00 | 1075.00 |
+| `t1_knapsack_12` | **0.11** (1 / 8) | 0.12 (2 / 8) | 0.16 (18) | 0.25 (35) | 0.008 | 513.24 | 578.65 |
 | `t1_infeasible_mip` | **0.00** (0 / 0) | 0.00 (0 / 0) | 0.00 (0) | 0.00 (0) | 0.002 | 0.00 | 1.50 |
-| `t1_mad_g2_i4` | **0.06** (1 / 0) | 0.06 (1 / 0) | 0.07 (1) | 0.59 (4) | 0.091 | 2400.00 | 2400.00 |
-| `t1_mad_rand_g2_i4` | **0.54** (2 / 0) | 0.60 (12 / 0) | 0.58 (12) | 0.83 (109) | 0.112 | 4601.00 | 4257.00 |
-| `t2_mkp_30` | **2.42** (5 / 9) | 3.31 (40 / 9) | 1.21 (51) | 1.10 (61) | 0.029 | 1917.24 | 1966.92 |
-| `t2_mkp_50` | **5.46** (1 / 4) | 15.71 (2 / 4) | 6.08 (118) | 5.62 (111) | 0.045 | 2620.01 | 2648.37 |
-| `t2_cflp_36` | **0.17** (1 / 2) | 0.25 (3 / 2) | 0.19 (7) | 0.20 (7) | 0.027 | 801.17 | 781.97 |
-| `t2_cflp_49` | **0.41** (1 / 10) | 0.69 (4 / 10) | 0.38 (9) | 0.34 (9) | 0.041 | 909.02 | 827.30 |
-| `t2_gap_45` | **0.87** (1 / 9) | 0.44 (1 / 9) | 1.85 (41) | 2.17 (60) | 0.030 | 195.18 | 178.04 |
-| `t2_lotsizing_48` | **4.09** (2 / 37) | 7.32 (25 / 37) | 3.57 (162) | 3.73 (199) | 0.068 | 2245.81 | 2052.34 |
-| `t2_binpack_44` | **1.00** (2 / 6) | 1.51 (5 / 6) | 9.38 (772) | 30.12 (1941) | 0.030 | 30.32 | 29.30 |
-| `t2_setcover_50` | **0.21** (1 / 6) | 0.42 (2 / 6) | 0.72 (6) | 0.70 (6) | 0.035 | 58.10 | 56.84 |
-| `t2_mad_g2_i8` | **0.14** (1 / 0) | 0.93 (8 / 0) | 0.78 (8) | 0.77 (9) | 0.106 | 2400.00 | 2400.00 |
-| `t2_mad_g3_i9` | **0.15** (1 / 0) | 0.14 (2 / 0) | 0.15 (2) | 2.84 (13) | 0.266 | 4800.00 | 4800.00 |
-| `t2_mad_g4_i12` | **0.32** (1 / 0) | 3.49 (22 / 0) | 3.20 (22) | 5.62 (23) | 0.378 | 8000.00 | 8000.00 |
-| `t2_mad_rand_g2_i8` | **3.24** (43 / 0) | 3.13 (112 / 0) | 3.07 (112) | 3.87 (45) | 0.157 | 5975.00 | 5894.00 |
-| `t2_mad_rand_g3_i9` | **17.42** (196 / 0) | 34.16 (188 / 0) | 34.30 (188) | 86.90 (682) | 0.298 | 7720.00 | 6060.00 |
-| `t3_mkp_200` | **24.35** (250 / 14) | 111.34 (1135 / 16) | 232.62 (5000, `NodeLimit`) | 215.02 (5000, `NodeLimit`) | 0.130 | 12906.80 | 12955.46 |
-| `t3_cflp_300` | **6.35** (1 / 28) | 19.74 (54 / 34) | 9.32 (116) | 9.42 (118) | 0.184 | 2187.30 | 2081.53 |
-| `t3_lotsizing_504` | **80.69** (2 / 206) | 122.54 (376 / 206) | 250.06 (2746, `TimeLimit`) | 250.01 (2863, `TimeLimit`) | 0.740 | 13120.44 | 10518.99 |
-| `t3_sched_1000` | **8.63** (31 / 55) | 28.43 (87 / 53) | 250.02 (1681, `TimeLimit`) | 250.07 (1689, `TimeLimit`) | 0.232 | 46818.28 | 46971.09 |
-| `t3_mad_g5_i20` | **0.57** (1 / 0) | 3.36 (17 / 0) | 2.90 (17) | 0.55 (1) | 0.664 | 12000.00 | 12000.00 |
-| `t3_mad_g6_i30` | **0.88** (1 / 0) | 9.15 (58 / 0) | 8.54 (58) | 14.49 (74) | 1.626 | 16800.00 | 16800.00 |
-| `t3_mad_g10_i100` | **7.93** (2 / 0) | 22.50 (25 / 0) | 20.25 (25) | 250.19 (153, `TimeLimit`) | 2.714 | 88000.00 | 88000.00 |
-| `t3_mad_g4_i1000` | **31.27** (1 / 0) | 35.81 (2 / 0) | 31.98 (2) | 250.51 (9, `TimeLimit`) | 60.131 | 208000.00 | 208000.00 |
+| `t1_mad_g2_i4` | **0.05** (1 / 0) | 0.05 (1 / 0) | 0.07 (1) | 0.55 (4) | 0.087 | 2400.00 | 2400.00 |
+| `t1_mad_rand_g2_i4` | **0.60** (2 / 0) | 0.60 (12 / 0) | 0.57 (12) | 0.81 (109) | 0.116 | 4601.00 | 4257.00 |
+| `t2_mkp_30` | **2.41** (5 / 9) | 3.28 (40 / 9) | 1.20 (51) | 1.11 (61) | 0.029 | 1917.24 | 1966.92 |
+| `t2_mkp_50` | **5.16** (1 / 4) | 16.11 (2 / 4) | 6.17 (118) | 5.44 (111) | 0.045 | 2620.01 | 2648.37 |
+| `t2_cflp_36` | **0.15** (1 / 2) | 0.25 (3 / 2) | 0.18 (7) | 0.19 (7) | 0.029 | 801.17 | 781.97 |
+| `t2_cflp_49` | **0.33** (1 / 10) | 0.62 (4 / 10) | 0.32 (9) | 0.30 (9) | 0.035 | 909.02 | 827.30 |
+| `t2_gap_45` | **0.89** (1 / 9) | 0.42 (1 / 9) | 1.81 (41) | 2.15 (60) | 0.029 | 195.18 | 178.04 |
+| `t2_lotsizing_48` | **3.53** (2 / 37) | 8.13 (25 / 37) | 3.33 (162) | 3.72 (199) | 0.063 | 2245.81 | 2052.34 |
+| `t2_binpack_44` | **0.99** (2 / 6) | 1.51 (5 / 6) | 9.25 (772) | 30.07 (1941) | 0.029 | 30.32 | 29.30 |
+| `t2_setcover_50` | **0.25** (1 / 6) | 0.39 (2 / 6) | 0.69 (6) | 0.68 (6) | 0.052 | 58.10 | 56.84 |
+| `t2_mad_g2_i8` | **0.14** (1 / 0) | 0.90 (8 / 0) | 0.79 (8) | 0.79 (9) | 0.109 | 2400.00 | 2400.00 |
+| `t2_mad_g3_i9` | **0.20** (1 / 0) | 0.14 (2 / 0) | 0.14 (2) | 3.23 (13) | 0.261 | 4800.00 | 4800.00 |
+| `t2_mad_g4_i12` | **0.33** (1 / 0) | 3.60 (22 / 0) | 3.29 (22) | 5.93 (23) | 0.378 | 8000.00 | 8000.00 |
+| `t2_mad_rand_g2_i8` | **3.19** (43 / 0) | 3.14 (112 / 0) | 3.28 (112) | 4.00 (45) | 0.158 | 5975.00 | 5894.00 |
+| `t2_mad_rand_g3_i9` | **17.35** (196 / 0) | 34.35 (188 / 0) | 33.98 (188) | 86.93 (682) | 0.301 | 7720.00 | 6060.00 |
+| `t3_mkp_200` | **24.69** (250 / 14) | 111.82 (1135 / 16) | 230.15 (5000, `NodeLimit`) | 214.07 (5000, `NodeLimit`) | 0.131 | 12906.80 | 12955.46 |
+| `t3_cflp_300` | **6.62** (1 / 28) | 19.46 (54 / 34) | 9.37 (116) | 9.38 (118) | 0.188 | 2187.30 | 2081.53 |
+| `t3_lotsizing_504` | **82.70** (2 / 206) | 123.28 (376 / 206) | 250.01 (2753, `TimeLimit`) | 250.06 (2849, `TimeLimit`) | 0.741 | 13120.44 | 10518.99 |
+| `t3_sched_1000` | **7.96** (31 / 55) | 28.29 (87 / 53) | 250.05 (1685, `TimeLimit`) | 250.08 (1698, `TimeLimit`) | 0.230 | 46818.28 | 46971.09 |
+| `t3_mad_g5_i20` | **0.57** (1 / 0) | 3.27 (17 / 0) | 2.91 (17) | 0.56 (1) | 0.676 | 12000.00 | 12000.00 |
+| `t3_mad_g6_i30` | **0.92** (1 / 0) | 9.21 (58 / 0) | 8.47 (58) | 14.35 (74) | 1.604 | 16800.00 | 16800.00 |
+| `t3_mad_g10_i100` | **7.85** (2 / 0) | 22.59 (25 / 0) | 21.71 (25) | 250.25 (153, `TimeLimit`) | 2.677 | 88000.00 | 88000.00 |
+| `t3_mad_g4_i1000` | **31.52** (1 / 0) | 33.31 (2 / 0) | 34.31 (2) | 250.44 (9, `TimeLimit`) | 59.555 | 208000.00 | 208000.00 |
 <!-- END GENERATED:FULL_CHECKPOINT_TABLE -->
 
 ---
@@ -343,13 +343,13 @@ The 22-family synthetic Linear Sum Assignment corpus ([`bench/assign_corpus.go`]
 <!-- BEGIN GENERATED:ASSIGN_TIER_SUMMARY_TABLE -->
 | Workload Subset | Families (Trials) | Equal-Family `SciPy Solve / goblin` GeoMean [Clustered 95% CI] | Pooled Trial `SciPy Solve / goblin` | Equal-Family `SciPy Total / goblin` | `goblin` Solve Trial (Med) Sum (ms) | SciPy Solve Trial (Med) Sum (ms) | Per-Instance `SciPy Solve / goblin` Median [Min-Max] |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tier 1: Micro/Small (`N <= 32`) | 6 (66) | **1.51x** [1.21x-1.88x] | 1.51x | 4.86x | 0.218 (0.0195) | 0.318 (0.0292) | 1.53x [0.88x-2.54x] |
-| Tier 2: Medium / Target p90 (`64 <= N <= 256`) | 9 (99) | **2.91x** [1.83x-4.63x] | 2.91x | 2.86x | 9.310 (0.843) | 32.753 (2.973) | 2.51x [1.12x-15.33x] |
-| Tier 3: Large Tail (`500 <= N <= 2000`) | 7 (35) | **2.77x** [1.79x-4.28x] | 2.77x | 3.54x | 246.555 (49.225) | 1022.145 (203.952) | 2.40x [1.48x-6.05x] |
-| Square families ($m = n$) | 16 (146) | **2.70x** [1.99x-3.66x] | 2.64x | 3.77x | 251.076 (49.176) | 1044.219 (204.991) | 2.26x [0.88x-15.33x] |
-| Rectangular families ($m \neq n$, wide and tall) | 6 (54) | **1.74x** [1.26x-2.41x] | 1.64x | 2.98x | 5.007 (0.912) | 10.998 (1.964) | 1.87x [0.99x-2.52x] |
-| Degenerate / structured (ties, rank-1, geometric, sparse) | 7 (65) | **2.23x** [1.12x-4.45x] | 2.36x | 2.86x | 36.412 (6.449) | 65.753 (11.343) | 1.82x [0.88x-15.33x] |
-| **All 22 synthetic LSAP families** | 22 (200) | **2.39x** [1.88x-3.05x] | 2.32x | 3.54x | 256.083 (50.087) | 1055.216 (206.955) | 2.02x [0.88x-15.33x] |
+| Tier 1: Micro/Small (`N <= 32`) | 6 (66) | **1.29x** [1.08x-1.54x] | 1.29x | 3.78x | 0.245 (0.0204) | 0.319 (0.0290) | 1.41x [0.33x-2.39x] |
+| Tier 2: Medium / Target p90 (`64 <= N <= 256`) | 9 (99) | **2.89x** [1.89x-4.42x] | 2.89x | 2.75x | 9.805 (0.831) | 32.832 (2.975) | 2.54x [1.01x-16.15x] |
+| Tier 3: Large Tail (`500 <= N <= 2000`) | 7 (35) | **2.76x** [1.78x-4.28x] | 2.76x | 3.49x | 241.835 (47.322) | 995.538 (195.880) | 2.49x [1.42x-5.65x] |
+| Square families ($m = n$) | 16 (146) | **2.57x** [1.88x-3.52x] | 2.49x | 3.46x | 246.781 (47.280) | 1017.706 (196.904) | 2.16x [0.33x-16.15x] |
+| Rectangular families ($m \neq n$, wide and tall) | 6 (54) | **1.68x** [1.15x-2.44x] | 1.57x | 2.71x | 5.104 (0.894) | 10.983 (1.980) | 1.89x [0.63x-2.54x] |
+| Degenerate / structured (ties, rank-1, geometric, sparse) | 7 (65) | **2.14x** [1.14x-4.02x] | 2.25x | 2.60x | 37.519 (6.520) | 65.349 (11.046) | 1.74x [0.72x-16.15x] |
+| **All 22 synthetic LSAP families** | 22 (200) | **2.29x** [1.78x-2.93x] | 2.20x | 3.23x | 251.885 (48.174) | 1028.689 (198.884) | 1.97x [0.33x-16.15x] |
 <!-- END GENERATED:ASSIGN_TIER_SUMMARY_TABLE -->
 
 ### 7.2 Full 22-Family LSAP Pipeline Comparison
@@ -357,28 +357,28 @@ The 22-family synthetic Linear Sum Assignment corpus ([`bench/assign_corpus.go`]
 <!-- BEGIN GENERATED:ASSIGN_PIPELINE_TABLE -->
 | Problem ID | Shape ($m \times n$) | Family | Paired `SciPy Solve / goblin` | GoSolve Med (ms) | SciPySolve Med (ms) | GoTotal Med (ms) | SciPyTotal Med (ms) | Go Solve Mean $\pm$ SD (ms) | SciPy Solve Mean $\pm$ SD (ms) | Trial 0 Obj | Parity |
 | :--- | :---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `a1_canon_4x4` | $4 \times 4$ | `canonical` | **2.03x** | 0.0005 | 0.0010 | 0.0006 | 0.0120 | $0.0005 \pm 0.0001$ | $0.0010 \pm 0.0002$ | 275.00 | `OK` |
-| `a1_unif_10x10` | $10 \times 10$ | `uniform` | **1.54x** | 0.0017 | 0.0025 | 0.0019 | 0.0104 | $0.0017 \pm 0.0004$ | $0.0026 \pm 0.0007$ | 18107.93 | `OK` |
-| `a1_ties_20x20` | $20 \times 20$ | `integer_ties` | **1.64x** | 0.0036 | 0.0064 | 0.0046 | 0.0154 | $0.0037 \pm 0.0010$ | $0.0061 \pm 0.0016$ | 4.00 | `OK` |
-| `a1_wide_16x32` | $16 \times 32$ | `wide` | **1.16x** | 0.0037 | 0.0040 | 0.0045 | 0.0142 | $0.0035 \pm 0.0006$ | $0.0040 \pm 0.0008$ | 5044.66 | `OK` |
-| `a1_tall_32x16` | $32 \times 16$ | `tall` | **1.21x** | 0.0036 | 0.0043 | 0.0044 | 0.0150 | $0.0037 \pm 0.0007$ | $0.0044 \pm 0.0008$ | 2840.65 | `OK` |
-| `a1_sparse_24x24` | $24 \times 24$ | `sparse` | **1.64x** | 0.0063 | 0.0110 | 0.0108 | 0.0322 | $0.0068 \pm 0.0021$ | $0.0108 \pm 0.0017$ | 2261.00 | `OK` |
-| `a2_unif_64x64` | $64 \times 64$ | `uniform` | **2.58x** | 0.0292 | 0.0710 | 0.0365 | 0.0962 | $0.0273 \pm 0.0065$ | $0.0691 \pm 0.0104$ | 16825.55 | `OK` |
-| `a2_unif_100x100` | $100 \times 100$ | `uniform` | **3.14x** | 0.0563 | 0.176 | 0.0901 | 0.225 | $0.0571 \pm 0.0111$ | $0.178 \pm 0.0278$ | 15794.03 | `OK` |
-| `a2_ties_100x100` | $100 \times 100$ | `integer_ties` | **1.99x** | 0.0486 | 0.0962 | 0.0741 | 0.144 | $0.0482 \pm 0.0039$ | $0.0967 \pm 0.0140$ | 1.00 | `OK` |
-| `a2_geom_100x100` | $100 \times 100$ | `geometric` | **1.60x** | 0.140 | 0.220 | 0.161 | 0.263 | $0.151 \pm 0.0490$ | $0.238 \pm 0.0564$ | 610058.93 | `OK` |
-| `a2_rank1_100x100` | $100 \times 100$ | `rank1` | **11.99x** | 0.0603 | 0.691 | 0.0760 | 0.767 | $0.0579 \pm 0.0080$ | $0.688 \pm 0.0145$ | 20173201.47 | `OK` |
-| `a2_wide_80x200` | $80 \times 200$ | `wide` | **1.99x** | 0.0367 | 0.0699 | 0.0633 | 0.141 | $0.0359 \pm 0.0034$ | $0.0716 \pm 0.0073$ | 3410.92 | `OK` |
-| `a2_tall_200x80` | $200 \times 80$ | `tall` | **1.91x** | 0.0402 | 0.0794 | 0.0659 | 0.151 | $0.0426 \pm 0.0095$ | $0.0803 \pm 0.0068$ | 4329.48 | `OK` |
-| `a2_max_128x128` | $128 \times 128$ | `maximize` | **3.34x** | 0.0832 | 0.283 | 0.111 | 0.359 | $0.0858 \pm 0.0118$ | $0.286 \pm 0.0334$ | 1233885.41 | `OK` |
-| `a2_unif_256x256` | $256 \times 256$ | `uniform` | **3.76x** | 0.349 | 1.287 | 0.449 | 1.701 | $0.340 \pm 0.0570$ | $1.270 \pm 0.121$ | 14858.73 | `OK` |
-| `a3_unif_500x500` | $500 \times 500$ | `uniform` | **4.11x** | 1.251 | 5.269 | 1.640 | 7.893 | $1.326 \pm 0.223$ | $5.403 \pm 0.388$ | 16720.22 | `OK` |
-| `a3_ties_500x500` | $500 \times 500$ | `integer_ties` | **1.62x** | 0.936 | 1.491 | 1.488 | 4.239 | $0.930 \pm 0.0894$ | $1.504 \pm 0.0410$ | 0.00 | `OK` |
-| `a3_geom_500x500` | $500 \times 500$ | `geometric` | **1.65x** | 5.255 | 8.828 | 5.453 | 9.873 | $5.763 \pm 2.045$ | $9.360 \pm 2.641$ | 1396753.69 | `OK` |
-| `a3_wide_250x1000` | $250 \times 1000$ | `wide` | **2.40x** | 0.362 | 0.833 | 0.747 | 3.793 | $0.357 \pm 0.0257$ | $0.854 \pm 0.0664$ | 2515.07 | `OK` |
-| `a3_tall_1000x250` | $1000 \times 250$ | `tall` | **2.17x** | 0.465 | 0.973 | 0.851 | 3.727 | $0.456 \pm 0.0211$ | $0.992 \pm 0.0511$ | 2394.37 | `OK` |
-| `a3_unif_1000x1000` | $1000 \times 1000$ | `uniform` | **4.70x** | 6.330 | 28.858 | 7.911 | 38.071 | $6.232 \pm 0.623$ | $29.249 \pm 2.264$ | 16203.23 | `OK` |
-| `a3_unif_2000x2000` | $2000 \times 2000$ | `uniform` | **4.61x** | 34.625 | 157.700 | 43.341 | 210.719 | $34.247 \pm 4.727$ | $157.066 \pm 11.631$ | 16450.52 | `OK` |
+| `a1_canon_4x4` | $4 \times 4$ | `canonical` | **1.31x** | 0.0006 | 0.0010 | 0.0007 | 0.0126 | $0.0010 \pm 0.0011$ | $0.0010 \pm 0.0002$ | 275.00 | `OK` |
+| `a1_unif_10x10` | $10 \times 10$ | `uniform` | **1.28x** | 0.0019 | 0.0024 | 0.0021 | 0.0103 | $0.0020 \pm 0.0007$ | $0.0024 \pm 0.0005$ | 18107.93 | `OK` |
+| `a1_ties_20x20` | $20 \times 20$ | `integer_ties` | **1.49x** | 0.0037 | 0.0062 | 0.0055 | 0.0152 | $0.0042 \pm 0.0018$ | $0.0061 \pm 0.0016$ | 4.00 | `OK` |
+| `a1_wide_16x32` | $16 \times 32$ | `wide` | **1.05x** | 0.0038 | 0.0040 | 0.0055 | 0.0144 | $0.0039 \pm 0.0011$ | $0.0040 \pm 0.0008$ | 5044.66 | `OK` |
+| `a1_tall_32x16` | $32 \times 16$ | `tall` | **1.08x** | 0.0039 | 0.0045 | 0.0057 | 0.0151 | $0.0043 \pm 0.0014$ | $0.0045 \pm 0.0008$ | 2840.65 | `OK` |
+| `a1_sparse_24x24` | $24 \times 24$ | `sparse` | **1.62x** | 0.0065 | 0.0110 | 0.0117 | 0.0323 | $0.0069 \pm 0.0020$ | $0.0111 \pm 0.0023$ | 2261.00 | `OK` |
+| `a2_unif_64x64` | $64 \times 64$ | `uniform` | **2.58x** | 0.0286 | 0.0704 | 0.0406 | 0.0963 | $0.0271 \pm 0.0063$ | $0.0687 \pm 0.0099$ | 16825.55 | `OK` |
+| `a2_unif_100x100` | $100 \times 100$ | `uniform` | **3.33x** | 0.0535 | 0.176 | 0.0710 | 0.226 | $0.0530 \pm 0.0057$ | $0.177 \pm 0.0252$ | 15794.03 | `OK` |
+| `a2_ties_100x100` | $100 \times 100$ | `integer_ties` | **1.96x** | 0.0493 | 0.0937 | 0.0736 | 0.141 | $0.0498 \pm 0.0108$ | $0.0966 \pm 0.0144$ | 1.00 | `OK` |
+| `a2_geom_100x100` | $100 \times 100$ | `geometric` | **1.63x** | 0.143 | 0.222 | 0.153 | 0.271 | $0.148 \pm 0.0480$ | $0.236 \pm 0.0453$ | 610058.93 | `OK` |
+| `a2_rank1_100x100` | $100 \times 100$ | `rank1` | **9.92x** | 0.0600 | 0.691 | 0.0797 | 0.767 | $0.115 \pm 0.197$ | $0.687 \pm 0.0179$ | 20173201.47 | `OK` |
+| `a2_wide_80x200` | $80 \times 200$ | `wide` | **2.07x** | 0.0353 | 0.0693 | 0.0609 | 0.143 | $0.0348 \pm 0.0028$ | $0.0722 \pm 0.0095$ | 3410.92 | `OK` |
+| `a2_tall_200x80` | $200 \times 80$ | `tall` | **1.88x** | 0.0407 | 0.0798 | 0.0801 | 0.153 | $0.0430 \pm 0.0067$ | $0.0804 \pm 0.0071$ | 4329.48 | `OK` |
+| `a2_max_128x128` | $128 \times 128$ | `maximize` | **3.49x** | 0.0822 | 0.287 | 0.113 | 0.363 | $0.0839 \pm 0.0110$ | $0.292 \pm 0.0331$ | 1233885.41 | `OK` |
+| `a2_unif_256x256` | $256 \times 256$ | `uniform` | **3.81x** | 0.338 | 1.286 | 0.444 | 1.686 | $0.337 \pm 0.0516$ | $1.274 \pm 0.123$ | 14858.73 | `OK` |
+| `a3_unif_500x500` | $500 \times 500$ | `uniform` | **4.12x** | 1.223 | 5.251 | 1.799 | 8.004 | $1.302 \pm 0.152$ | $5.353 \pm 0.394$ | 16720.22 | `OK` |
+| `a3_ties_500x500` | $500 \times 500$ | `integer_ties` | **1.68x** | 0.911 | 1.512 | 1.472 | 4.102 | $0.895 \pm 0.0417$ | $1.506 \pm 0.0483$ | 0.00 | `OK` |
+| `a3_geom_500x500` | $500 \times 500$ | `geometric` | **1.60x** | 5.346 | 8.511 | 5.892 | 9.510 | $5.895 \pm 2.197$ | $9.282 \pm 2.679$ | 1396753.69 | `OK` |
+| `a3_wide_250x1000` | $250 \times 1000$ | `wide` | **2.38x** | 0.367 | 0.839 | 0.746 | 3.702 | $0.361 \pm 0.0333$ | $0.857 \pm 0.0601$ | 2515.07 | `OK` |
+| `a3_tall_1000x250` | $1000 \times 250$ | `tall` | **2.10x** | 0.443 | 0.984 | 0.859 | 3.741 | $0.471 \pm 0.0515$ | $0.985 \pm 0.0301$ | 2394.37 | `OK` |
+| `a3_unif_1000x1000` | $1000 \times 1000$ | `uniform` | **4.75x** | 6.012 | 28.499 | 7.873 | 36.456 | $6.110 \pm 0.384$ | $29.047 \pm 2.164$ | 16203.23 | `OK` |
+| `a3_unif_2000x2000` | $2000 \times 2000$ | `uniform` | **4.61x** | 33.021 | 150.284 | 41.798 | 197.840 | $33.332 \pm 5.918$ | $152.077 \pm 10.671$ | 16450.52 | `OK` |
 <!-- END GENERATED:ASSIGN_PIPELINE_TABLE -->
 
 ### 7.3 LSAP Scalar vs. `GOEXPERIMENT=simd`
@@ -387,34 +387,34 @@ In [`assign/solver.go`](../assign/solver.go), [`simd.AllAbsLE64With`](../interna
 
 <!-- BEGIN GENERATED:ASSIGN_SIMD_SUMMARY -->
 - **Negative controls** (`max(rows, cols) < 32` with no `>= 8x8` tall transpose and either fused square `Minimize` non-sparse path or `rows * cols < 32`, so no AVX2 kernel runs): 2 of 3 have a 95% interval excluding 1.
-- **Instances where AVX2 kernels run** (`max(rows, cols) >= 32`, tall `rows > cols` with `>= 8x8`, or fallback `AllAbsLE64`/`ValidateAndNegate64` at `rows * cols >= 32`): 18 faster, 0 slower, 1 with no detectable effect, out of 19.
+- **Instances where AVX2 kernels run** (`max(rows, cols) >= 32`, tall `rows > cols` with `>= 8x8`, or fallback `AllAbsLE64`/`ValidateAndNegate64` at `rows * cols >= 32`): 17 faster, 0 slower, 2 with no detectable effect, out of 19.
 <!-- END GENERATED:ASSIGN_SIMD_SUMMARY -->
 
 <!-- BEGIN GENERATED:ASSIGN_SIMD_TABLE -->
 | Problem ID | Shape ($m \times n$) | `max(m, n)` | AVX2 kernels reachable | Verdict | Paired `scalar / SIMD` GeoMean [95% CI] | Scalar Solve (ms) | SIMD Solve (ms) | Trials |
 | :--- | :---: | ---: | :---: | :--- | ---: | ---: | ---: | ---: |
-| `a1_canon_4x4` | $4 \times 4$ | 4 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.06x [1.03x-1.08x] | 0.0005 | 0.0005 | 11 |
-| `a1_unif_10x10` | $10 \times 10$ | 10 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.09x [1.06x-1.12x] | 0.0017 | 0.0016 | 11 |
-| `a1_ties_20x20` | $20 \times 20$ | 20 | no (control) | identical source | 0.94x [0.81x-1.08x] | 0.0036 | 0.0036 | 11 |
-| `a1_wide_16x32` | $16 \times 32$ | 32 | possible | SIMD faster | 1.12x [1.09x-1.15x] | 0.0037 | 0.0033 | 11 |
-| `a1_tall_32x16` | $32 \times 16$ | 32 | possible | SIMD faster | 1.17x [1.11x-1.22x] | 0.0036 | 0.0032 | 11 |
-| `a1_sparse_24x24` | $24 \times 24$ | 24 | possible | no detectable effect | 0.98x [0.91x-1.06x] | 0.0063 | 0.0068 | 11 |
-| `a2_unif_64x64` | $64 \times 64$ | 64 | possible | SIMD faster | 1.27x [1.21x-1.33x] | 0.0292 | 0.0224 | 11 |
-| `a2_unif_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.35x [1.23x-1.48x] | 0.0563 | 0.0425 | 11 |
-| `a2_ties_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.68x [1.55x-1.82x] | 0.0486 | 0.0296 | 11 |
-| `a2_geom_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.70x [1.63x-1.77x] | 0.140 | 0.0829 | 11 |
-| `a2_rank1_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.23x [1.14x-1.32x] | 0.0603 | 0.0483 | 11 |
-| `a2_wide_80x200` | $80 \times 200$ | 200 | possible | SIMD faster | 1.28x [1.23x-1.33x] | 0.0367 | 0.0281 | 11 |
-| `a2_tall_200x80` | $200 \times 80$ | 200 | possible | SIMD faster | 1.26x [1.05x-1.51x] | 0.0402 | 0.0320 | 11 |
-| `a2_max_128x128` | $128 \times 128$ | 128 | possible | SIMD faster | 1.39x [1.23x-1.58x] | 0.0832 | 0.0592 | 11 |
-| `a2_unif_256x256` | $256 \times 256$ | 256 | possible | SIMD faster | 1.58x [1.49x-1.68x] | 0.349 | 0.201 | 11 |
-| `a3_unif_500x500` | $500 \times 500$ | 500 | possible | SIMD faster | 1.61x [1.48x-1.74x] | 1.251 | 0.746 | 5 |
-| `a3_ties_500x500` | $500 \times 500$ | 500 | possible | SIMD faster | 2.43x [2.07x-2.85x] | 0.936 | 0.387 | 5 |
-| `a3_geom_500x500` | $500 \times 500$ | 500 | possible | SIMD faster | 2.48x [2.33x-2.63x] | 5.255 | 2.018 | 5 |
-| `a3_wide_250x1000` | $250 \times 1000$ | 1000 | possible | SIMD faster | 1.87x [1.72x-2.03x] | 0.362 | 0.206 | 5 |
-| `a3_tall_1000x250` | $1000 \times 250$ | 1000 | possible | SIMD faster | 1.71x [1.60x-1.82x] | 0.465 | 0.263 | 5 |
-| `a3_unif_1000x1000` | $1000 \times 1000$ | 1000 | possible | SIMD faster | 1.60x [1.43x-1.79x] | 6.330 | 4.139 | 5 |
-| `a3_unif_2000x2000` | $2000 \times 2000$ | 2000 | possible | SIMD faster | 1.54x [1.49x-1.60x] | 34.625 | 22.426 | 5 |
+| `a1_canon_4x4` | $4 \times 4$ | 4 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.53x [1.01x-2.30x] | 0.0006 | 0.0005 | 11 |
+| `a1_unif_10x10` | $10 \times 10$ | 10 | no (control) | identical source; interval excludes 1 (build/run effect) | 1.19x [1.00x-1.42x] | 0.0019 | 0.0016 | 11 |
+| `a1_ties_20x20` | $20 \times 20$ | 20 | no (control) | identical source | 1.04x [0.90x-1.21x] | 0.0037 | 0.0038 | 11 |
+| `a1_wide_16x32` | $16 \times 32$ | 32 | possible | SIMD faster | 1.19x [1.04x-1.36x] | 0.0038 | 0.0034 | 11 |
+| `a1_tall_32x16` | $32 \times 16$ | 32 | possible | SIMD faster | 1.24x [1.10x-1.41x] | 0.0039 | 0.0032 | 11 |
+| `a1_sparse_24x24` | $24 \times 24$ | 24 | possible | no detectable effect | 0.98x [0.92x-1.05x] | 0.0065 | 0.0066 | 11 |
+| `a2_unif_64x64` | $64 \times 64$ | 64 | possible | SIMD faster | 1.24x [1.15x-1.34x] | 0.0286 | 0.0238 | 11 |
+| `a2_unif_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.21x [1.10x-1.34x] | 0.0535 | 0.0436 | 11 |
+| `a2_ties_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.68x [1.48x-1.91x] | 0.0493 | 0.0308 | 11 |
+| `a2_geom_100x100` | $100 \times 100$ | 100 | possible | SIMD faster | 1.69x [1.63x-1.76x] | 0.143 | 0.0844 | 11 |
+| `a2_rank1_100x100` | $100 \times 100$ | 100 | possible | no detectable effect | 1.50x [0.90x-2.49x] | 0.0600 | 0.0485 | 11 |
+| `a2_wide_80x200` | $80 \times 200$ | 200 | possible | SIMD faster | 1.24x [1.17x-1.31x] | 0.0353 | 0.0294 | 11 |
+| `a2_tall_200x80` | $200 \times 80$ | 200 | possible | SIMD faster | 1.31x [1.07x-1.61x] | 0.0407 | 0.0309 | 11 |
+| `a2_max_128x128` | $128 \times 128$ | 128 | possible | SIMD faster | 1.32x [1.18x-1.49x] | 0.0822 | 0.0591 | 11 |
+| `a2_unif_256x256` | $256 \times 256$ | 256 | possible | SIMD faster | 1.58x [1.49x-1.67x] | 0.338 | 0.201 | 11 |
+| `a3_unif_500x500` | $500 \times 500$ | 500 | possible | SIMD faster | 1.65x [1.55x-1.75x] | 1.223 | 0.756 | 5 |
+| `a3_ties_500x500` | $500 \times 500$ | 500 | possible | SIMD faster | 2.45x [2.27x-2.64x] | 0.911 | 0.359 | 5 |
+| `a3_geom_500x500` | $500 \times 500$ | 500 | possible | SIMD faster | 2.55x [2.38x-2.72x] | 5.346 | 2.058 | 5 |
+| `a3_wide_250x1000` | $250 \times 1000$ | 1000 | possible | SIMD faster | 1.79x [1.61x-1.99x] | 0.367 | 0.211 | 5 |
+| `a3_tall_1000x250` | $1000 \times 250$ | 1000 | possible | SIMD faster | 1.55x [1.32x-1.83x] | 0.443 | 0.311 | 5 |
+| `a3_unif_1000x1000` | $1000 \times 1000$ | 1000 | possible | SIMD faster | 1.62x [1.48x-1.78x] | 6.012 | 3.734 | 5 |
+| `a3_unif_2000x2000` | $2000 \times 2000$ | 2000 | possible | SIMD faster | 1.44x [1.36x-1.52x] | 33.021 | 23.276 | 5 |
 <!-- END GENERATED:ASSIGN_SIMD_TABLE -->
 
 ---
@@ -441,11 +441,11 @@ Comparing isolated unpresolved `Root LP` timings, paired trial ratios, and solve
 <!-- BEGIN GENERATED:CBC_SUMMARY_TABLE -->
 | Workload Subset | Families (Trials) | Equal-Family `BackendCBC / BackendGo` Total [Clustered 95% CI] | Equal-Family `BackendCBC / BackendGo` Solve [Clustered 95% CI] | `BackendGo` Trial (Med) Sum (ms) | `BackendCBC` Trial (Med) Sum (ms) | Per-Instance `CBC / Go` Total Median [Min-Max] |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tier 1: Micro-models (`N <= 26`) | 10 (110) | **17.53x** [7.55x-40.70x] | **37.93x** [11.89x-120.99x] | 10.2 (0.9) | 149.7 (14.0) | 14.99x [2.46x-114.52x] |
-| Tier 2: Medium MILPs (`30 <= N <= 84`) | 13 (143) | **5.32x** [3.97x-7.14x] | **5.93x** [4.18x-8.41x] | 553.2 (36.5) | 1703.8 (152.7) | 5.41x [0.57x-38.44x] |
-| Tier 3: Large MILPs (`145 <= N <= 4036`) | 8 (40) | **3.58x** [2.05x-6.23x] | **3.95x** [2.18x-7.17x] | 911.1 (169.5) | 2621.8 (533.0) | 3.56x [0.41x-12.80x] |
-| **Tier 2+3 non-planted MILPs (solver-dominated)** | 14 (130) | **4.44x** [3.07x-6.43x] | **4.70x** [3.13x-7.07x] | 1130.9 (156.5) | 2921.1 (383.6) | 4.81x [0.57x-38.44x] |
-| All 31 synthetic families | 31 (293) | **7.05x** [4.85x-10.27x] | **9.72x** [5.80x-16.28x] | 1474.4 (206.9) | 4475.3 (699.7) | 6.58x [0.41x-114.52x] |
+| Tier 1: Micro-models (`N <= 26`) | 10 (110) | **17.47x** [6.79x-44.94x] | **36.79x** [11.18x-121.07x] | 9.9 (0.9) | 147.4 (13.7) | 14.44x [0.99x-133.70x] |
+| Tier 2: Medium MILPs (`30 <= N <= 84`) | 13 (143) | **5.27x** [3.94x-7.04x] | **5.87x** [4.17x-8.25x] | 551.5 (35.5) | 1693.9 (151.0) | 5.58x [0.56x-44.34x] |
+| Tier 3: Large MILPs (`145 <= N <= 4036`) | 8 (40) | **3.61x** [2.12x-6.14x] | **4.00x** [2.24x-7.12x] | 911.1 (172.1) | 2620.9 (530.6) | 3.59x [0.39x-12.00x] |
+| **Tier 2+3 non-planted MILPs (solver-dominated)** | 14 (130) | **4.48x** [3.11x-6.47x] | **4.75x** [3.17x-7.10x] | 1126.3 (157.4) | 2911.2 (383.3) | 5.32x [0.56x-44.34x] |
+| All 31 synthetic families | 31 (293) | **7.03x** [4.75x-10.41x] | **9.61x** [5.73x-16.10x] | 1472.5 (208.5) | 4462.3 (695.4) | 6.72x [0.39x-133.70x] |
 <!-- END GENERATED:CBC_SUMMARY_TABLE -->
 
 ### 9.1 MAD Group-Item Allocation (`BackendGo` vs. `BackendCBC` and `COIN-OR CLP`)
@@ -455,17 +455,17 @@ The 11 MAD corpus families ($N = G(I + T + 3)$ variables, $M = G(2T + 3) + I$ co
 <!-- BEGIN GENERATED:MAD_CBC_GAP_TABLE -->
 | Problem ID | $G \times I$ ($N \times M$) | Paired `Go / CBC` | Go Total Med (ms) | CBC Total Med (ms) | Root LP (`Go / CBC`) | Go Solve (ms / nodes / iters) | CBC Solve (ms / nodes / iters) | Go Root LP (ms / iters) | CBC Root LP (ms / iters) |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `t1_mad_g2_i4` | $2 \times 4$ ($26 \times 34$) | **0.09x** | 0.08 | 1.11 | 0.64x | 0.06 (1 / 19) | 1.07 (0 / 0) | 0.091 (28) | 0.143 (19) |
-| `t1_mad_rand_g2_i4` | $2 \times 4$ ($26 \times 34$) | **0.08x** | 0.57 | 7.28 | 0.72x | 0.54 (2 / 72) | 7.22 (14 / 44) | 0.112 (30) | 0.154 (18) |
-| `t2_mad_g2_i8` | $2 \times 8$ ($34 \times 38$) | **0.14x** | 0.17 | 1.23 | 0.71x | 0.14 (1 / 26) | 1.18 (0 / 0) | 0.106 (33) | 0.150 (21) |
-| `t2_mad_g3_i9` | $3 \times 9$ ($54 \times 54$) | **0.13x** | 0.20 | 1.62 | 1.01x | 0.15 (1 / 40) | 1.56 (0 / 0) | 0.266 (58) | 0.263 (40) |
-| `t2_mad_g4_i12` | $4 \times 12$ ($84 \times 72$) | **0.18x** | 0.39 | 1.97 | 0.91x | 0.32 (1 / 51) | 1.88 (0 / 0) | 0.378 (80) | 0.413 (63) |
-| `t2_mad_rand_g2_i8` | $2 \times 8$ ($34 \times 38$) | **0.32x** | 3.31 | 10.99 | 0.98x | 3.24 (43 / 483) | 10.94 (28 / 146) | 0.157 (38) | 0.161 (24) |
-| `t2_mad_rand_g3_i9` | $3 \times 9$ ($54 \times 54$) | **0.33x** | 17.50 | 77.56 | 1.00x | 17.42 (196 / 2289) | 77.49 (350 / 1352) | 0.298 (65) | 0.298 (54) |
-| `t3_mad_g5_i20` | $5 \times 20$ ($145 \times 95$) | **0.13x** | 0.87 | 6.00 | 1.03x | 0.57 (1 / 75) | 5.86 (0 / 0) | 0.664 (91) | 0.647 (94) |
-| `t3_mad_g6_i30` | $6 \times 30$ ($234 \times 120$) | **0.34x** | 1.20 | 3.99 | 1.50x | 0.88 (1 / 98) | 3.76 (0 / 0) | 1.626 (244) | 1.084 (149) |
-| `t3_mad_g10_i100` | $10 \times 100$ ($1090 \times 250$) | **0.45x** | 8.99 | 26.49 | 0.72x | 7.93 (2 / 377) | 25.08 (0 / 0) | 2.714 (224) | 3.789 (319) |
-| `t3_mad_g4_i1000` | $4 \times 1000$ ($4036 \times 1060$) | **0.22x** | 37.70 | 260.84 | 1.58x | 31.27 (1 / 2439) | 255.92 (0 / 0) | 60.131 (1900) | 37.991 (3128) |
+| `t1_mad_g2_i4` | $2 \times 4$ ($26 \times 34$) | **0.08x** | 0.08 | 1.09 | 0.61x | 0.05 (1 / 19) | 1.06 (0 / 0) | 0.087 (28) | 0.141 (19) |
+| `t1_mad_rand_g2_i4` | $2 \times 4$ ($26 \times 34$) | **0.08x** | 0.64 | 7.12 | 0.78x | 0.60 (2 / 72) | 7.08 (14 / 44) | 0.116 (30) | 0.149 (18) |
+| `t2_mad_g2_i8` | $2 \times 8$ ($34 \times 38$) | **0.14x** | 0.18 | 1.21 | 0.74x | 0.14 (1 / 26) | 1.17 (0 / 0) | 0.109 (33) | 0.148 (21) |
+| `t2_mad_g3_i9` | $3 \times 9$ ($54 \times 54$) | **0.17x** | 0.27 | 1.60 | 1.00x | 0.20 (1 / 40) | 1.54 (0 / 0) | 0.261 (58) | 0.261 (40) |
+| `t2_mad_g4_i12` | $4 \times 12$ ($84 \times 72$) | **0.19x** | 0.42 | 1.97 | 0.93x | 0.33 (1 / 51) | 1.89 (0 / 0) | 0.378 (80) | 0.407 (63) |
+| `t2_mad_rand_g2_i8` | $2 \times 8$ ($34 \times 38$) | **0.33x** | 3.26 | 11.06 | 0.90x | 3.19 (43 / 483) | 11.02 (28 / 146) | 0.158 (38) | 0.176 (24) |
+| `t2_mad_rand_g3_i9` | $3 \times 9$ ($54 \times 54$) | **0.33x** | 17.42 | 77.07 | 1.04x | 17.35 (196 / 2289) | 77.00 (350 / 1352) | 0.301 (65) | 0.290 (54) |
+| `t3_mad_g5_i20` | $5 \times 20$ ($145 \times 95$) | **0.14x** | 0.81 | 5.93 | 1.05x | 0.57 (1 / 75) | 5.79 (0 / 0) | 0.676 (91) | 0.644 (94) |
+| `t3_mad_g6_i30` | $6 \times 30$ ($234 \times 120$) | **0.30x** | 1.16 | 3.99 | 1.49x | 0.92 (1 / 98) | 3.75 (0 / 0) | 1.604 (244) | 1.074 (149) |
+| `t3_mad_g10_i100` | $10 \times 100$ ($1090 \times 250$) | **0.45x** | 8.88 | 26.12 | 0.71x | 7.85 (2 / 377) | 25.20 (0 / 0) | 2.677 (224) | 3.771 (319) |
+| `t3_mad_g4_i1000` | $4 \times 1000$ ($4036 \times 1060$) | **0.22x** | 38.47 | 257.55 | 1.56x | 31.52 (1 / 2439) | 253.01 (0 / 0) | 59.555 (1900) | 38.159 (3128) |
 <!-- END GENERATED:MAD_CBC_GAP_TABLE -->
 
 1. **Small-to-Medium Planted-Gap MAD (`t1_mad_g2_i4` through `t3_mad_g5_i20`)**: Every structured `t*_mad_g*` instance has a zero root LP gap by design (`RootLPBound == OptimalObj`). Pure-Go closes those models at node 1 through presolve orbit fixing and root heuristics (`tryPropagatedRounding`, `tryRootSubMIP`, and `tryFractionalDiving` in [`heuristics.go`](../heuristics.go)) without C++ `CbcModel` and `CglPreProcess` setup costs.
@@ -481,16 +481,16 @@ Across the non-MAD families, multi-row MIR cut aggregation (`separateAggregatedM
 <!-- BEGIN GENERATED:NON_MAD_CBC_GAP_TABLE -->
 | Problem ID | $N \times M$ | Paired `Go / CBC` | Go Total Mean $\pm$ SD (ms) | CBC Total Mean $\pm$ SD (ms) | Go CP7 Solve (ms / nodes / iters) | CBC Solve (ms / nodes / iters) | Go CP6 +Cuts (ms / nodes / cuts) | Go CP5 +Presolve (ms / nodes) |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `t3_mkp_200` | $200 \times 8$ | **0.59x** | $24.75 \pm 13.10$ | $40.71 \pm 19.41$ | 24.35 (250 / 2860) | 49.67 (154 / 1145) | 111.34 (1135 / 16) | 232.62 (5000, `NodeLimit`) |
-| `t2_mkp_50` | $50 \times 8$ | **0.44x** | $7.60 \pm 8.28$ | $12.58 \pm 9.16$ | 5.46 (1 / 20) | 9.17 (0 / 8) | 15.71 (2 / 4) | 6.08 (118) |
-| `t2_binpack_44` | $44 \times 14$ | **0.17x** | $1.31 \pm 0.86$ | $6.66 \pm 2.14$ | 1.00 (2 / 43) | 6.20 (0 / 8) | 1.51 (5 / 6) | 9.38 (772) |
-| `t3_cflp_300` | $300 \times 34$ | **0.14x** | $8.85 \pm 6.04$ | $55.94 \pm 12.06$ | 6.35 (1 / 119) | 50.83 (18 / 483) | 19.74 (54 / 34) | 9.32 (116) |
-| `t3_lotsizing_504` | $504 \times 336$ | **0.69x** | $72.99 \pm 47.11$ | $94.43 \pm 58.52$ | 80.69 (2 / 1351) | 72.48 (10 / 377) | 122.54 (376 / 206) | 250.06 (2746, `TimeLimit`) |
-| `t3_sched_1000` | $1000 \times 100$ | **0.15x** | $10.78 \pm 6.35$ | $63.98 \pm 5.36$ | 8.63 (31 / 917) | 61.89 (0 / 76) | 28.43 (87 / 53) | 250.02 (1681, `TimeLimit`) |
+| `t3_mkp_200` | $200 \times 8$ | **0.55x** | $24.54 \pm 13.44$ | $41.30 \pm 19.42$ | 24.69 (250 / 2860) | 50.56 (154 / 1145) | 111.82 (1135 / 16) | 230.15 (5000, `NodeLimit`) |
+| `t2_mkp_50` | $50 \times 8$ | **0.44x** | $7.34 \pm 7.68$ | $12.68 \pm 9.44$ | 5.16 (1 / 20) | 8.64 (0 / 8) | 16.11 (2 / 4) | 6.17 (118) |
+| `t2_binpack_44` | $44 \times 14$ | **0.17x** | $1.31 \pm 0.87$ | $6.60 \pm 2.18$ | 0.99 (2 / 43) | 6.02 (0 / 8) | 1.51 (5 / 6) | 9.25 (772) |
+| `t3_cflp_300` | $300 \times 34$ | **0.14x** | $8.75 \pm 5.78$ | $55.98 \pm 11.82$ | 6.62 (1 / 119) | 50.62 (18 / 483) | 19.46 (54 / 34) | 9.37 (116) |
+| `t3_lotsizing_504` | $504 \times 336$ | **0.69x** | $72.51 \pm 46.86$ | $94.08 \pm 57.80$ | 82.70 (2 / 1351) | 72.65 (10 / 377) | 123.28 (376 / 206) | 250.01 (2753, `TimeLimit`) |
+| `t3_sched_1000` | $1000 \times 100$ | **0.16x** | $11.07 \pm 6.47$ | $63.30 \pm 4.94$ | 7.96 (31 / 917) | 61.57 (0 / 76) | 28.29 (87 / 53) | 250.05 (1685, `TimeLimit`) |
 <!-- END GENERATED:NON_MAD_CBC_GAP_TABLE -->
 
 <!-- BEGIN GENERATED:NON_MAD_CBC_NOTES -->
-- **Bin-packing tail behavior on `t2_binpack_44`**: pure-Go `BackendGo` ($1.31 \pm 0.86$ ms mean, 1.03 ms median) leads in-process `BackendCBC` ($6.66 \pm 2.14$ ms mean, 6.23 ms median) with a **5.85x** `BackendCBC / BackendGo` geometric-mean speedup (`Go / CBC = 0.17x`), running slower on 0 of 11 trials (peaking at 3.07 ms vs. 11.96 ms), with `CP5 +Presolve` at 9.38 ms vs. `CP6 +Cuts` at 1.51 ms.
+- **Bin-packing tail behavior on `t2_binpack_44`**: pure-Go `BackendGo` ($1.31 \pm 0.87$ ms mean, 1.02 ms median) leads in-process `BackendCBC` ($6.60 \pm 2.18$ ms mean, 6.06 ms median) with a **5.80x** `BackendCBC / BackendGo` geometric-mean speedup (`Go / CBC = 0.17x`), running slower on 0 of 11 trials (peaking at 3.11 ms vs. 12.00 ms), with `CP5 +Presolve` at 9.25 ms vs. `CP6 +Cuts` at 1.51 ms.
 <!-- END GENERATED:NON_MAD_CBC_NOTES -->
 - **Bounded node budget on `coinor_capplan1`**: on the largest held-out public MILP in `testdata/public/manifest.json` (`coinor_capplan1`, 2,172 variables and 726 constraints), [`public_benchmarks_test.go`](../public_benchmarks_test.go) runs `BackendGo` under a bounded 25-node budget with cuts and heuristics disabled (`WithCuts(false)`, `WithHeuristics(false)`, `WithMaxNodes(25)`) to verify a valid global dual lower bound at `StatusNodeLimit`, whereas in-process `BackendCBC` solves the same instance to `StatusOptimal` without node, cut, or heuristic caps.
 
@@ -498,7 +498,7 @@ Across the non-MAD families, multi-row MIR cut aggregation (`separateAggregatedM
 
 ## 10. Reproducing Benchmarks and Syncing Documentation
 
-Run all commands from the `goblin/` repository root on a quiet host so that all ten telemetry files record uniform `git_commit`, `source_fingerprint`, and `uname_release`:
+Run all commands from the `goblin/` repository root on a quiet host so that all eleven telemetry files record uniform `git_commit`, `source_fingerprint`, and `uname_release`:
 
 ```bash
 # 0. Build the vendored COIN-OR CBC/CLP C++ stack with -DNDEBUG into third_party/Cbc/dist (once per checkout)
@@ -531,13 +531,14 @@ taskset -c "$CORE" "$BIN/goblin-bench-default" -backend go -workers 1 -out bench
 taskset -c "$CORE" "$BIN/goblin-bench-simd" -backend go -workers 1 -out bench/results/goblin_simd.json
 taskset -c "$CORE" "$BIN/goblin-bench-cbc" -backend cbc -workers 1 -out bench/results/goblin_cbc.json
 
-# 6. Warm-state SciPy, goblin/assign, binary-size, and isolated combinatorial MAD benchmarks, pinned to the same core
+# 6. Warm-state SciPy, goblin/assign, binary-size, combinatorial MAD, and held-out public benchmarks, pinned to the same core
 taskset -c "$CORE" python3 bench/scipy_assign_baseline.py --corpus-dir testdata/assign_corpus --out-json bench/results/scipy_assign_baseline.json
 taskset -c "$CORE" "$BIN/goblin-bench-default" -assign -out bench/results/goblin_assign_scalar.json
 taskset -c "$CORE" "$BIN/goblin-bench-simd" -assign -out bench/results/goblin_assign_simd.json
 taskset -c "$CORE" "$BIN/goblin-bench-default" -binary-size -out bench/results/goblin_binary_size.json
 taskset -c "$CORE" "$BIN/goblin-bench-cbc" -mad -out bench/results/goblin_mad.json
 CBC_BIN=./third_party/Cbc/dist/bin/cbc taskset -c "$CORE" python3 bench/python_mad_baseline.py --corpus-dir testdata/mad_corpus --goblin-bench "$BIN/goblin-bench-default" --out-json bench/results/python_mad_baseline.json
+taskset -c "$CORE" "$BIN/goblin-bench-cbc" -public -out bench/results/goblin_public.json
 rm -r -- "${BIN:?}"
 
 # 7. Render README.md, docs/benchmarks.md, and bench/results/final_report.md from the telemetry
@@ -582,27 +583,72 @@ The isolated 13-family combinatorial MAD corpus ([`bench/mad_corpus.go`](../benc
 <!-- BEGIN GENERATED:MAD_COMBINATORIAL_SUMMARY_TABLE -->
 | Workload Subset | Families (Trials) | Auto Trial (Med) Sum (ms) | DP Trial (Med) Sum (ms) | DFS Trial (Med) Sum (ms) | MILP Go Trial (Med) Sum (ms) [Opt] | In-Process CBC Trial (Med) Sum (ms) [Opt] | Python PuLP+CBC Trial (Med) Sum (ms) [Opt] | Equal-Family `MILP Go / Auto` [95% CI] | Equal-Family `CBC / Auto` [95% CI] | Equal-Family `Python / Auto` [95% CI] |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| PMAD base (`G = 10, I = 2`) | 1 (11) | 0.399 (0.0356) | 0.105 (0.0093) | 1.006 (0.0910) | 914.4 (16.7) [8/11] | 737.5 (67.3) [11/11] | 1653.9 (184.2) [11/11] | **783.2x** | **1685.6x** | **3428.4x** |
-| PMAD small & medium (`I <= 10`) | 6 (66) | 94.388 (8.528) | 91.905 (8.349) | 396.603 (36.173) [2/6] | 15669.2 (1500.5) [9/66] | 12836.6 (1180.6) [27/66] | 16155.4 (1468.9) [23/66] | **435.1x** [81.9x-2312.2x] | **317.0x** [86.7x-1160.0x] | **444.8x** [94.2x-2100.5x] |
-| PMAD large (`I = 12`) | 2 (10) | 290.634 (58.155) | 287.774 (57.453) | skip (>250k) | 2501.6 (500.3) [0/10] | 2545.2 (508.5) [0/10] | 2778.8 (555.5) [0/10] | **9.3x** [0.1x-1375.8x] | **9.4x** [0.1x-1205.2x] | **10.3x** [0.1x-945.0x] |
-| Random-weight MAD controls (`I <= 12`) | 4 (44) | 5.027 (0.444) | 4.114 (0.376) | 297.575 (26.908) | 2223.9 (260.5) [39/44] | 3915.2 (375.4) [35/44] | 5092.1 (515.1) [34/44] | **120.0x** [20.0x-721.4x] | **591.6x** [274.5x-1275.2x] | **1157.8x** [556.5x-2408.7x] |
-| **All 13 combinatorial MAD families** | 13 (131) | 390.447 (67.162) | 383.898 (66.188) | 695.184 (63.172) [7/13] | 21309.1 (2278.0) [56/131] | 20034.4 (2131.8) [73/131] | 25680.2 (2723.7) [68/131] | **169.5x** [54.8x-523.6x] | **254.4x** [88.0x-735.6x] | **391.5x** [117.2x-1307.6x] |
+| PMAD base (`G = 10, I = 2`) | 1 (11) | 0.447 (0.0349) | 0.104 (0.0094) | 1.015 (0.0904) | 912.4 (16.7) [8/11] | 729.7 (65.8) [11/11] | 1642.5 (183.8) [11/11] | **740.8x** | **1586.0x** | **3246.5x** |
+| PMAD small & medium (`I <= 10`) | 6 (66) | 94.394 (8.506) | 92.761 (8.399) | 395.217 (35.781) [2/6] | 15668.9 (1500.7) [9/66] | 12817.3 (1169.3) [27/66] | 16249.4 (1478.0) [23/66] | **439.1x** [81.8x-2356.1x] | **318.8x** [86.9x-1169.5x] | **452.0x** [94.7x-2158.5x] |
+| PMAD large (`I = 12`) | 2 (10) | 290.345 (57.860) | 287.475 (57.299) | skip (>250k) | 2502.2 (500.4) [0/10] | 2551.3 (509.6) [0/10] | 2788.9 (557.9) [0/10] | **9.3x** [0.1x-1390.9x] | **9.5x** [0.1x-1242.8x] | **10.4x** [0.1x-934.0x] |
+| Random-weight MAD controls (`I <= 12`) | 4 (44) | 4.939 (0.446) | 4.069 (0.370) | 297.694 (26.790) | 2229.7 (259.7) [39/44] | 3933.7 (378.8) [35/44] | 5155.2 (524.6) [34/44] | **121.1x** [20.9x-702.5x] | **595.1x** [270.2x-1310.5x] | **1175.6x** [559.9x-2468.1x] |
+| **All 13 combinatorial MAD families** | 13 (131) | 390.124 (66.847) | 384.409 (66.077) | 693.926 (62.662) [7/13] | 21313.3 (2277.4) [56/131] | 20032.0 (2123.4) [73/131] | 25836.0 (2744.3) [68/131] | **169.9x** [55.1x-524.3x] | **254.5x** [88.2x-734.2x] | **394.9x** [118.2x-1319.4x] |
 <!-- END GENERATED:MAD_COMBINATORIAL_SUMMARY_TABLE -->
 
 <!-- BEGIN GENERATED:MAD_COMBINATORIAL_PIPELINE_TABLE -->
 | Problem ID | $G \times I \times T$ | $\lambda$ | Auto Strategy | Auto Med (ms) | DP Med (ms) | DFS Med (ms) | MILP Go 250 ms | In-Process CBC 250 ms | Python PuLP+CBC 250 ms | Trial 0 Obj | Parity |
 | :--- | :---: | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `pmad_base_g10_i2` | $10 \times 2 \times 6$ | 1.00 | `DP` | 0.0356 | 0.0093 | 0.0910 | 16.73 (8/11 opt) | 67.32 (`Optimal`) | 184.21 (`Optimal`) | 24137.0 | `OK` |
-| `pmad_g6_i6_lam025` | $6 \times 6 \times 6$ | 0.25 | `DP` | 0.112 | 0.0865 | 27.310 | 250.03 (5/11 opt) | 112.74 (`Optimal`) | 181.23 (`Optimal`) | 13259.5 | `OK` |
-| `pmad_g6_i10_lam10` | $6 \times 10 \times 6$ | 1.00 | `DP` | 2.672 | 2.710 | skip (>250k) | 250.09 (`TimeLimit`) | 252.05 (1/11 opt) | 275.97 (`TimeLimit`) | 14018.0 | `OK` |
-| `pmad_g6_i12_lam025` | $6 \times 12 \times 6$ | 0.25 | `DP` | 18.053 | 17.846 | skip (>250k) | 250.12 (`TimeLimit`) | 251.31 (`TimeLimit`) | 267.63 (`TimeLimit`) | 9787.0 | `OK` |
-| `pmad_g10_i4_lam025` | $10 \times 4 \times 6$ | 0.25 | `DP` | 0.0640 | 0.0334 | 8.863 | 250.03 (4/11 opt) | 55.27 (`Optimal`) | 154.36 (`Optimal`) | 23954.0 | `OK` |
-| `pmad_g10_i8_lam10` | $10 \times 8 \times 6$ | 1.00 | `DP` | 0.761 | 0.709 | skip (>250k) | 250.12 (`TimeLimit`) | 253.42 (3/11 opt) | 284.46 (`TimeLimit`) | 21928.0 | `OK` |
-| `pmad_g10_i10_lam025` | $10 \times 10 \times 6$ | 0.25 | `DP` | 4.615 | 4.553 | skip (>250k) | 250.10 (`TimeLimit`) | 252.37 (1/11 opt) | 284.90 (1/11 opt) | 22570.0 | `OK` |
-| `pmad_g20_i6_lam10` | $20 \times 6 \times 6$ | 1.00 | `DP` | 0.304 | 0.257 | skip (>250k) | 250.11 (`TimeLimit`) | 254.76 (`TimeLimit`) | 287.99 (`TimeLimit`) | 43530.0 | `OK` |
-| `pmad_g20_i12_lam10` | $20 \times 12 \times 6$ | 1.00 | `DP` | 40.102 | 39.608 | skip (>250k) | 250.19 (`TimeLimit`) | 257.16 (`TimeLimit`) | 287.87 (`TimeLimit`) | 38256.0 | `OK` |
-| `mad_comb_rand_g2_i4` | $2 \times 4 \times 6$ | 0.00 | `BruteForce` | 0.0151 | 0.0038 | 0.0022 | 0.52 (`Optimal`) | 10.78 (`Optimal`) | 35.45 (`Optimal`) | 4601.0 | `OK` |
-| `mad_comb_rand_g2_i8` | $2 \times 8 \times 6$ | 0.00 | `BruteForce` | 0.0369 | 0.0307 | 0.0186 | 3.13 (`Optimal`) | 12.55 (`Optimal`) | 46.20 (`Optimal`) | 5975.0 | `OK` |
-| `mad_comb_rand_g3_i9` | $3 \times 9 \times 6$ | 0.00 | `DP` | 0.0656 | 0.0430 | 0.251 | 17.75 (`Optimal`) | 100.96 (`Optimal`) | 168.50 (`Optimal`) | 7720.0 | `OK` |
-| `mad_comb_rand_g4_i12` | $4 \times 12 \times 6$ | 0.00 | `DP` | 0.327 | 0.299 | 26.636 | 239.07 (6/11 opt) | 251.07 (2/11 opt) | 264.94 (1/11 opt) | 7905.0 | `OK` |
+| `pmad_base_g10_i2` | $10 \times 2 \times 6$ | 1.00 | `DP` | 0.0349 | 0.0094 | 0.0904 | 16.70 (8/11 opt) | 65.84 (`Optimal`) | 183.78 (`Optimal`) | 24137.0 | `OK` |
+| `pmad_g6_i6_lam025` | $6 \times 6 \times 6$ | 0.25 | `DP` | 0.113 | 0.0858 | 26.949 | 250.03 (5/11 opt) | 101.28 (`Optimal`) | 180.36 (`Optimal`) | 13259.5 | `OK` |
+| `pmad_g6_i10_lam10` | $6 \times 10 \times 6$ | 1.00 | `DP` | 2.654 | 2.703 | skip (>250k) | 250.13 (`TimeLimit`) | 252.38 (1/11 opt) | 275.55 (`TimeLimit`) | 14018.0 | `OK` |
+| `pmad_g6_i12_lam025` | $6 \times 12 \times 6$ | 0.25 | `DP` | 17.990 | 17.906 | skip (>250k) | 250.14 (`TimeLimit`) | 252.57 (`TimeLimit`) | 268.34 (`TimeLimit`) | 9787.0 | `OK` |
+| `pmad_g10_i4_lam025` | $10 \times 4 \times 6$ | 0.25 | `DP` | 0.0637 | 0.0335 | 8.832 | 250.05 (4/11 opt) | 55.52 (`Optimal`) | 159.11 (`Optimal`) | 23954.0 | `OK` |
+| `pmad_g10_i8_lam10` | $10 \times 8 \times 6$ | 1.00 | `DP` | 0.745 | 0.713 | skip (>250k) | 250.14 (`TimeLimit`) | 252.92 (3/11 opt) | 284.65 (`TimeLimit`) | 21928.0 | `OK` |
+| `pmad_g10_i10_lam025` | $10 \times 10 \times 6$ | 0.25 | `DP` | 4.626 | 4.603 | skip (>250k) | 250.19 (`TimeLimit`) | 252.48 (1/11 opt) | 289.95 (1/11 opt) | 22570.0 | `OK` |
+| `pmad_g20_i6_lam10` | $20 \times 6 \times 6$ | 1.00 | `DP` | 0.304 | 0.261 | skip (>250k) | 250.13 (`TimeLimit`) | 254.68 (`TimeLimit`) | 288.36 (`TimeLimit`) | 43530.0 | `OK` |
+| `pmad_g20_i12_lam10` | $20 \times 12 \times 6$ | 1.00 | `DP` | 39.871 | 39.393 | skip (>250k) | 250.26 (`TimeLimit`) | 257.00 (`TimeLimit`) | 289.54 (`TimeLimit`) | 38256.0 | `OK` |
+| `mad_comb_rand_g2_i4` | $2 \times 4 \times 6$ | 0.00 | `BruteForce` | 0.0183 | 0.0039 | 0.0021 | 0.59 (`Optimal`) | 11.23 (`Optimal`) | 35.61 (`Optimal`) | 4601.0 | `OK` |
+| `mad_comb_rand_g2_i8` | $2 \times 8 \times 6$ | 0.00 | `BruteForce` | 0.0388 | 0.0312 | 0.0184 | 3.14 (`Optimal`) | 12.69 (`Optimal`) | 49.75 (`Optimal`) | 5975.0 | `OK` |
+| `mad_comb_rand_g3_i9` | $3 \times 9 \times 6$ | 0.00 | `DP` | 0.0676 | 0.0429 | 0.251 | 17.29 (`Optimal`) | 103.74 (`Optimal`) | 173.82 (`Optimal`) | 7720.0 | `OK` |
+| `mad_comb_rand_g4_i12` | $4 \times 12 \times 6$ | 0.00 | `DP` | 0.321 | 0.292 | 26.519 | 238.65 (6/11 opt) | 251.10 (2/11 opt) | 265.45 (1/11 opt) | 7905.0 | `OK` |
 <!-- END GENERATED:MAD_COMBINATORIAL_PIPELINE_TABLE -->
+
+---
+
+## 12. Held-Out Public Netlib LP, MIPLIB 3.0, and COIN-OR Timing
+
+To benchmark outside the synthetic corpus, `goblin-bench -public` ([`bench/public_corpus.go`](../bench/public_corpus.go), loaded via `LoadPublicManifest`) times all 21 held-out instances in `testdata/public/manifest.json` (14 `Netlib` LPs, 6 MIPLIB 3.0 MILPs, and COIN-OR `coinor_capplan1`) on one pinned core with `WithWorkers(1)` and a uniform 5,000 ms time limit. Each instance compiles once, runs an untimed Go and CBC warmup pair, and then alternates `BackendGo` and in-process `BackendCBC` (`c1c171ec`) in AB/BA order across repeated `SolveCompiled` trials (11 rounds when the warmup pair completes within 100 ms, 5 rounds otherwise). Every entry records median, IQR, min-max spread, and raw per-trial timings in `bench/results/goblin_public.json` (`PublicBenchResult`), and `CheckPublicParity` checks every trial against the manifest reference objective (`1e-5` relative tolerance at `StatusOptimal`, valid dual bound at `StatusTimeLimit`).
+
+### 12.1 Public Corpus Summary
+
+<!-- BEGIN GENERATED:PUBLIC_SUMMARY_TABLE -->
+| Workload Subset | Instances (Trials) | Both Optimal | Equal-Instance `CBC / Go` GeoMean [95% CI] | Per-Instance `CBC / Go` Median [Min-Max] | `BackendGo` Med Sum (ms) | `BackendCBC` Med Sum (ms) |
+| :--- | ---: | :---: | ---: | ---: | ---: | ---: |
+| Netlib LP (`14` held-out LPs) | 14 (154) | 14/14 | **0.90x** [0.62x-1.31x] | 0.87x [0.30x-2.98x] | 26.8 | 13.7 |
+| MIPLIB 3.0 MILP (`6` held-out MIPs) | 6 (48) | 6/6 | **1.33x** [0.51x-3.43x] | 1.20x [0.37x-5.29x] | 602.2 | 554.2 |
+| **All 20 optimal public instances (Netlib + MIPLIB 3.0)** | 20 (202) | 20/20 | **1.01x** [0.72x-1.43x] | 0.91x [0.30x-5.29x] | 629.0 | 568.0 |
+| COIN-OR `capplan1` (`5 s` cap; Go `TimeLimit` vs. CBC `Optimal`) | 1 (5) | 0/1 | n/a (Go `TimeLimit`) | n/a (Go `TimeLimit`) | 5000.5 | 2090.7 |
+<!-- END GENERATED:PUBLIC_SUMMARY_TABLE -->
+
+### 12.2 Per-Instance Public Timing and Spread
+
+<!-- BEGIN GENERATED:PUBLIC_TIMING_TABLE -->
+| Instance ID | Collection | Type | $N \times M$ | Trials | `BackendGo` Med (IQR) [Min-Max] (ms) | `BackendCBC` Med (IQR) [Min-Max] (ms) | Paired `CBC / Go` [95% CI] | Go Status (Nodes) | Parity |
+| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | :--- | :---: |
+| `netlib_afiro` | `Netlib LP` | LP | $32 \times 27$ | 11 | 0.040 (0.018) [0.034-0.056] | 0.13 (0.012) [0.12-0.15] | **2.98x** [2.54x-3.48x] | `Optimal` (LP) | `OK` |
+| `netlib_sc50a` | `Netlib LP` | LP | $48 \times 49$ | 11 | 0.18 (0.018) [0.16-0.19] | 0.19 (0.016) [0.17-0.19] | **1.03x** [0.97x-1.10x] | `Optimal` (LP) | `OK` |
+| `netlib_sc50b` | `Netlib LP` | LP | $48 \times 48$ | 11 | 0.13 (0.018) [0.12-0.15] | 0.19 (0.022) [0.18-0.21] | **1.43x** [1.32x-1.56x] | `Optimal` (LP) | `OK` |
+| `netlib_blend` | `Netlib LP` | LP | $83 \times 74$ | 11 | 0.64 (0.027) [0.62-0.81] | 0.62 (0.024) [0.60-0.65] | **0.95x** [0.89x-1.00x] | `Optimal` (LP) | `OK` |
+| `netlib_adlittle` | `Netlib LP` | LP | $97 \times 56$ | 11 | 0.57 (0.019) [0.54-0.58] | 0.59 (0.013) [0.58-0.61] | **1.05x** [1.03x-1.07x] | `Optimal` (LP) | `OK` |
+| `netlib_share2b` | `Netlib LP` | LP | $79 \times 96$ | 11 | 0.93 (0.075) [0.86-1.21] | 0.82 (0.062) [0.74-0.90] | **0.87x** [0.81x-0.93x] | `Optimal` (LP) | `OK` |
+| `netlib_recipe` | `Netlib LP` | LP | $180 \times 91$ | 11 | 0.17 (0.026) [0.14-0.20] | 0.45 (0.017) [0.43-0.49] | **2.81x** [2.63x-3.00x] | `Optimal` (LP) | `OK` |
+| `netlib_sc105` | `Netlib LP` | LP | $103 \times 104$ | 11 | 0.48 (0.023) [0.47-0.64] | 0.33 (0.021) [0.30-0.37] | **0.67x** [0.63x-0.71x] | `Optimal` (LP) | `OK` |
+| `netlib_stocfor1` | `Netlib LP` | LP | $111 \times 117$ | 11 | 0.67 (0.028) [0.65-0.71] | 0.52 (0.019) [0.50-0.55] | **0.77x** [0.76x-0.79x] | `Optimal` (LP) | `OK` |
+| `netlib_israel` | `Netlib LP` | LP | $142 \times 174$ | 11 | 2.04 (0.019) [2.02-2.17] | 1.79 (0.050) [1.75-1.86] | **0.87x** [0.86x-0.89x] | `Optimal` (LP) | `OK` |
+| `netlib_lotfi` | `Netlib LP` | LP | $308 \times 153$ | 11 | 2.36 (0.072) [2.29-2.54] | 1.33 (0.055) [1.29-1.40] | **0.56x** [0.55x-0.57x] | `Optimal` (LP) | `OK` |
+| `netlib_beaconfd` | `Netlib LP` | LP | $262 \times 173$ | 11 | 1.16 (0.073) [1.13-1.31] | 0.99 (0.032) [0.97-1.10] | **0.84x** [0.80x-0.88x] | `Optimal` (LP) | `OK` |
+| `netlib_e226` | `Netlib LP` | LP | $282 \times 223$ | 11 | 8.71 (0.36) [8.60-9.48] | 3.11 (0.18) [2.98-3.29] | **0.35x** [0.34x-0.36x] | `Optimal` (LP) | `OK` |
+| `netlib_brandy` | `Netlib LP` | LP | $249 \times 182$ | 11 | 8.74 (0.038) [8.69-9.08] | 2.69 (0.10) [2.58-2.73] | **0.30x** [0.30x-0.31x] | `Optimal` (LP) | `OK` |
+| `miplib_lseu` | `MIPLIB 3.0` | MILP | $89 \times 28$ | 5 | 109.0 (1.89) [108.1-110.9] | 91.8 (4.98) [91.7-99.9] | **0.86x** [0.82x-0.91x] | `Optimal` (522) | `OK` |
+| `miplib_egout` | `MIPLIB 3.0` | MILP | $141 \times 98$ | 11 | 3.58 (0.16) [3.49-3.99] | 8.26 (0.29) [7.94-9.37] | **2.28x** [2.22x-2.35x] | `Optimal` (2) | `OK` |
+| `miplib_p0033` | `MIPLIB 3.0` | MILP | $33 \times 16$ | 11 | 6.49 (0.22) [6.28-6.83] | 9.16 (0.26) [8.96-9.47] | **1.41x** [1.37x-1.46x] | `Optimal` (3) | `OK` |
+| `miplib_flugpl` | `MIPLIB 3.0` | MILP | $18 \times 18$ | 11 | 7.52 (0.29) [7.19-8.22] | 39.3 (0.89) [39.0-42.8] | **5.29x** [5.18x-5.40x] | `Optimal` (308) | `OK` |
+| `miplib_p0201` | `MIPLIB 3.0` | MILP | $201 \times 133$ | 5 | 368.4 (2.25) [364.4-373.9] | 365.3 (5.97) [361.8-371.5] | **0.99x** [0.98x-1.01x] | `Optimal` (697) | `OK` |
+| `miplib_p0548` | `MIPLIB 3.0` | MILP | $548 \times 176$ | 5 | 107.1 (2.14) [106.3-110.0] | 40.4 (0.67) [39.7-40.7] | **0.37x** [0.36x-0.38x] | `Optimal` (109) | `OK` |
+| `coinor_capplan1` | `COIN-OR CglTestData` | MILP | $2172 \times 726$ | 5 | 5000.5 (0.24) [5000.3-5000.9] | 2090.7 (23.4) [2069.7-2116.9] | n/a (Go `TimeLimit`) | `TimeLimit` (235) | `OK` |
+<!-- END GENERATED:PUBLIC_TIMING_TABLE -->

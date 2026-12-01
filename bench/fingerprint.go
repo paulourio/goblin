@@ -28,6 +28,7 @@ var fingerprintInputs = []struct {
 	{dir: filepath.Join("testdata", "corpus"), recursive: true, optional: true},
 	{dir: filepath.Join("testdata", "assign_corpus"), recursive: false, optional: true},
 	{dir: filepath.Join("testdata", "mad_corpus"), recursive: false, optional: true},
+	{dir: filepath.Join("testdata", "public"), recursive: false, optional: true},
 }
 
 // fingerprintExcluded lists files that render documents or run standalone fuzz/diff checks
@@ -43,7 +44,8 @@ func isFingerprintSource(rel string) bool {
 	if fingerprintExcluded[rel] {
 		return false
 	}
-	if strings.HasPrefix(rel, filepath.Join("testdata", "corpus")+string(filepath.Separator)) {
+	if strings.HasPrefix(rel, filepath.Join("testdata", "corpus")+string(filepath.Separator)) ||
+		strings.HasPrefix(rel, filepath.Join("testdata", "public")+string(filepath.Separator)) {
 		return strings.HasSuffix(rel, ".json") || strings.HasSuffix(rel, ".jsonl")
 	}
 	if rel == filepath.Join("testdata", "assign_corpus", "manifest.json") ||

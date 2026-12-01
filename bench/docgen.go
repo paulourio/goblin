@@ -268,13 +268,15 @@ type TelemetryBundle struct {
 	BinarySize   map[string]BinarySizeEntry
 	MAD          map[string]MADBenchResult
 	PythonMAD    map[string]PythonMADBaselineEntry
+	Public       map[string]PublicBenchResult
 }
 
 // LoadTelemetryBundle reads the Python, pure-Go scalar, and pure-Go SIMD telemetry files plus the
 // in-process CBC backend telemetry (goblin_cbc.json), the LSAP telemetry files
 // (scipy_assign_baseline.json, goblin_assign_scalar.json, goblin_assign_simd.json), the
-// binary-size and linker-DCE telemetry (goblin_binary_size.json), and the isolated combinatorial
-// MAD telemetry (goblin_mad.json and python_mad_baseline.json) stored next to the scalar file.
+// binary-size and linker-DCE telemetry (goblin_binary_size.json), the isolated combinatorial
+// MAD telemetry (goblin_mad.json and python_mad_baseline.json), and the held-out public-instance
+// timing telemetry (goblin_public.json) stored next to the scalar file.
 func LoadTelemetryBundle(pyPath, scalarPath, simdPath string) (*TelemetryBundle, error) {
 	var pyMap map[string]PythonBaselineEntry
 	if err := readJSON(pyPath, &pyMap); err != nil {
@@ -318,6 +320,10 @@ func LoadTelemetryBundle(pyPath, scalarPath, simdPath string) (*TelemetryBundle,
 	if err := readJSON(filepath.Join(resultsDir, "python_mad_baseline.json"), &pyMADMap); err != nil {
 		return nil, fmt.Errorf("python mad baseline: %w", err)
 	}
+	var publicMap map[string]PublicBenchResult
+	if err := readJSON(filepath.Join(resultsDir, "goblin_public.json"), &publicMap); err != nil {
+		return nil, fmt.Errorf("public benchmark telemetry: %w", err)
+	}
 	return &TelemetryBundle{
 		Python:       pyMap,
 		Goblin:       goblinMap,
@@ -329,6 +335,7 @@ func LoadTelemetryBundle(pyPath, scalarPath, simdPath string) (*TelemetryBundle,
 		BinarySize:   binSizeMap,
 		MAD:          madMap,
 		PythonMAD:    pyMADMap,
+		Public:       publicMap,
 	}, nil
 }
 
@@ -403,9 +410,10 @@ func ValidateBinarySizeTelemetry(binMap map[string]BinarySizeEntry) error {
 }
 
 // ValidateTelemetryAgainstCorpus verifies that every problem in BuildCorpus(), AssignCorpusSpecs(),
-// and MADCorpusSpecs() exists in testdata/ and in all telemetry maps with matching dimensions,
-// that all ten telemetry files carry uniform provenance and linker-DCE invariants, and that every
-// goblin build agrees with its reference on status, canonical objective, and per-trial objectives.
+// MADCorpusSpecs(), and testdata/public/manifest.json exists in testdata/ and in all telemetry maps
+// with matching dimensions, that all eleven telemetry files carry uniform provenance and linker-DCE
+// invariants, and that every goblin build agrees with its reference on status, canonical objective,
+// and per-trial objectives.
 func ValidateTelemetryAgainstCorpus(corpusDir string, tb *TelemetryBundle) error {
 	cases := BuildCorpus()
 	if len(tb.Python) != len(cases) {
@@ -529,6 +537,29 @@ func ValidateTelemetryAgainstCorpus(corpusDir string, tb *TelemetryBundle) error
 				mc.ID, pyMR.Groups, pyMR.Items, pyMR.Periods, pyMR.Trials, mc.Groups, mc.Items, mc.Periods, mc.Trials)
 		}
 		mismatches = append(mismatches, CheckMADParity(tb, mc.ID)...)
+	}
+
+	publicDir := filepath.Join(filepath.Dir(corpusDir), "public")
+	publicSpecs, err := LoadPublicManifest(publicDir)
+	if err != nil {
+		return err
+	}
+	if len(tb.Public) != len(publicSpecs) {
+		return fmt.Errorf("public telemetry has %d entries, public manifest has %d", len(tb.Public), len(publicSpecs))
+	}
+	for _, sp := range publicSpecs {
+		if _, err := os.Stat(filepath.Join(publicDir, sp.ID+".json")); err != nil {
+			return fmt.Errorf("missing public instance JSON for %q: %w", sp.ID, err)
+		}
+		pr, ok := tb.Public[sp.ID]
+		if !ok {
+			return fmt.Errorf("missing %q in public benchmark telemetry", sp.ID)
+		}
+		if pr.NumVars != sp.NumVars || pr.NumConstraints != sp.NumConstraints || pr.IsMIP != sp.IsMIP {
+			return fmt.Errorf("public telemetry dimension mismatch for %q: got (%d,%d,mip=%v), want (%d,%d,mip=%v)",
+				sp.ID, pr.NumVars, pr.NumConstraints, pr.IsMIP, sp.NumVars, sp.NumConstraints, sp.IsMIP)
+		}
+		mismatches = append(mismatches, CheckPublicParity(pr)...)
 	}
 
 	if len(mismatches) > 0 {
@@ -958,6 +989,14 @@ func telemetryProvenance(tb *TelemetryBundle) (provenance, error) {
 			return pv, err
 		}
 	}
+	for id, pr := range tb.Public {
+		if err := checkRec("goblin_public", id, pr.GitCommit, pr.SourceFingerprint, pr.UnameRelease, pr.CPUAffinity, pr.HostTopology, pr.GitDirty, true); err != nil {
+			return pv, err
+		}
+		if err := checkGoBuild("goblin_public", id, pr.GoVersion, pr.SIMDEnabled, false, false); err != nil {
+			return pv, err
+		}
+	}
 	return pv, nil
 }
 
@@ -1196,6 +1235,7 @@ type docgenCorpus struct {
 	cases         []CorpusCase
 	assignCases   []AssignCorpusCase
 	madCases      []MADCorpusCase
+	publicSpecs   []PublicInstanceSpec
 	repoRoot      string
 	formalInv     *FormalInventory
 	targetSilicon *TargetSiliconBundle
@@ -1220,6 +1260,26 @@ func (dc *docgenCorpus) mad() []MADCorpusCase {
 		dc.madCases = MADCorpusSpecs()
 	}
 	return dc.madCases
+}
+
+func (dc *docgenCorpus) public() ([]PublicInstanceSpec, error) {
+	if dc.publicSpecs != nil {
+		return dc.publicSpecs, nil
+	}
+	root := dc.repoRoot
+	if root == "" {
+		found, err := findRepoRoot(".")
+		if err != nil {
+			return nil, err
+		}
+		root = found
+	}
+	specs, err := LoadPublicManifest(filepath.Join(root, "testdata", "public"))
+	if err != nil {
+		return nil, err
+	}
+	dc.publicSpecs = specs
+	return specs, nil
 }
 
 func (dc *docgenCorpus) formal() (*FormalInventory, error) {
@@ -1354,6 +1414,22 @@ func renderBlockWith(blockName string, tb *TelemetryBundle, dc *docgenCorpus) (s
 		renderAssignSIMDTable(&b, dc.assign(), tb)
 	case "BINARY_SIZE_TABLE":
 		if err := renderBinarySizeTable(&b, tb); err != nil {
+			return "", err
+		}
+	case "PUBLIC_SUMMARY_TABLE":
+		specs, err := dc.public()
+		if err != nil {
+			return "", err
+		}
+		if err := renderPublicSummaryTable(&b, specs, tb); err != nil {
+			return "", err
+		}
+	case "PUBLIC_TIMING_TABLE":
+		specs, err := dc.public()
+		if err != nil {
+			return "", err
+		}
+		if err := renderPublicTimingTable(&b, specs, tb); err != nil {
 			return "", err
 		}
 	case "TARGET_SILICON_SUMMARY":
@@ -2403,6 +2479,114 @@ func renderBinarySizeTable(b *bytes.Buffer, tb *TelemetryBundle) error {
 	return nil
 }
 
+func formatPublicMS(ms float64) string {
+	switch {
+	case ms < 0.1:
+		return fmt.Sprintf("%.3f", ms)
+	case ms < 10.0:
+		return fmt.Sprintf("%.2f", ms)
+	default:
+		return fmt.Sprintf("%.1f", ms)
+	}
+}
+
+func renderPublicSummaryTable(b *bytes.Buffer, specs []PublicInstanceSpec, tb *TelemetryBundle) error {
+	if len(tb.Public) == 0 {
+		return errors.New("PUBLIC_SUMMARY_TABLE requires goblin_public.json telemetry")
+	}
+	groups := []subsetSpec[PublicInstanceSpec]{
+		{"Netlib LP (`14` held-out LPs)", func(sp PublicInstanceSpec) bool { return !sp.IsMIP }},
+		{"MIPLIB 3.0 MILP (`6` held-out MIPs)", func(sp PublicInstanceSpec) bool { return sp.IsMIP && sp.Collection == "MIPLIB 3.0" }},
+		{"**All 20 optimal public instances (Netlib + MIPLIB 3.0)**", func(sp PublicInstanceSpec) bool {
+			r, ok := tb.Public[sp.ID]
+			return ok && r.GoStatus == "Optimal" && r.CBCStatus == "Optimal"
+		}},
+		{"COIN-OR `capplan1` (`5 s` cap; Go `TimeLimit` vs. CBC `Optimal`)", func(sp PublicInstanceSpec) bool { return sp.ID == "coinor_capplan1" }},
+	}
+
+	b.WriteString("| Workload Subset | Instances (Trials) | Both Optimal | Equal-Instance `CBC / Go` GeoMean [95% CI] | Per-Instance `CBC / Go` Median [Min-Max] | `BackendGo` Med Sum (ms) | `BackendCBC` Med Sum (ms) |\n")
+	b.WriteString("| :--- | ---: | :---: | ---: | ---: | ---: | ---: |\n")
+
+	for _, grp := range groups {
+		var nInst, nTrials, bothOpt int
+		var goMedSum, cbcMedSum float64
+		var instGMs []float64
+		for _, sp := range specs {
+			if !grp.filter(sp) {
+				continue
+			}
+			r, ok := tb.Public[sp.ID]
+			if !ok {
+				return fmt.Errorf("PUBLIC_SUMMARY_TABLE missing telemetry for %q", sp.ID)
+			}
+			nInst++
+			nTrials += r.Trials
+			goMedSum += r.GoMedianMS
+			cbcMedSum += r.CBCMedianMS
+			if r.GoStatus == "Optimal" && r.CBCStatus == "Optimal" {
+				bothOpt++
+				if gm, _, _, _ := pairedRatio(r.CBCTrialsMS, r.GoTrialsMS); !math.IsNaN(gm) {
+					instGMs = append(instGMs, gm)
+				}
+			}
+		}
+		gmCell := "n/a (Go `TimeLimit`)"
+		medRangeCell := "n/a (Go `TimeLimit`)"
+		if len(instGMs) > 0 && bothOpt == nInst {
+			gm, lo, hi := familyClusteredRatio(instGMs)
+			if len(instGMs) >= minPairedSamples && !math.IsInf(lo, 0) && !math.IsInf(hi, 0) {
+				gmCell = fmt.Sprintf("**%.2fx** [%.2fx-%.2fx]", gm, lo, hi)
+			} else {
+				gmCell = fmt.Sprintf("**%.2fx**", gm)
+			}
+			medR, minR, maxR := medianMinMax(instGMs)
+			medRangeCell = fmt.Sprintf("%.2fx [%.2fx-%.2fx]", medR, minR, maxR)
+		}
+		fmt.Fprintf(b, "| %s | %d (%d) | %d/%d | %s | %s | %s | %s |\n",
+			grp.label, nInst, nTrials, bothOpt, nInst,
+			gmCell, medRangeCell,
+			formatPublicMS(goMedSum), formatPublicMS(cbcMedSum))
+	}
+	return nil
+}
+
+func renderPublicTimingTable(b *bytes.Buffer, specs []PublicInstanceSpec, tb *TelemetryBundle) error {
+	if len(tb.Public) == 0 {
+		return errors.New("PUBLIC_TIMING_TABLE requires goblin_public.json telemetry")
+	}
+	b.WriteString("| Instance ID | Collection | Type | $N \\times M$ | Trials | `BackendGo` Med (IQR) [Min-Max] (ms) | `BackendCBC` Med (IQR) [Min-Max] (ms) | Paired `CBC / Go` [95% CI] | Go Status (Nodes) | Parity |\n")
+	b.WriteString("| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | :--- | :---: |\n")
+	for _, sp := range specs {
+		r, ok := tb.Public[sp.ID]
+		if !ok {
+			return fmt.Errorf("PUBLIC_TIMING_TABLE missing telemetry for %q", sp.ID)
+		}
+		kind := "LP"
+		if r.IsMIP {
+			kind = "MILP"
+		}
+		ratioCell := fmt.Sprintf("n/a (Go `%s`)", r.GoStatus)
+		if r.GoStatus == "Optimal" && r.CBCStatus == "Optimal" {
+			gm, lo, hi, _ := pairedRatio(r.CBCTrialsMS, r.GoTrialsMS)
+			ratioCell = fmt.Sprintf("**%.2fx** [%.2fx-%.2fx]", gm, lo, hi)
+		}
+		statusCell := fmt.Sprintf("`%s` (%d)", r.GoStatus, r.GoNodes)
+		if !r.IsMIP {
+			statusCell = fmt.Sprintf("`%s` (LP)", r.GoStatus)
+		}
+		parityStr := "`OK`"
+		if len(CheckPublicParity(r)) > 0 {
+			parityStr = "`FAIL`"
+		}
+		fmt.Fprintf(b, "| `%s` | `%s` | %s | $%d \\times %d$ | %d | %s (%s) [%s-%s] | %s (%s) [%s-%s] | %s | %s | %s |\n",
+			sp.ID, r.Collection, kind, r.NumVars, r.NumConstraints, r.Trials,
+			formatPublicMS(r.GoMedianMS), formatPublicMS(r.GoIQRMS), formatPublicMS(r.GoMinMS), formatPublicMS(r.GoMaxMS),
+			formatPublicMS(r.CBCMedianMS), formatPublicMS(r.CBCIQRMS), formatPublicMS(r.CBCMinMS), formatPublicMS(r.CBCMaxMS),
+			ratioCell, statusCell, parityStr)
+	}
+	return nil
+}
+
 func replaceGeneratedBlocks(
 	content string,
 	shouldRender func(blockName string) bool,
@@ -2602,6 +2786,20 @@ The 13-family combinatorial MAD corpus (` + "`testdata/mad_corpus/manifest.json`
 
 <!-- BEGIN GENERATED:MAD_COMBINATORIAL_PIPELINE_TABLE -->
 <!-- END GENERATED:MAD_COMBINATORIAL_PIPELINE_TABLE -->
+
+## 9. Held-Out Public Netlib LP, MIPLIB 3.0, and COIN-OR Timing
+
+All 21 held-out public instances in ` + "`testdata/public/manifest.json`" + ` (14 Netlib LPs, 6 MIPLIB 3.0 MILPs, and COIN-OR ` + "`coinor_capplan1`" + `) timed in repeated, order-alternating (AB/BA) interleaved trials comparing default pure-Go ` + "`BackendGo`" + ` against in-process C++ ` + "`BackendCBC`" + ` (` + "`c1c171ec`" + `) on one pinned core under a uniform 5,000 ms time limit (` + "`bench/results/goblin_public.json`" + `):
+
+### 9.1 Public Corpus Summary
+
+<!-- BEGIN GENERATED:PUBLIC_SUMMARY_TABLE -->
+<!-- END GENERATED:PUBLIC_SUMMARY_TABLE -->
+
+### 9.2 Per-Instance Public Timing and Spread
+
+<!-- BEGIN GENERATED:PUBLIC_TIMING_TABLE -->
+<!-- END GENERATED:PUBLIC_TIMING_TABLE -->
 `
 	return SyncMarkdownContent(tpl, tb)
 }

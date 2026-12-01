@@ -49,6 +49,10 @@ const (
 	cpGapTol           = 1e-6
 	parityObjectiveTol = 1e-5
 	assignParityObjTol = 1e-9
+	publicTimeLimitMS  = 5000
+	publicSlowThreshMS = 100
+	publicSlowTrials   = 5
+	publicMinTrials    = 3
 )
 
 func medianDurationMS(d []time.Duration) float64 {
@@ -943,12 +947,269 @@ func runMADBenchSuite(outPath string, defaultTrials int, noSIMD bool) {
 	writeJSONReport(outPath, results, "MAD combinatorial benchmark ")
 }
 
+func runPublicBenchSuite(publicDir, outPath string, fastTrials int, noSIMD bool) {
+	if !gb.CBCAvailable() {
+		fmt.Fprintln(os.Stderr, "-public requires a CBC-enabled binary built with -tags cbc")
+		os.Exit(1)
+	}
+	if fastTrials < publicMinTrials {
+		fmt.Fprintf(os.Stderr, "-public requires -trials >= %d (got %d)\n", publicMinTrials, fastTrials)
+		os.Exit(exitCodeBadFlag)
+	}
+
+	specs, err := bench.LoadPublicManifest(publicDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "load public manifest: %v\n", err)
+		os.Exit(1)
+	}
+
+	ctx := context.Background()
+	prov, err := collectRunProvenance(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
+	}
+	if prov.gitDirty && outPath != "" {
+		fmt.Fprintln(os.Stderr, "warning: working tree is dirty; public telemetry will be marked git_dirty=true")
+	}
+
+	ws := gb.AcquireWorkspace(warmMaxVars, warmMaxRows)
+	gb.ReleaseWorkspace(ws)
+
+	timeLimit := publicTimeLimitMS * time.Millisecond
+	goOpts := []gb.Option{gb.WithPureGo(), gb.WithWorkers(1), gb.WithTimeLimit(timeLimit)}
+	if noSIMD {
+		goOpts = append(goOpts, gb.WithoutSIMD())
+	}
+	cbcOpts := []gb.Option{gb.WithCBC(), gb.WithWorkers(1), gb.WithTimeLimit(timeLimit)}
+
+	simdActive := simd.UsingHardwareSIMDWith(noSIMD)
+	fmt.Printf("=== GOBLIN PUBLIC INSTANCE AB/BA INTERLEAVED BENCHMARK SUITE (SIMD=%v, Tier=%s/%s, GOAMD64=%s, Limit=%dms) ===\n",
+		simdActive, simd.ActiveSIMDTierWith(noSIMD), simd.HardwareSIMDTier(), prov.goAMD64, publicTimeLimitMS)
+	fmt.Printf("CPU: %s | Affinity: %s\n\n", prov.cpuModel, prov.cpuAffinity)
+	fmt.Printf("%-20s | %-10s | %9s | %2s | %19s | %19s | %7s | %-17s | %s\n",
+		"Instance ID", "Collection", "VarsxRows", "N",
+		"Go Med(IQR) ms", "CBC Med(IQR) ms", "CBC/Go", "Status (Go/CBC)", "Parity")
+	fmt.Println(strings.Repeat("-", tableRuleWidth+16))
+
+	results := make(map[string]bench.PublicBenchResult, len(specs))
+	var parityFailures []string
+
+	for _, sp := range specs {
+		jsonPath := filepath.Join(publicDir, sp.ID+".json")
+		raw, err := os.ReadFile(jsonPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "read %s: %v\n", jsonPath, err)
+			os.Exit(1)
+		}
+		m, err := format.FromPuLPJSONBytes(raw)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "parse %s: %v\n", jsonPath, err)
+			os.Exit(1)
+		}
+		cp, err := m.CompileChecked()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "compile %s: %v\n", sp.ID, err)
+			os.Exit(1)
+		}
+		if cp.NumVars() != sp.NumVars || cp.NumConstraints() != sp.NumConstraints {
+			fmt.Fprintf(os.Stderr, "%s dimensions = (%d,%d), want (%d,%d)\n",
+				sp.ID, cp.NumVars(), cp.NumConstraints(), sp.NumVars, sp.NumConstraints)
+			os.Exit(1)
+		}
+
+		// Untimed warmup pair to warm caches and choose trial count.
+		w0 := time.Now()
+		if _, err := gb.SolveCompiled(ctx, cp, goOpts...); err != nil {
+			fmt.Fprintf(os.Stderr, "%s warmup go failed: %v\n", sp.ID, err)
+			os.Exit(1)
+		}
+		warmGo := time.Since(w0)
+		w1 := time.Now()
+		if _, err := gb.SolveCompiled(ctx, cp, cbcOpts...); err != nil {
+			fmt.Fprintf(os.Stderr, "%s warmup cbc failed: %v\n", sp.ID, err)
+			os.Exit(1)
+		}
+		warmCBC := time.Since(w1)
+
+		nTrials := fastTrials
+		if warmGo+warmCBC > publicSlowThreshMS*time.Millisecond {
+			nTrials = min(fastTrials, publicSlowTrials)
+		}
+
+		goDurs := make([]time.Duration, nTrials)
+		cbcDurs := make([]time.Duration, nTrials)
+		var goCanon, cbcCanon gb.Result
+		parityOK := true
+
+		runOne := func(opts []gb.Option) (time.Duration, gb.Result) {
+			t0 := time.Now()
+			res, sErr := gb.SolveCompiled(ctx, cp, opts...)
+			dt := time.Since(t0)
+			if sErr != nil {
+				fmt.Fprintf(os.Stderr, "%s solve failed: %v\n", sp.ID, sErr)
+				os.Exit(1)
+			}
+			return dt, res
+		}
+
+		scale := max(1.0, math.Abs(sp.ReferenceObjective))
+		checkTrialRes := func(res gb.Result) bool {
+			if len(res.Values) == cp.NumVars() {
+				bV, rV, iV := cp.MaxViolation(res.Values, sp.IsMIP)
+				if bV > parityObjectiveTol || rV > parityObjectiveTol || iV > parityObjectiveTol {
+					return false
+				}
+			}
+			switch res.Status {
+			case gb.StatusOptimal:
+				return math.Abs(res.Objective-sp.ReferenceObjective)/scale <= parityObjectiveTol
+			case gb.StatusTimeLimit, gb.StatusNodeLimit:
+				if math.IsNaN(res.BestBound) || math.IsInf(res.BestBound, 0) {
+					return true
+				}
+				if cp.Sense() == gb.Maximize {
+					return res.BestBound >= sp.ReferenceObjective-1e-4*scale
+				}
+				return res.BestBound <= sp.ReferenceObjective+1e-4*scale
+			default:
+				return false
+			}
+		}
+
+		for k := range nTrials {
+			var gD, cD time.Duration
+			var gR, cR gb.Result
+			if k%2 == 0 {
+				gD, gR = runOne(goOpts)
+				cD, cR = runOne(cbcOpts)
+			} else {
+				cD, cR = runOne(cbcOpts)
+				gD, gR = runOne(goOpts)
+			}
+			goDurs[k] = gD
+			cbcDurs[k] = cD
+			if k == 0 {
+				goCanon = gR
+				cbcCanon = cR
+			}
+			if !checkTrialRes(gR) || !checkTrialRes(cR) {
+				parityOK = false
+			}
+		}
+
+		goTrialsMS := durationsMS(goDurs)
+		cbcTrialsMS := durationsMS(cbcDurs)
+		goMed, goIQR, goMin, goMax, goMean, goSD := bench.SpreadStatsMS(goTrialsMS)
+		cbcMed, cbcIQR, cbcMin, cbcMax, cbcMean, cbcSD := bench.SpreadStatsMS(cbcTrialsMS)
+
+		senseStr := "Minimize"
+		if cp.Sense() == gb.Maximize {
+			senseStr = "Maximize"
+		}
+		goObj := goCanon.Objective
+		if math.IsNaN(goObj) || math.IsInf(goObj, 0) {
+			goObj = 0
+		}
+		goBound := goCanon.BestBound
+		if math.IsNaN(goBound) || math.IsInf(goBound, 0) {
+			goBound = 0
+		}
+		cbcObj := cbcCanon.Objective
+		if math.IsNaN(cbcObj) || math.IsInf(cbcObj, 0) {
+			cbcObj = 0
+		}
+		cbcBound := cbcCanon.BestBound
+		if math.IsNaN(cbcBound) || math.IsInf(cbcBound, 0) {
+			cbcBound = 0
+		}
+
+		entry := bench.PublicBenchResult{
+			ID:                 sp.ID,
+			Collection:         sp.Collection,
+			UpstreamName:       sp.UpstreamName,
+			IsMIP:              sp.IsMIP,
+			Sense:              senseStr,
+			NumVars:            sp.NumVars,
+			NumConstraints:     sp.NumConstraints,
+			ReferenceObjective: sp.ReferenceObjective,
+			Trials:             nTrials,
+			TimeLimitMS:        publicTimeLimitMS,
+			PairedABBA:         true,
+			GoStatus:           goCanon.Status.String(),
+			GoObjective:        goObj,
+			GoBestBound:        goBound,
+			GoNodes:            goCanon.Nodes,
+			GoIterations:       goCanon.Iterations,
+			GoCutsAdded:        goCanon.CutsAdded,
+			GoMedianMS:         goMed,
+			GoIQRMS:            goIQR,
+			GoMinMS:            goMin,
+			GoMaxMS:            goMax,
+			GoMeanMS:           goMean,
+			GoSDMS:             goSD,
+			GoTrialsMS:         goTrialsMS,
+			CBCStatus:          cbcCanon.Status.String(),
+			CBCObjective:       cbcObj,
+			CBCBestBound:       cbcBound,
+			CBCNodes:           cbcCanon.Nodes,
+			CBCIterations:      cbcCanon.Iterations,
+			CBCMedianMS:        cbcMed,
+			CBCIQRMS:           cbcIQR,
+			CBCMinMS:           cbcMin,
+			CBCMaxMS:           cbcMax,
+			CBCMeanMS:          cbcMean,
+			CBCSDMS:            cbcSD,
+			CBCTrialsMS:        cbcTrialsMS,
+			ParityOK:           parityOK,
+			SIMDEnabled:        simdActive,
+			SIMDTier:           simd.ActiveSIMDTierWith(noSIMD),
+			CPUModel:           prov.cpuModel,
+			GOAMD64:            prov.goAMD64,
+			GitCommit:          prov.gitCommit,
+			GitDirty:           prov.gitDirty,
+			GoVersion:          prov.goVersion,
+			SourceFingerprint:  prov.fingerprint,
+			CPUAffinity:        prov.cpuAffinity,
+			HostTopology:       prov.hostTopology,
+			UnameRelease:       prov.kernelRel,
+			MeasuredAt:         prov.measuredAt,
+		}
+		if errs := bench.CheckPublicParity(entry); len(errs) > 0 {
+			parityFailures = append(parityFailures, errs...)
+			entry.ParityOK = false
+		}
+		results[sp.ID] = entry
+
+		ratioStr := "n/a"
+		if goMed > 0 && entry.GoStatus == "Optimal" && entry.CBCStatus == "Optimal" {
+			ratioStr = fmt.Sprintf("%.2fx", cbcMed/goMed)
+		}
+		parityStr := "OK"
+		if !entry.ParityOK {
+			parityStr = "FAIL"
+		}
+		fmt.Printf("%-20s | %-10s | %4dx%-4d | %2d | %8.2f (%6.2f) | %8.2f (%6.2f) | %7s | %-17s | %s\n",
+			sp.ID, sp.Collection, sp.NumVars, sp.NumConstraints, nTrials,
+			goMed, goIQR, cbcMed, cbcIQR, ratioStr,
+			entry.GoStatus+"/"+entry.CBCStatus, parityStr)
+	}
+
+	if len(parityFailures) > 0 {
+		fmt.Fprintf(os.Stderr, "\npublic benchmark parity failed:\n  %s\n", strings.Join(parityFailures, "\n  "))
+		os.Exit(1)
+	}
+	writeJSONReport(outPath, results, "public benchmark ")
+}
+
 func main() {
 	corpusDir := flag.String("corpus", "testdata/corpus", "Directory for JSON benchmark corpus")
 	genCorpus := flag.Bool("generate-corpus", false, "Generate deterministic 3-tier JSON corpus")
 	printFP := flag.Bool("print-fingerprint", false, "Print canonical source and corpus SHA-256 fingerprint")
 	assignFlag := flag.Bool("assign", false, "Run Linear Sum Assignment (LSAP) benchmark suite")
 	madFlag := flag.Bool("mad", false, "Run isolated MAD combinatorial vs. MILP benchmark suite")
+	publicFlag := flag.Bool("public", false, "Run repeated AB/BA interleaved public Netlib/MIPLIB/COIN-OR benchmark suite")
+	publicDir := flag.String("public-dir", "testdata/public", "Directory for held-out public benchmark instances")
 	exportMADDir := flag.String("export-mad-dir", "", "Export combinatorial MAD trial models as PuLP JSONL into directory")
 	binSizeFlag := flag.Bool("binary-size", false, "Measure production binary sizes and linker DCE invariants")
 	pyRefPath := flag.String("python-ref", "bench/results/python_baseline.json", "Path to Python baseline JSON")
@@ -1022,6 +1283,11 @@ func main() {
 
 	if *madFlag {
 		runMADBenchSuite(*outPath, *trials, *noSIMD)
+		return
+	}
+
+	if *publicFlag {
+		runPublicBenchSuite(*publicDir, *outPath, *trials, *noSIMD)
 		return
 	}
 
