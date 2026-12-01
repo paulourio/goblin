@@ -240,6 +240,18 @@ type coverItem struct {
 	comp   bool
 }
 
+// coverDerivation holds the relaxed 0-1 knapsack items and minimal cover mask
+// produced once for a sparse inequality row. Slices alias ws.coverItems and
+// ws.coverIn until the next cover separation on ws.
+type coverDerivation struct {
+	rowIdx    int
+	sign      float64
+	rhs       float64
+	items     []coverItem
+	inCover   []bool
+	coverSize int
+}
+
 type cutStaticCache struct {
 	prob       *CompiledProblem
 	disaggVUBs []disaggVUBTerm
@@ -1249,17 +1261,21 @@ func separateKnapsackCoverCuts(p *CompiledProblem, lpPrimal []float64, ws *cutGe
 	return cuts
 }
 
-func separateCoverFromSparseRow(
+// separateMinimalCoverFromSparseRow relaxes one sparse inequality row to a 0-1
+// knapsack and selects a verified minimal cover once. Both the default DP-lifted
+// float cover builder and certified VIPR rank-1 CG cover builder derive their
+// cuts from the returned coverDerivation.
+func separateMinimalCoverFromSparseRow(
 	p *CompiledProblem,
+	rowIdx int,
 	cols []int,
 	vals []float64,
 	rawRHS, sign float64,
 	lpPrimal []float64,
-	maxNNZ int,
 	ws *cutGenWorkspace,
-) (cutPlane, bool) {
+) (coverDerivation, bool) {
 	if len(cols) < 3 || math.IsNaN(rawRHS) || math.IsInf(rawRHS, 0) {
-		return cutPlane{}, false
+		return coverDerivation{}, false
 	}
 	var rhsAcc dot2Acc
 	rhsAcc.addVal(sign * rawRHS)
@@ -1270,7 +1286,7 @@ func separateCoverFromSparseRow(
 	for k, col := range cols {
 		a := sign * vals[k]
 		if math.IsNaN(a) || math.IsInf(a, 0) {
-			return cutPlane{}, false
+			return coverDerivation{}, false
 		}
 		if a == 0 {
 			continue
@@ -1318,7 +1334,7 @@ func separateCoverFromSparseRow(
 		rhs = nextUp(rhs)
 	}
 	if !validRelax || !okRHS || len(items) < 3 || !(rhs > 0) || math.IsInf(rhs, 0) || math.IsNaN(rhs) || rhsErr > 1e-4*minItemW {
-		return cutPlane{}, false
+		return coverDerivation{}, false
 	}
 
 	slices.SortFunc(items, func(a, b coverItem) int {
@@ -1349,7 +1365,7 @@ func separateCoverFromSparseRow(
 		coverSize++
 		cwVal, cwErr, okCW := coverAcc.result()
 		if !okCW {
-			return cutPlane{}, false
+			return coverDerivation{}, false
 		}
 		cwLo := cwVal - cwErr
 		if cwErr > 0 && !math.IsInf(cwLo, 0) && !math.IsNaN(cwLo) {
@@ -1361,7 +1377,7 @@ func separateCoverFromSparseRow(
 		}
 	}
 	if !(coverWeight > rhs+coverMargin(coverWeight)) || coverSize < minPairNNZ {
-		return cutPlane{}, false
+		return coverDerivation{}, false
 	}
 
 	for idx := len(items) - 1; idx >= 0; idx-- {
@@ -1376,7 +1392,7 @@ func separateCoverFromSparseRow(
 		}
 	}
 	if coverSize < minPairNNZ {
-		return cutPlane{}, false
+		return coverDerivation{}, false
 	}
 
 	// Verify exact minimal cover weight sum_{j in C} w_j > rhs via compensated summation.
@@ -1388,15 +1404,43 @@ func separateCoverFromSparseRow(
 	}
 	cwVal, cwErr, okCW := verifyAcc.result()
 	if !okCW {
-		return cutPlane{}, false
+		return coverDerivation{}, false
 	}
 	cwLo := cwVal - cwErr
 	if cwErr > 0 && !math.IsInf(cwLo, 0) && !math.IsNaN(cwLo) {
 		cwLo = nextDown(cwLo)
 	}
 	if !(cwLo > rhs) {
+		return coverDerivation{}, false
+	}
+
+	return coverDerivation{
+		rowIdx:    rowIdx,
+		sign:      sign,
+		rhs:       rhs,
+		items:     items,
+		inCover:   inCover,
+		coverSize: coverSize,
+	}, true
+}
+
+func separateCoverFromSparseRow(
+	p *CompiledProblem,
+	cols []int,
+	vals []float64,
+	rawRHS, sign float64,
+	lpPrimal []float64,
+	maxNNZ int,
+	ws *cutGenWorkspace,
+) (cutPlane, bool) {
+	deriv, ok := separateMinimalCoverFromSparseRow(p, -1, cols, vals, rawRHS, sign, lpPrimal, ws)
+	if !ok {
 		return cutPlane{}, false
 	}
+	items := deriv.items
+	inCover := deriv.inCover
+	coverSize := deriv.coverSize
+	rhs := deriv.rhs
 
 	// Initialize sequential DP up-lifting table over the minimal cover C:
 	// minWeight[v] = minimum knapsack weight required to reach cut LHS activity >= v.
@@ -1535,6 +1579,43 @@ func separateCoverFromSparseRow(
 	return cut, ok
 }
 
+func vubRowHasOtherPosLB(p *CompiledProblem, rowIdx, skipCol, binCol int) bool {
+	for k := p.rowPtr[rowIdx]; k < p.rowPtr[rowIdx+1]; k++ {
+		col := p.colIdx[k]
+		if col == skipCol || col == binCol {
+			continue
+		}
+		if p.rowVal[k] > 0 && p.varLB[col] > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// nextViolatedVUBTerm scans cached disaggregated VUB derivations starting at
+// start and returns the next term violated at lpPrimal. Default float cuts pass
+// includeNegRHS=false (RHS 0); certified cuts pass includeNegRHS=true so rows
+// with negative implied RHS bounds are not skipped.
+func nextViolatedVUBTerm(
+	p *CompiledProblem,
+	terms []disaggVUBTerm,
+	start int,
+	lpPrimal []float64,
+	minEff float64,
+	includeNegRHS bool,
+) (disaggVUBTerm, int, bool) {
+	for idx := start; idx < len(terms); idx++ {
+		term := terms[idx]
+		if lpPrimal[term.col]-term.effUB*lpPrimal[term.binCol] > minEff {
+			return term, idx + 1, true
+		}
+		if includeNegRHS && (p.rowRHS[term.rowIdx] < 0 || vubRowHasOtherPosLB(p, term.rowIdx, term.col, term.binCol)) {
+			return term, idx + 1, true
+		}
+	}
+	return disaggVUBTerm{}, len(terms), false
+}
+
 // separateFlowAndVUBCuts separates disaggregated variable-upper-bound inequalities and Barany-Van Roy-Wolsey (l, S) lot-sizing cuts.
 func separateFlowAndVUBCuts(p *CompiledProblem, lpPrimal []float64, ws *cutGenWorkspace) []cutPlane {
 	if ws == nil {
@@ -1550,23 +1631,26 @@ func separateFlowAndVUBCuts(p *CompiledProblem, lpPrimal []float64, ws *cutGenWo
 	// 1. Disaggregated VUB cuts: for each x_k in sum_k a_k x_k - C*y <= 0, x_k - min(u_k, C/a_k)*y <= 0.
 	var vubIdx [2]int
 	var vubVal [2]float64
-	for _, term := range cache.disaggVUBs {
-		if lpPrimal[term.col]-term.effUB*lpPrimal[term.binCol] > minCutEfficacy {
-			vubIdx[0], vubIdx[1] = term.col, term.binCol
-			vubVal[0], vubVal[1] = 1.0, -term.effUB
-			if cut, ok := finalizeSparseCut(p, vubIdx[:], vubVal[:], 0, lpPrimal, 0, ws); ok {
-				if ws.certObs != nil {
-					ws.certObs.vubs = append(ws.certObs.vubs, liveVUBRecord{
-						rowIdx:    term.rowIdx,
-						binCol:    term.binCol,
-						targetCol: term.col,
-						effUB:     term.effUB,
-						scaleExp:  ws.certObs.lastScaleExp,
-						cut:       cut,
-					})
-				}
-				cuts = append(cuts, cut)
+	for nextIdx := 0; ; {
+		term, next, ok := nextViolatedVUBTerm(p, cache.disaggVUBs, nextIdx, lpPrimal, minCutEfficacy, false)
+		if !ok {
+			break
+		}
+		nextIdx = next
+		vubIdx[0], vubIdx[1] = term.col, term.binCol
+		vubVal[0], vubVal[1] = 1.0, -term.effUB
+		if cut, okCut := finalizeSparseCut(p, vubIdx[:], vubVal[:], 0, lpPrimal, 0, ws); okCut {
+			if ws.certObs != nil {
+				ws.certObs.vubs = append(ws.certObs.vubs, liveVUBRecord{
+					rowIdx:    term.rowIdx,
+					binCol:    term.binCol,
+					targetCol: term.col,
+					effUB:     term.effUB,
+					scaleExp:  ws.certObs.lastScaleExp,
+					cut:       cut,
+				})
 			}
+			cuts = append(cuts, cut)
 		}
 	}
 

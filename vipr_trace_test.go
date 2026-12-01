@@ -929,6 +929,77 @@ func TestFormalVIPRTraceRootCutsVUBAndCover(t *testing.T) {
 		}
 	})
 
+	t.Run("shared_derivation_cover_and_vub_parity", func(t *testing.T) {
+		t.Parallel()
+		// 1. >= knapsack with a complemented binary and continuous term: both default
+		//    and certified pipelines derive the minimal cover via separateMinimalCoverFromSparseRow.
+		mCov := NewModel("shared_cover_ge", Minimize)
+		x0 := mCov.AddBinaryVar("x0")
+		x1 := mCov.AddBinaryVar("x1")
+		x2 := mCov.AddBinaryVar("x2")
+		x3 := mCov.AddBinaryVar("x3")
+		c0 := mCov.AddContVar("c0", 0, 2)
+		mCov.SetObjective(NewExpr(x0.T(3), x1.T(3), x2.T(3), x3.T(2), c0.T(1)))
+		// 5*x0 + 5*x1 + 5*x2 - 4*x3 + c0 >= 8 => complemented -5*x0 - 5*x1 - 5*x2 + 4*x3 - c0 <= -8.
+		mCov.AddConstraint("ge_cov", Ge(NewExpr(x0.T(5), x1.T(5), x2.T(5), x3.T(-4), c0.T(1)), 8))
+		pCov := mCov.Compile()
+		lpCov := []float64{0.2, 0.2, 0.2, 0.9, 0.0}
+		var wsCov cutGenWorkspace
+		defCov := separateKnapsackCoverCuts(pCov, lpCov, &wsCov)
+		trCov := NewVIPRTrace()
+		recCov := trCov.newBabRecorder(pCov, false).(*babVIPRRecorder)
+		certCov := recCov.separateCertifiedCoverCuts(lpCov, minCutEfficacy, &wsCov)
+		recCov.close()
+		if len(defCov) == 0 || len(certCov) == 0 {
+			t.Fatalf("expected both default (%d) and certified (%d) cover cuts from shared derivation", len(defCov), len(certCov))
+		}
+		trCovSolve := NewVIPRTrace()
+		resCov, err := SolveCompiled(t.Context(), pCov, WithPureGo(), WithPresolve(false), WithCuts(true), WithVIPRTrace(trCovSolve))
+		if err != nil || resCov.Status != StatusOptimal {
+			t.Fatalf("cover solve failed: status=%v err=%v", resCov.Status, err)
+		}
+		rawCov, err := trCovSolve.MarshalVIPRJSON()
+		if err != nil {
+			t.Fatalf("cover MarshalVIPRJSON: %v", err)
+		}
+		if formalOn {
+			requireVIPRBytesVerified(t, viprExe, "shared_cover_ge", rawCov)
+		}
+
+		// 2. Negative-RHS VUB row x0 + 2*x1 - 10*y <= -1 with u0=3 (< 10, Case 2 branch)
+		//    and u1=8 (>= 5, Case 1 lincomb with negative rhsBound = -0.5).
+		mVUB := NewModel("shared_vub_neg_rhs", Maximize)
+		y := mVUB.AddBinaryVar("y")
+		v0 := mVUB.AddContVar("v0", 0, 3)
+		v1 := mVUB.AddContVar("v1", 0, 8)
+		mVUB.SetObjective(NewExpr(v0.T(4), v1.T(3), y.T(-10)))
+		mVUB.AddConstraint("vub_neg", Le(NewExpr(v0.T(1), v1.T(2), y.T(-10)), -1))
+		pVUB := mVUB.Compile()
+		// At y=0.5, v0=2.5 (violates v0 - 3*y <= 0 by +1.0) and v1=2.4 (violates v1 - 5*y <= -0.5 by +0.4).
+		lpVUB := []float64{0.5, 2.5, 2.4}
+		var wsVUB cutGenWorkspace
+		defVUB := separateFlowAndVUBCuts(pVUB, lpVUB, &wsVUB)
+		trVUB := NewVIPRTrace()
+		recVUB := trVUB.newBabRecorder(pVUB, false).(*babVIPRRecorder)
+		certVUB := recVUB.separateCertifiedVUBCuts(lpVUB, minCutEfficacy, &wsVUB)
+		recVUB.close()
+		if len(defVUB) == 0 || len(certVUB) < 2 {
+			t.Fatalf("expected default (%d >= 1) and both certified (%d >= 2) VUB cuts from shared derivation", len(defVUB), len(certVUB))
+		}
+		trVUBSolve := NewVIPRTrace()
+		resVUB, err := SolveCompiled(t.Context(), pVUB, WithPureGo(), WithPresolve(false), WithCuts(true), WithVIPRTrace(trVUBSolve))
+		if err != nil || resVUB.Status != StatusOptimal {
+			t.Fatalf("vub solve failed: status=%v err=%v", resVUB.Status, err)
+		}
+		rawVUB, err := trVUBSolve.MarshalVIPRJSON()
+		if err != nil {
+			t.Fatalf("vub MarshalVIPRJSON: %v", err)
+		}
+		if formalOn {
+			requireVIPRBytesVerified(t, viprExe, "shared_vub_neg_rhs", rawVUB)
+		}
+	})
+
 	t.Run("corpus_t2_with_cuts_and_rcf", func(t *testing.T) {
 		t.Parallel()
 		var batch [][]byte

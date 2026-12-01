@@ -5116,145 +5116,161 @@ func (r *babVIPRRecorder) separateCertifiedVUBCuts(lpPrimal []float64, minEff fl
 	rp := r.rp
 	p := rp.p
 	cache := ws.ensureStaticCache(p)
-	if len(cache.vubCapRows) == 0 {
+	if len(cache.disaggVUBs) == 0 {
 		return nil
 	}
+	oneRat := big.NewRat(1, 1)
 	var out []viprCertifiedCut
-	for _, rowIdx := range cache.vubCapRows {
+	for nextIdx := 0; ; {
+		vubTerm, next, ok := nextViolatedVUBTerm(p, cache.disaggVUBs, nextIdx, lpPrimal, 0.5*minEff, true)
+		if !ok {
+			break
+		}
+		nextIdx = next
+		rowIdx := vubTerm.rowIdx
+		col := vubTerm.col
+		binCol := vubTerm.binCol
 		if rp.rowSense[rowIdx] != LessEqual || rp.rowRHS[rowIdx].Sign() > 0 {
+			continue
+		}
+		if p.varCat[binCol] != Binary || rp.lb[binCol] == nil || rp.ub[binCol] == nil ||
+			rp.lb[binCol].Sign() != 0 || rp.ub[binCol].Cmp(oneRat) != 0 {
 			continue
 		}
 		cols := rp.rowCols[rowIdx]
 		vals := rp.rowVals[rowIdx]
-		binCol := -1
-		var capRat *big.Rat
-		negCount := 0
-		allPosNonNeg := true
-		for k, col := range cols {
+		var capRat, ak *big.Rat
+		validRow := true
+		for k, c := range cols {
 			v := vals[k]
-			if v.Sign() < 0 {
-				negCount++
-				if p.varCat[col] == Binary && rp.lb[col] != nil && rp.ub[col] != nil &&
-					rp.lb[col].Sign() == 0 && rp.ub[col].Cmp(big.NewRat(1, 1)) == 0 {
-					binCol = col
+			switch {
+			case c == binCol:
+				if v.Sign() >= 0 {
+					validRow = false
+				} else {
 					capRat = new(big.Rat).Neg(v)
 				}
-			} else if v.Sign() > 0 {
-				if rp.lb[col] == nil || rp.lb[col].Sign() < 0 {
-					allPosNonNeg = false
+			case v.Sign() < 0:
+				validRow = false
+			case c == col:
+				if v.Sign() <= 0 {
+					validRow = false
+				} else {
+					ak = v
+				}
+			case v.Sign() > 0:
+				if rp.lb[c] == nil || rp.lb[c].Sign() < 0 {
+					validRow = false
 				}
 			}
+			if !validRow {
+				break
+			}
 		}
-		if negCount != 1 || binCol < 0 || capRat == nil || !allPosNonNeg {
+		if !validRow || capRat == nil || ak == nil {
 			continue
 		}
 
-		for k, col := range cols {
-			if col == binCol || vals[k].Sign() <= 0 {
+		ratio := new(big.Rat).Quo(capRat, ak)
+		if !viprRatDenomOK(ratio) {
+			continue
+		}
+		invA := new(big.Rat).Inv(ak)
+		if !viprRatDenomOK(invA) {
+			continue
+		}
+		var leftBounds []viprBoundTerm
+		rhsL := new(big.Rat).Mul(rp.rowRHS[rowIdx], invA)
+		term := new(big.Rat)
+		boundsOK := true
+		for k2, col2 := range cols {
+			if col2 == col || col2 == binCol || vals[k2].Sign() == 0 {
 				continue
 			}
-			ak := vals[k]
-			ratio := new(big.Rat).Quo(capRat, ak)
-			if !viprRatDenomOK(ratio) {
-				continue
+			if rp.lb[col2] == nil {
+				boundsOK = false
+				break
 			}
-			invA := new(big.Rat).Inv(ak)
-			if !viprRatDenomOK(invA) {
-				continue
+			m2 := new(big.Rat).Mul(vals[k2], invA)
+			m2.Neg(m2)
+			if m2.Sign() > 0 || !viprRatDenomOK(m2) {
+				boundsOK = false
+				break
 			}
-			var leftBounds []viprBoundTerm
-			rhsL := new(big.Rat).Mul(rp.rowRHS[rowIdx], invA)
-			term := new(big.Rat)
-			boundsOK := true
-			for k2, col2 := range cols {
-				if col2 == col || col2 == binCol || vals[k2].Sign() == 0 {
-					continue
-				}
-				if rp.lb[col2] == nil {
-					boundsOK = false
-					break
-				}
-				m2 := new(big.Rat).Mul(vals[k2], invA)
-				m2.Neg(m2)
-				if m2.Sign() > 0 || !viprRatDenomOK(m2) {
-					boundsOK = false
-					break
-				}
-				leftBounds = append(leftBounds, viprBoundTerm{col: col2, isUpper: false, mult: m2})
-				term.Mul(m2, rp.lb[col2])
-				rhsL.Add(rhsL, term)
-			}
-			if !boundsOK || !viprRatDenomOK(rhsL) {
-				continue
-			}
+			leftBounds = append(leftBounds, viprBoundTerm{col: col2, isUpper: false, mult: m2})
+			term.Mul(m2, rp.lb[col2])
+			rhsL.Add(rhsL, term)
+		}
+		if !boundsOK || !viprRatDenomOK(rhsL) {
+			continue
+		}
 
-			var cutCols []int
-			var cutVals []*big.Rat
-			var cutRHS *big.Rat
-			var gc viprGlobalCut
+		var cutCols []int
+		var cutVals []*big.Rat
+		var cutRHS *big.Rat
+		var gc viprGlobalCut
 
-			if rp.ub[col] == nil || ratio.Cmp(rp.ub[col]) <= 0 {
-				negRatio := new(big.Rat).Neg(ratio)
-				if col < binCol {
-					cutCols = []int{col, binCol}
-					cutVals = []*big.Rat{big.NewRat(1, 1), negRatio}
-				} else {
-					cutCols = []int{binCol, col}
-					cutVals = []*big.Rat{negRatio, big.NewRat(1, 1)}
-				}
-				cutRHS = rhsL
-				gc = viprGlobalCut{
-					cols:   cutCols,
-					vals:   cutVals,
-					rhs:    cutRHS,
-					kind:   viprCutLinComb,
-					refs:   []viprRowMult{{rowID: rowIdx, mult: invA}},
-					bounds: leftBounds,
-				}
+		if rp.ub[col] == nil || ratio.Cmp(rp.ub[col]) <= 0 {
+			negRatio := new(big.Rat).Neg(ratio)
+			if col < binCol {
+				cutCols = []int{col, binCol}
+				cutVals = []*big.Rat{big.NewRat(1, 1), negRatio}
 			} else {
-				uk := new(big.Rat).Set(rp.ub[col])
-				if uk.Sign() <= 0 {
-					continue
-				}
-				delta := new(big.Rat).Sub(ratio, uk)
-				if delta.Sign() <= 0 || !viprRatDenomOK(delta) {
-					continue
-				}
-				negUK := new(big.Rat).Neg(uk)
-				if col < binCol {
-					cutCols = []int{col, binCol}
-					cutVals = []*big.Rat{big.NewRat(1, 1), negUK}
-				} else {
-					cutCols = []int{binCol, col}
-					cutVals = []*big.Rat{negUK, big.NewRat(1, 1)}
-				}
-				cutRHS = new(big.Rat)
-				if rhsL.Sign() > 0 {
-					cutRHS.Set(rhsL)
-				}
-				gc = viprGlobalCut{
-					cols:          cutCols,
-					vals:          cutVals,
-					rhs:           cutRHS,
-					kind:          viprCutVUBBranch,
-					vubCol:        col,
-					vubBinCol:     binCol,
-					vubRowID:      rowIdx,
-					vubInvA:       invA,
-					vubDelta:      delta,
-					vubUB:         uk,
-					vubLeftBounds: leftBounds,
-				}
+				cutCols = []int{binCol, col}
+				cutVals = []*big.Rat{negRatio, big.NewRat(1, 1)}
 			}
-
-			plane, normExp, okF := buildFloatCutFromRat(rp, cutCols, cutVals, cutRHS, lpPrimal, 0, minEff)
-			if !okF {
+			cutRHS = rhsL
+			gc = viprGlobalCut{
+				cols:   cutCols,
+				vals:   cutVals,
+				rhs:    cutRHS,
+				kind:   viprCutLinComb,
+				refs:   []viprRowMult{{rowID: rowIdx, mult: invA}},
+				bounds: leftBounds,
+			}
+		} else {
+			uk := new(big.Rat).Set(rp.ub[col])
+			if uk.Sign() <= 0 {
 				continue
 			}
-			gc.normExp = normExp
-			if r.verifyGlobalCutRat(gc) {
-				out = append(out, viprCertifiedCut{plane: plane, cut: gc})
+			delta := new(big.Rat).Sub(ratio, uk)
+			if delta.Sign() <= 0 || !viprRatDenomOK(delta) {
+				continue
 			}
+			negUK := new(big.Rat).Neg(uk)
+			if col < binCol {
+				cutCols = []int{col, binCol}
+				cutVals = []*big.Rat{big.NewRat(1, 1), negUK}
+			} else {
+				cutCols = []int{binCol, col}
+				cutVals = []*big.Rat{negUK, big.NewRat(1, 1)}
+			}
+			cutRHS = new(big.Rat)
+			if rhsL.Sign() > 0 {
+				cutRHS.Set(rhsL)
+			}
+			gc = viprGlobalCut{
+				cols:          cutCols,
+				vals:          cutVals,
+				rhs:           cutRHS,
+				kind:          viprCutVUBBranch,
+				vubCol:        col,
+				vubBinCol:     binCol,
+				vubRowID:      rowIdx,
+				vubInvA:       invA,
+				vubDelta:      delta,
+				vubUB:         uk,
+				vubLeftBounds: leftBounds,
+			}
+		}
+
+		plane, normExp, okF := buildFloatCutFromRat(rp, cutCols, cutVals, cutRHS, lpPrimal, 0, minEff)
+		if !okF {
+			continue
+		}
+		gc.normExp = normExp
+		if r.verifyGlobalCutRat(gc) {
+			out = append(out, viprCertifiedCut{plane: plane, cut: gc})
 		}
 	}
 	return out
@@ -5343,30 +5359,49 @@ func (r *babVIPRRecorder) separateCertifiedCoverCuts(lpPrimal []float64, minEff 
 	}
 	zeroRat := new(big.Rat)
 	oneRat := big.NewRat(1, 1)
+	negOneRat := big.NewRat(-1, 1)
 
 	type ratCoverItem struct {
-		col    int
-		weight *big.Rat
-		xVal   float64
-		comp   bool
+		col     int
+		weight  *big.Rat
+		comp    bool
+		inCover bool
 	}
 
+	ws.ensureVars(rp.n)
 	var out []viprCertifiedCut
 	for _, rowIdx := range cache.coverRows {
-		cols := rp.rowCols[rowIdx]
-		vals := rp.rowVals[rowIdx]
-		if len(cols) < 3 {
-			continue
-		}
+		signF := 1.0
 		signRat := oneRat
 		if rp.rowSense[rowIdx] == GreaterEqual {
-			signRat = big.NewRat(-1, 1)
+			signF = -1.0
+			signRat = negOneRat
 		}
+		s, e := p.rowPtr[rowIdx], p.rowPtr[rowIdx+1]
+		deriv, ok := separateMinimalCoverFromSparseRow(p, rowIdx, p.colIdx[s:e], p.rowVal[s:e], p.rowRHS[rowIdx], signF, lpPrimal, ws)
+		if !ok {
+			continue
+		}
+
+		// Mark the minimal cover support discovered by separateMinimalCoverFromSparseRow,
+		// then replay the rank-1 CG rounding derivation in exact rationals over rp.
+		coverGen := ws.nextGen()
+		for idx, it := range deriv.items {
+			if deriv.inCover[idx] {
+				ws.mark[it.col] = coverGen
+			}
+		}
+
+		cols := rp.rowCols[rowIdx]
+		vals := rp.rowVals[rowIdx]
 		effRHS := new(big.Rat).Mul(signRat, rp.rowRHS[rowIdx])
 		term := new(big.Rat)
 		items := make([]ratCoverItem, 0, len(cols))
 		var nonBinCols []int
 		var nonBinEff []*big.Rat
+		coverW := new(big.Rat)
+		var maxCoverW *big.Rat
+		coverCount := 0
 		valid := true
 
 		for k, col := range cols {
@@ -5396,65 +5431,26 @@ func (r *babVIPRRecorder) separateCertifiedCoverCuts(lpPrimal []float64, minEff 
 				nonBinEff = append(nonBinEff, aEff)
 				continue
 			}
-			if aEff.Sign() > 0 {
-				items = append(items, ratCoverItem{col: col, weight: aEff, xVal: lpPrimal[col], comp: false})
-			} else {
-				w := new(big.Rat).Neg(aEff)
+			var w *big.Rat
+			comp := aEff.Sign() < 0
+			if comp {
+				w = new(big.Rat).Neg(aEff)
 				effRHS.Add(effRHS, w)
-				items = append(items, ratCoverItem{col: col, weight: w, xVal: 1.0 - lpPrimal[col], comp: true})
+			} else {
+				w = aEff
 			}
-		}
-		if !valid || len(items) < 3 || effRHS.Sign() <= 0 {
-			continue
-		}
-
-		slices.SortFunc(items, func(a, b ratCoverItem) int {
-			if math.Abs(a.xVal-b.xVal) > cutCompareTol {
-				return cmp.Compare(b.xVal, a.xVal)
+			inC := ws.mark[col] == coverGen
+			if inC {
+				coverW.Add(coverW, w)
+				coverCount++
+				if maxCoverW == nil || w.Cmp(maxCoverW) > 0 {
+					maxCoverW = w
+				}
 			}
-			return b.weight.Cmp(a.weight)
-		})
-
-		inCover := make([]bool, len(items))
-		coverW := new(big.Rat)
-		coverSize := 0
-		for idx, it := range items {
-			if it.xVal <= minCoverItemVal {
-				break
-			}
-			inCover[idx] = true
-			coverW.Add(coverW, it.weight)
-			coverSize++
-			if coverW.Cmp(effRHS) > 0 {
-				break
-			}
+			items = append(items, ratCoverItem{col: col, weight: w, comp: comp, inCover: inC})
 		}
-		if coverW.Cmp(effRHS) <= 0 || coverSize < minPairNNZ {
-			continue
-		}
-		candW := new(big.Rat)
-		for idx := len(items) - 1; idx >= 0; idx-- {
-			if !inCover[idx] {
-				continue
-			}
-			candW.Sub(coverW, items[idx].weight)
-			if candW.Cmp(effRHS) > 0 {
-				inCover[idx] = false
-				coverW.Set(candW)
-				coverSize--
-			}
-		}
-		if coverSize < minPairNNZ {
-			continue
-		}
-
-		var maxCoverW *big.Rat
-		for idx, it := range items {
-			if inCover[idx] && (maxCoverW == nil || it.weight.Cmp(maxCoverW) > 0) {
-				maxCoverW = it.weight
-			}
-		}
-		if maxCoverW == nil || maxCoverW.Sign() <= 0 {
+		if !valid || len(items) < 3 || effRHS.Sign() <= 0 || coverCount < minPairNNZ ||
+			coverW.Cmp(effRHS) <= 0 || maxCoverW == nil || maxCoverW.Sign() <= 0 {
 			continue
 		}
 
@@ -5487,10 +5483,10 @@ func (r *babVIPRRecorder) separateCertifiedCoverCuts(lpPrimal []float64, minEff 
 			}
 		}
 
-		for idx, it := range items {
+		for _, it := range items {
 			scaled := new(big.Rat).Quo(it.weight, maxCoverW)
 			var alpha *big.Rat
-			if inCover[idx] {
+			if it.inCover {
 				alpha = oneRat
 				diff := new(big.Rat).Sub(oneRat, scaled)
 				if diff.Sign() > 0 {

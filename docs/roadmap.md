@@ -4,7 +4,6 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R11 | P2 | Decide whether each cut family derives float and exact cuts from one derivation | Cuts |
 | R13 | P3 | Time public instances with repeated, interleaved trials | Benchmarks |
 | R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
 
@@ -14,12 +13,7 @@ No entries are open.
 
 ## P2: Major Changes
 
-### R11. One Derivation per Cut Family
-
-The default and certified cut pipelines overlap in two families. Cover cuts exist as `separateKnapsackCoverCuts` in `cuts.go` and as `separateCertifiedCoverCuts` in `vipr_trace.go`, and VUB cuts as `separateFlowAndVUBCuts` and `separateCertifiedVUBCuts`. Chvátal-Gomory cuts exist only in the certified pipeline, while GMI, MIR, and aggregated cuts exist only in the default one, and each certified family is a second implementation written to emit exact derivations. A separator that computes each derivation once, as aggregation multipliers plus a rounding rule, would let the default path build a float cut and certified mode an exact cut from the same result.
-
-- **Next step**: design it twice on cover cuts: keep the two pipelines, or derive both cuts from one derivation. Measure what carrying the derivation costs the default path before choosing.
-- **Done when**: the choice is recorded with its measurements, and under the shared design each family has one separator.
+No entries are open.
 
 ## P3: Cleanups
 
