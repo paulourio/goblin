@@ -76,9 +76,19 @@ func certifiedStoppedResult(ctx context.Context, p *CompiledProblem, opt Options
 		}
 	}
 	cw, err := verifyCertifiedMIPDetail(exactStop{}, p, nil, nil, out, opt, true)
+	if err == nil {
+		if pc := optProvedChecker(opt); pc != nil && pc.verifyMIP != nil {
+			err = pc.verifyMIP(ctx, exactStop{}, p, nil, nil, out, opt, cw)
+		}
+	}
 	if err != nil && out.Values != nil {
 		out.Values, out.Objective = nil, 0
 		cw, err = verifyCertifiedMIPDetail(exactStop{}, p, nil, nil, out, opt, true)
+		if err == nil {
+			if pc := optProvedChecker(opt); pc != nil && pc.verifyMIP != nil {
+				err = pc.verifyMIP(ctx, exactStop{}, p, nil, nil, out, opt, cw)
+			}
+		}
 	}
 	if err != nil {
 		return failClosedResult(p, opt, out, backend, start)
@@ -90,6 +100,17 @@ func certifiedStoppedResult(ctx context.Context, p *CompiledProblem, opt Options
 	return out, nil
 }
 
+type provedCheckerHooks struct {
+	verifyLP  func(ctx context.Context, stop exactStop, p *CompiledProblem, opt Options, res Result, wit *lpCertWitness) error
+	verifyMIP func(ctx context.Context, stop exactStop, p *CompiledProblem, trace *VIPRTrace, wit *lpCertWitness, res Result, opt Options, cw CertifiedWitness) error
+	madOpt    func() mad.Option
+}
+
+func optProvedChecker(opt Options) *provedCheckerHooks {
+	pc, _ := opt.provedCheck.(*provedCheckerHooks)
+	return pc
+}
+
 func setRootCertifiedTrue(cfg *Options) {
 	cfg.Certified = true
 	cfg.certifyFn = solveCertified
@@ -99,6 +120,7 @@ func setRootCertifiedFalse(cfg *Options) {
 	cfg.Certified = false
 	cfg.certifyFn = nil
 	cfg.certWitness = nil
+	cfg.provedCheck = nil
 }
 
 // CertifiedWitness stores exact rational primal, dual, reduced-cost, objective,
@@ -267,8 +289,12 @@ func solveCertified(ctx context.Context, p *CompiledProblem, opt Options, start 
 
 		hasCertFault := ctx != nil && ctx.Value(goblinCertFaultKey{}) != nil
 		if opt.EnableCombinatorialSearch && opt.Backend == BackendGo && opt.viprTrace == nil && !opt.isSubMIP && !opt.hasCutoff && p.exactOrig == nil && !hasCertFault {
-			if combRes, handled := trySolveCombinatorialMADCertified(ctx, p, opt, start, deadline); handled {
+			combRes, outcome := trySolveCombinatorialMADCertified(ctx, p, opt, start, deadline)
+			switch outcome {
+			case madCertSolved:
 				return combRes, nil
+			case madCertFailClosed:
+				return failClosedResult(p, opt, combRes, opt.Backend, start)
 			}
 			if err := ctxErr(ctx); err != nil {
 				return Result{}, err
@@ -471,6 +497,11 @@ func finalizeCertifiedSolveWith(
 		} else {
 			cw, err = verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, true)
 		}
+		if err == nil {
+			if pc := optProvedChecker(opt); pc != nil && pc.verifyMIP != nil {
+				err = pc.verifyMIP(ctx, stop, p, trace, wit, res, opt, cw)
+			}
+		}
 		if errors.Is(err, errCertStopped) {
 			if trace != nil {
 				trace.reset(p)
@@ -499,8 +530,25 @@ func finalizeCertifiedSolveWith(
 		}
 		return failClosedResult(p, opt, res, backend, start)
 	}
+	if pc := optProvedChecker(opt); pc != nil && pc.verifyLP != nil {
+		if err := pc.verifyLP(ctx, stop, p, opt, res, wit); err != nil {
+			if trace != nil {
+				trace.reset(p)
+			}
+			if errors.Is(err, errCertStopped) || stop.canceled() {
+				return certifiedStoppedResult(ctx, p, opt, res, backend, start)
+			}
+			return failClosedResult(p, opt, res, backend, start)
+		}
+	}
 	if trace != nil && res.Status != StatusUnbounded && !(isLimitStatus(res.Status) && isTrivialInfBound(p.sense, res.BestBound)) {
-		if _, err := verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, opt.Certified); err != nil {
+		cwLP, err := verifyCertifiedMIPDetail(stop, p, trace, wit, res, opt, opt.Certified)
+		if err == nil {
+			if pc := optProvedChecker(opt); pc != nil && pc.verifyMIP != nil {
+				err = pc.verifyMIP(ctx, stop, p, trace, wit, res, opt, cwLP)
+			}
+		}
+		if err != nil {
 			trace.reset(p)
 			if errors.Is(err, errCertStopped) || stop.canceled() {
 				return certifiedStoppedResult(ctx, p, opt, res, backend, start)
@@ -4992,43 +5040,61 @@ func reconstructExactMADPrimalRat(p *CompiledProblem, det detectedMAD, mRes mad.
 	return xRat, true
 }
 
+type madCertOutcome uint8
+
+const (
+	madCertSkip madCertOutcome = iota
+	madCertSolved
+	madCertFailClosed
+)
+
 func trySolveCombinatorialMADCertified(
 	ctx context.Context,
 	p *CompiledProblem,
 	opt Options,
 	start, deadline time.Time,
-) (Result, bool) {
+) (Result, madCertOutcome) {
 	det, ok := detectMADStructure(p)
 	if !ok {
-		return Result{}, false
+		return Result{}, madCertSkip
 	}
 
+	pc := optProvedChecker(opt)
 	madOpts := []mad.Option{mad.WithCertified(true)}
+	if pc != nil && pc.madOpt != nil {
+		madOpts = append(madOpts, pc.madOpt())
+	}
 	if !deadline.IsZero() {
 		rem := time.Until(deadline)
 		if rem <= 0 {
-			return Result{}, false
+			return Result{}, madCertSkip
 		}
 		madOpts = append(madOpts, mad.WithTimeLimit(rem))
 	}
 
 	mRes, err := mad.Solve(ctx, det.prob, madOpts...)
-	if err != nil || mRes.Status != mad.StatusOptimal {
-		return Result{}, false
+	if err != nil {
+		if pc != nil && errors.Is(err, mad.ErrCertificationFailed) {
+			return Result{}, madCertFailClosed
+		}
+		return Result{}, madCertSkip
+	}
+	if mRes.Status != mad.StatusOptimal {
+		return Result{}, madCertSkip
 	}
 
 	ev, err := mad.EvaluateAssignmentDyadic(det.prob, mRes.Assignment)
 	if err != nil {
-		return Result{}, false
+		return Result{}, madCertSkip
 	}
 	evRat := madDyadicLimbsToRat(ev.Limbs, ev.Exp)
 
 	xRat, okRec := reconstructExactMADPrimalRat(p, det, mRes)
 	if !okRec {
-		return Result{}, false
+		return Result{}, madCertSkip
 	}
 	if !verifyExactPrimalRat(p, xRat, true) {
-		return Result{}, false
+		return Result{}, madCertSkip
 	}
 
 	linObjRat := new(big.Rat)
@@ -5040,20 +5106,20 @@ func trySolveCombinatorialMADCertified(
 		}
 		cRat, okC := exactRatFromFloat(c)
 		if !okC {
-			return Result{}, false
+			return Result{}, madCertSkip
 		}
 		term.Mul(cRat, xj)
 		linObjRat.Add(linObjRat, term)
 	}
 	if linObjRat.Cmp(evRat) != 0 {
-		return Result{}, false
+		return Result{}, madCertSkip
 	}
 
 	totalObjRat := new(big.Rat).Set(linObjRat)
 	if p.objConstant != 0 {
 		constRat, okConst := exactRatFromFloat(p.objConstant)
 		if !okConst {
-			return Result{}, false
+			return Result{}, madCertSkip
 		}
 		totalObjRat.Add(totalObjRat, constRat)
 	}
@@ -5062,13 +5128,13 @@ func trySolveCombinatorialMADCertified(
 	for j, xj := range xRat {
 		vals[j] = exactRatToFloat(xj)
 		if math.IsNaN(vals[j]) || math.IsInf(vals[j], 0) {
-			return Result{}, false
+			return Result{}, madCertSkip
 		}
 	}
 	objFloat := exactRatToFloat(totalObjRat)
 	boundFloat := exactRatToOutwardBound(p.sense, totalObjRat)
 	if math.IsNaN(objFloat) || math.IsInf(objFloat, 0) || math.IsNaN(boundFloat) || math.IsInf(boundFloat, 0) {
-		return Result{}, false
+		return Result{}, madCertSkip
 	}
 
 	if w := optCertWitness(opt); w != nil {
@@ -5088,5 +5154,5 @@ func trySolveCombinatorialMADCertified(
 		RootLPBound:  boundFloat,
 		RootCutBound: boundFloat,
 		SolveTime:    time.Since(start),
-	}, true
+	}, madCertSolved
 }

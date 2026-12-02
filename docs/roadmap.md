@@ -4,7 +4,7 @@ Each entry below names open work, the evidence behind it, the next step, and wha
 
 | ID | Priority | Open item | Area |
 | :--- | :--- | :--- | :--- |
-| R15 | P3 | Route certified verdicts through the proved checkers on request | Formal verification |
+| — | — | No open roadmap items | — |
 
 ## P1: Before the Next Merge
 
@@ -16,14 +16,7 @@ No entries are open.
 
 ## P3: Cleanups
 
-Every code change in this section touches sources that the telemetry fingerprint covers, so each one needs a full telemetry refresh in its own commit, and the changes on hot paths also need the appendix procedure. Batch these changes so that they share refreshes.
-
-### R15. Proved Checkers on Request
-
-Certified solves run the unproved Go checkers in `certified.go`, `vipr_trace.go`, `exact_polish.go`, `assign/certified.go`, and `internal/mad/certified.go`. The proved Lean checkers run only in tests under `GOBLIN_FORMAL=1`, and the differential tests between the two narrow the translation gap without closing it. Linking the Lean-compiled C into the Go binary would need the Lean runtime and would break `CGO_ENABLED=0` builds. Calling the proved command-line checkers avoids both, and the line-delimited JSON protocol in `formal_oracle_pool_test.go` already does so for tests.
-
-- **Next step**: move that protocol out of the test files and add an opt-in option that sends each certified verdict to the matching checker (`lsap-check`, `mad-check`, `lp-check`, or `vipr-check`), keeping the Go checkers as the default. Certificate size dominates the cost of each call; sparse base rows cut the `t3_mad_g4_i1000` certificate check to about 1 s.
-- **Done when**: an option exists under which every certified verdict comes from a proved checker.
+No entries are open.
 
 ## Rejected Changes
 

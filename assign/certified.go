@@ -19,7 +19,9 @@ var defaultAssignCertHooks = assignCertHooks{
 
 func setCertifiedTrue(cfg *Options) {
 	cfg.Certified = true
-	cfg.cert = &defaultAssignCertHooks
+	if cfg.cert == nil {
+		cfg.cert = &defaultAssignCertHooks
+	}
 }
 
 func setCertifiedFalse(cfg *Options) {
@@ -783,6 +785,13 @@ func writeRepairedDualsFromMatrix(
 	return true
 }
 
+type assignExactWitness struct {
+	uExact   []dyadic2304
+	vExact   []dyadic2304
+	sumUser  dyadic2304
+	hallMask []bool
+}
+
 type certAssignReq struct {
 	rows          int
 	cols          int
@@ -796,6 +805,7 @@ type certAssignReq struct {
 	writeDuals    bool
 	claimedObj    float64
 	solveErr      error
+	witness       *assignExactWitness
 }
 
 func certifyAssignCore(ctx context.Context, req certAssignReq) (float64, error) {
@@ -821,8 +831,12 @@ func certifyAssignCore(ctx context.Context, req certAssignReq) (float64, error) 
 			return 0, ErrCertificationFailed
 		}
 		if errors.Is(solveErr, ErrInfeasible) {
-			if err := certifyAssignInfeasible(ctx, rows, cols, costAt, sense); err != nil {
+			hallMask, err := certifyAssignInfeasible(ctx, rows, cols, costAt, sense)
+			if err != nil {
 				return 0, err
+			}
+			if req.witness != nil {
+				req.witness.hallMask = hallMask
 			}
 			return 0, ErrInfeasible
 		}
@@ -991,6 +1005,16 @@ func certifyAssignCore(ctx context.Context, req certAssignReq) (float64, error) 
 			if writeDuals && !writeRepairedDualsFast(m, n, row4col, uFast, vFast, uNorm, vNorm) {
 				return 0, ErrCertificationFailed
 			}
+			if req.witness != nil {
+				req.witness.sumUser = sumUser
+				if !transposed {
+					req.witness.uExact = uFast
+					req.witness.vExact = vFast
+				} else {
+					req.witness.uExact = vFast
+					req.witness.vExact = uFast
+				}
+			}
 			return exactObjFloat, nil
 		}
 	}
@@ -999,8 +1023,19 @@ func certifyAssignCore(ctx context.Context, req certAssignReq) (float64, error) 
 	if writeDuals {
 		uOut, vOut = uNorm, vNorm
 	}
-	if err := verifyExactResidualOptimality(ctx, m, n, normEntry, col4row, row4col, vNorm, uOut, vOut); err != nil {
+	uExact, vExact, err := verifyExactResidualOptimality(ctx, m, n, normEntry, col4row, row4col, vNorm, uOut, vOut)
+	if err != nil {
 		return 0, err
+	}
+	if req.witness != nil {
+		req.witness.sumUser = sumUser
+		if !transposed {
+			req.witness.uExact = uExact
+			req.witness.vExact = vExact
+		} else {
+			req.witness.uExact = vExact
+			req.witness.vExact = uExact
+		}
 	}
 	return exactObjFloat, nil
 }
@@ -1215,12 +1250,12 @@ func verifyExactResidualOptimality(
 	col4row, row4col []int,
 	vHint []float64,
 	uOut, vOut []float64,
-) error {
+) ([]dyadic2304, []dyadic2304, error) {
 	cMat := make([]dyadic2304, m*n)
 	cFin := make([]bool, m*n)
 	for i := range m {
 		if ctx != nil && i&31 == 0 && ctx.Err() != nil {
-			return ctx.Err()
+			return nil, nil, ctx.Err()
 		}
 		base := i * n
 		for j := range n {
@@ -1230,7 +1265,7 @@ func verifyExactResidualOptimality(
 			}
 			r, ok := dyadicFromFloat(cij)
 			if !ok {
-				return ErrCertificationFailed
+				return nil, nil, ErrCertificationFailed
 			}
 			cMat[base+j] = r
 			cFin[base+j] = true
@@ -1241,7 +1276,7 @@ func verifyExactResidualOptimality(
 	for i := range m {
 		idx := i*n + col4row[i]
 		if !cFin[idx] {
-			return ErrCertificationFailed
+			return nil, nil, ErrCertificationFailed
 		}
 		cMatch[i] = cMat[idx]
 	}
@@ -1325,10 +1360,10 @@ func verifyExactResidualOptimality(
 		clear(pot)
 		okBF, errBF := bellmanFordResidualZeroNegCycle(ctx, pot, adj)
 		if errBF != nil {
-			return errBF
+			return nil, nil, errBF
 		}
 		if !okBF {
-			return ErrCertificationFailed
+			return nil, nil, ErrCertificationFailed
 		}
 	}
 
@@ -1346,14 +1381,14 @@ func verifyExactResidualOptimality(
 	}
 
 	if !verifyExactLSAPDualsRat(m, n, cMat, cFin, col4row, row4col, uExact, vExact) {
-		return ErrCertificationFailed
+		return nil, nil, ErrCertificationFailed
 	}
 	if len(uOut) == m && len(vOut) == n {
 		if !writeRepairedDualsFromMatrix(m, n, cMat, cFin, row4col, uExact, vExact, uOut, vOut) {
-			return ErrCertificationFailed
+			return nil, nil, ErrCertificationFailed
 		}
 	}
-	return nil
+	return uExact, vExact, nil
 }
 
 func relaxResidualPotentials(pot []dyadic2304, adj [][]ratArc, maxPasses int) bool {
@@ -1469,23 +1504,23 @@ func certifyAssignInfeasible(
 	rows, cols int,
 	costAt func(int, int) float64,
 	sense Sense,
-) error {
+) ([]bool, error) {
 	m := min(rows, cols)
 	n := max(rows, cols)
 	if m == 0 {
-		return ErrCertificationFailed
+		return nil, ErrCertificationFailed
 	}
 	transposed := rows > cols
 
 	adj := make([][]int, m)
 	for r := range rows {
 		if ctx != nil && r&63 == 0 && ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
 		for c := range cols {
 			forb, valid := isForbiddenAssignEntry(costAt(r, c), sense)
 			if !valid {
-				return ErrCertificationFailed
+				return nil, ErrCertificationFailed
 			}
 			if !forb {
 				if !transposed {
@@ -1556,7 +1591,7 @@ func certifyAssignInfeasible(
 
 	for bfsAugment() {
 		if ctx != nil && ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
 		clear(ptr)
 		for i := range m {
@@ -1567,7 +1602,7 @@ func certifyAssignInfeasible(
 	}
 
 	if matched >= m {
-		return ErrCertificationFailed
+		return nil, ErrCertificationFailed
 	}
 
 	// Construct the Hall witness S subset L reachable from unmatched left vertices via alternating paths.
@@ -1595,9 +1630,9 @@ func certifyAssignInfeasible(
 	}
 
 	if !verifyHallWitness(rows, cols, costAt, sense, inS) {
-		return ErrCertificationFailed
+		return nil, ErrCertificationFailed
 	}
-	return nil
+	return inS, nil
 }
 
 func verifyHallWitness(

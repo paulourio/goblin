@@ -378,7 +378,7 @@ func TestTargetSiliconHygieneGate(t *testing.T) {
 }
 
 // TestMADSubpackageZeroMILPDeps verifies that the transitive dependency closure of ./internal/mad
-// excludes the root MILP solver, other internal packages, math/big, and encoding/json packages.
+// excludes the root MILP solver, unrelated internal packages, math/big, and encoding/json packages.
 func TestMADSubpackageZeroMILPDeps(t *testing.T) {
 	t.Parallel()
 
@@ -394,7 +394,7 @@ func TestMADSubpackageZeroMILPDeps(t *testing.T) {
 		if pkg == "" {
 			continue
 		}
-		if pkg == rootPkg || (strings.HasPrefix(pkg, rootPkg+"/") && pkg != rootPkg+"/internal/mad") {
+		if pkg == rootPkg || (strings.HasPrefix(pkg, rootPkg+"/") && pkg != rootPkg+"/internal/mad" && pkg != rootPkg+"/internal/formalcheck") {
 			t.Fatalf("./internal/mad transitive dependency closure contains forbidden package %q", pkg)
 		}
 		if pkg == "math/big" || strings.HasPrefix(pkg, "math/big/") {

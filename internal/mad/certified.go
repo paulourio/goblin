@@ -23,7 +23,9 @@ var defaultMADCertHooks = madCertHooks{
 
 func setMADCertifiedTrue(cfg *Options) {
 	cfg.Certified = true
-	cfg.cert = &defaultMADCertHooks
+	if cfg.cert == nil {
+		cfg.cert = &defaultMADCertHooks
+	}
 }
 
 func setMADCertifiedFalse(cfg *Options) {
@@ -723,6 +725,25 @@ func evalAssignmentDyadicBudget(
 	done <-chan struct{},
 	ctxErr func() error,
 ) (totalObj []uint64, levels []float64, steps []int64, err error) {
+	totalObj, levels, _, steps, err = evalAssignmentDyadicBudgetWithLevels(
+		prob, spec, numGroups, numItems, numPeriods, assignment, stepsOverride,
+		false, deadline, hasDeadline, done, ctxErr,
+	)
+	return totalObj, levels, steps, err
+}
+
+func evalAssignmentDyadicBudgetWithLevels(
+	prob Problem,
+	spec dyadicSpec,
+	numGroups, numItems, numPeriods int,
+	assignment []int,
+	stepsOverride []int64,
+	wantExactLevels bool,
+	deadline time.Time,
+	hasDeadline bool,
+	done <-chan struct{},
+	ctxErr func() error,
+) (totalObj []uint64, levels []float64, exactLevels [][]uint64, steps []int64, err error) {
 	wS := spec.wSeries
 	wO := spec.wObj
 
@@ -745,6 +766,9 @@ func evalAssignmentDyadicBudget(
 	groupCost := make([]uint64, wO)
 	groupLevel := make([]uint64, wS)
 	levels = make([]float64, numGroups)
+	if wantExactLevels {
+		exactLevels = make([][]uint64, numGroups)
+	}
 	steps = make([]int64, numGroups)
 	var ops uint64
 
@@ -765,16 +789,23 @@ func evalAssignmentDyadicBudget(
 	if prob.Baselines == nil {
 		emptyStep := evalGroupExactDyadic(yBuf, numPeriods, spec, groupCost, groupLevel, sc)
 		emptyCost := slices.Clone(groupCost)
+		var emptyLevelLimbs []uint64
+		if wantExactLevels {
+			emptyLevelLimbs = slices.Clone(groupLevel)
+		}
 		emptyLvlF, _, _ := limbsMagToFloat64(groupLevel, spec.eM)
 		emptyLvlF = normZeroFloat64(emptyLvlF)
 
 		for g := range numGroups {
 			if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
-				return nil, nil, nil, err
+				return nil, nil, nil, nil, err
 			}
 			if head[g] < 0 {
 				if stepsOverride == nil || stepsOverride[g] == emptyStep {
 					levels[g] = emptyLvlF
+					if wantExactLevels {
+						exactLevels[g] = emptyLevelLimbs
+					}
 					steps[g] = emptyStep
 					limbsAddTo(totalObj, emptyCost)
 					continue
@@ -783,6 +814,9 @@ func evalAssignmentDyadicBudget(
 				evalGroupDyadicForFixedN(sc.sorted, numPeriods, spec, stepsOverride[g], groupCost, groupLevel, sc)
 				fLvl, _, _ := limbsMagToFloat64(groupLevel, spec.eM)
 				levels[g] = normZeroFloat64(fLvl)
+				if wantExactLevels {
+					exactLevels[g] = slices.Clone(groupLevel)
+				}
 				steps[g] = stepsOverride[g]
 				limbsAddTo(totalObj, groupCost)
 				continue
@@ -792,7 +826,7 @@ func evalAssignmentDyadicBudget(
 				row := prob.Items[i]
 				for t := range numPeriods {
 					if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
-						return nil, nil, nil, err
+						return nil, nil, nil, nil, err
 					}
 					limbsAddFloatScaled(yBuf[t*wS:(t+1)*wS], row[t], spec.eM, tmpSeries)
 				}
@@ -800,20 +834,23 @@ func evalAssignmentDyadicBudget(
 			stepCnt := evalGroupBuffer(g)
 			fLvl, _, _ := limbsMagToFloat64(groupLevel, spec.eM)
 			levels[g] = normZeroFloat64(fLvl)
+			if wantExactLevels {
+				exactLevels[g] = slices.Clone(groupLevel)
+			}
 			steps[g] = stepCnt
 			limbsAddTo(totalObj, groupCost)
 		}
-		return totalObj, levels, steps, nil
+		return totalObj, levels, exactLevels, steps, nil
 	}
 
 	for g := range numGroups {
 		if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		row := prob.Baselines[g]
 		for t := range numPeriods {
 			if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
-				return nil, nil, nil, err
+				return nil, nil, nil, nil, err
 			}
 			limbsSetFloatScaled(yBuf[t*wS:(t+1)*wS], row[t], spec.eM)
 		}
@@ -821,7 +858,7 @@ func evalAssignmentDyadicBudget(
 			iRow := prob.Items[i]
 			for t := range numPeriods {
 				if err := checkBudget(done, ctxErr, deadline, hasDeadline, &ops); err != nil {
-					return nil, nil, nil, err
+					return nil, nil, nil, nil, err
 				}
 				limbsAddFloatScaled(yBuf[t*wS:(t+1)*wS], iRow[t], spec.eM, tmpSeries)
 			}
@@ -829,10 +866,13 @@ func evalAssignmentDyadicBudget(
 		stepCnt := evalGroupBuffer(g)
 		fLvl, _, _ := limbsMagToFloat64(groupLevel, spec.eM)
 		levels[g] = normZeroFloat64(fLvl)
+		if wantExactLevels {
+			exactLevels[g] = slices.Clone(groupLevel)
+		}
 		steps[g] = stepCnt
 		limbsAddTo(totalObj, groupCost)
 	}
-	return totalObj, levels, steps, nil
+	return totalObj, levels, exactLevels, steps, nil
 }
 
 // EvaluateAssignmentDyadic scores assignment in exact fixed-width dyadic arithmetic

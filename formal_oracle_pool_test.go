@@ -1,7 +1,6 @@
 package goblin
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
@@ -17,12 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-)
 
-const (
-	oracleMaxWorkersPerExe = 4
-	oracleScannerInitBuf   = 64 * 1024
-	oracleScannerMaxBuf    = 32 * 1024 * 1024
+	"github.com/paulourio/goblin/internal/formalcheck"
 )
 
 // FormalRatJSON encodes an exact rational pair.
@@ -57,42 +52,9 @@ type FormalOracleResp struct {
 	Result    jsontext.Value `json:"result,omitzero"`
 }
 
-type jsonlOracleWorker struct {
-	cmd    *exec.Cmd
-	cancel context.CancelFunc
-	stdin  *bufio.Writer
-	inPipe interface{ Close() error }
-	stdout *bufio.Scanner
-	stderr *bytes.Buffer
-}
-
-func (w *jsonlOracleWorker) close() {
-	if w == nil {
-		return
-	}
-	if w.inPipe != nil {
-		_ = w.inPipe.Close()
-	}
-	if w.cancel != nil {
-		w.cancel()
-	}
-	if w.cmd != nil {
-		_ = w.cmd.Wait()
-	}
-}
-
-type exeOraclePool struct {
-	binPath   string
-	extraArgs []string
-	sem       chan struct{}
-	idle      chan *jsonlOracleWorker
-}
-
 var (
-	globalOraclePoolsMu sync.Mutex
-	globalOraclePools   = make(map[string]*exeOraclePool)
-	globalOracleBinMap  sync.Map
-	oracleSpawnCount    atomic.Int64
+	globalOracleBinMap    sync.Map
+	formalOracleCallCount atomic.Int64
 )
 
 // FormalOracleEnabled reports whether GOBLIN_FORMAL=1 is set in the environment.
@@ -105,141 +67,7 @@ func formalFuzzEnabled() bool {
 }
 
 func compactJSONLine(raw []byte) ([]byte, error) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return nil, errors.New("empty JSONL request payload")
-	}
-	if bytes.IndexByte(trimmed, '\n') < 0 && bytes.IndexByte(trimmed, '\r') < 0 {
-		return trimmed, nil
-	}
-	val := make(jsontext.Value, len(trimmed))
-	copy(val, trimmed)
-	if err := val.Compact(); err != nil {
-		return nil, fmt.Errorf("compact multi-line JSON payload: %w", err)
-	}
-	return val, nil
-}
-
-func spawnJSONLWorker(binPath string, extraArgs ...string) (*jsonlOracleWorker, error) {
-	ctx, cancel := context.WithCancel(context.Background())
-	args := make([]string, 0, len(extraArgs)+1)
-	args = append(args, extraArgs...)
-	args = append(args, "--jsonl")
-	cmd := exec.CommandContext(ctx, binPath, args...)
-	inPipe, err := cmd.StdinPipe()
-	if err != nil {
-		cancel()
-		return nil, fmt.Errorf("stdin pipe for %s: %w", binPath, err)
-	}
-	outPipe, err := cmd.StdoutPipe()
-	if err != nil {
-		_ = inPipe.Close()
-		cancel()
-		return nil, fmt.Errorf("stdout pipe for %s: %w", binPath, err)
-	}
-	var stderrBuf bytes.Buffer
-	cmd.Stderr = &stderrBuf
-	if err := cmd.Start(); err != nil {
-		_ = inPipe.Close()
-		_ = outPipe.Close()
-		cancel()
-		return nil, fmt.Errorf("start %s %v: %w", binPath, args, err)
-	}
-	oracleSpawnCount.Add(1)
-	scanner := bufio.NewScanner(outPipe)
-	scanner.Buffer(make([]byte, oracleScannerInitBuf), oracleScannerMaxBuf)
-	return &jsonlOracleWorker{
-		cmd:    cmd,
-		cancel: cancel,
-		stdin:  bufio.NewWriterSize(inPipe, oracleScannerInitBuf),
-		inPipe: inPipe,
-		stdout: scanner,
-		stderr: &stderrBuf,
-	}, nil
-}
-
-func (w *jsonlOracleWorker) roundTrip(line []byte) ([]byte, error) {
-	if _, err := w.stdin.Write(line); err != nil {
-		return nil, err
-	}
-	if err := w.stdin.WriteByte('\n'); err != nil {
-		return nil, err
-	}
-	if err := w.stdin.Flush(); err != nil {
-		return nil, err
-	}
-	if !w.stdout.Scan() {
-		scanErr := w.stdout.Err()
-		if scanErr == nil {
-			scanErr = errors.New("unexpected EOF from oracle stdout")
-		}
-		return nil, fmt.Errorf("%w (stderr: %s)", scanErr, strings.TrimSpace(w.stderr.String()))
-	}
-	raw := w.stdout.Bytes()
-	cp := make([]byte, len(raw))
-	copy(cp, raw)
-	return cp, nil
-}
-
-func getExeOraclePool(poolKey, binPath string, extraArgs ...string) *exeOraclePool {
-	globalOraclePoolsMu.Lock()
-	defer globalOraclePoolsMu.Unlock()
-	if p, ok := globalOraclePools[poolKey]; ok {
-		return p
-	}
-	argsCopy := make([]string, len(extraArgs))
-	copy(argsCopy, extraArgs)
-	p := &exeOraclePool{
-		binPath:   binPath,
-		extraArgs: argsCopy,
-		sem:       make(chan struct{}, oracleMaxWorkersPerExe),
-		idle:      make(chan *jsonlOracleWorker, oracleMaxWorkersPerExe),
-	}
-	globalOraclePools[poolKey] = p
-	return p
-}
-
-func (p *exeOraclePool) call(reqJSON []byte) (FormalOracleResp, error) {
-	line, err := compactJSONLine(reqJSON)
-	if err != nil {
-		return FormalOracleResp{}, err
-	}
-
-	p.sem <- struct{}{}
-	defer func() { <-p.sem }()
-
-	var w *jsonlOracleWorker
-	select {
-	case w = <-p.idle:
-	default:
-		w, err = spawnJSONLWorker(p.binPath, p.extraArgs...)
-		if err != nil {
-			return FormalOracleResp{}, err
-		}
-	}
-
-	respBytes, ioErr := w.roundTrip(line)
-	if ioErr != nil {
-		w.close()
-		w, err = spawnJSONLWorker(p.binPath, p.extraArgs...)
-		if err != nil {
-			return FormalOracleResp{}, fmt.Errorf("respawn after %w: %w", ioErr, err)
-		}
-		respBytes, ioErr = w.roundTrip(line)
-		if ioErr != nil {
-			w.close()
-			return FormalOracleResp{}, fmt.Errorf("retry roundTrip failed: %w", ioErr)
-		}
-	}
-
-	var resp FormalOracleResp
-	if unmarshalErr := json.Unmarshal(respBytes, &resp); unmarshalErr != nil {
-		w.close()
-		return FormalOracleResp{}, fmt.Errorf("unmarshal oracle response %q: %w", respBytes, unmarshalErr)
-	}
-
-	p.idle <- w
-	return resp, nil
+	return formalcheck.CompactJSONLine(raw)
 }
 
 func resolveFormalOracleBin(tb testing.TB, exeName string) string {
@@ -266,12 +94,21 @@ func CallFormalOracleSubcmdJSONL(tb testing.TB, exeName, subcmd string, payload 
 	if !FormalOracleEnabled() {
 		return FormalOracleResp{}, errors.New("GOBLIN_FORMAL=1 is not enabled")
 	}
+	formalOracleCallCount.Add(1)
 	binPath := resolveFormalOracleBin(tb, exeName)
-	if subcmd == "" {
-		return getExeOraclePool(exeName, binPath).call(payload)
+	var extraArgs []string
+	if subcmd != "" {
+		extraArgs = []string{subcmd}
 	}
-	poolKey := exeName + "\x00" + subcmd
-	return getExeOraclePool(poolKey, binPath, subcmd).call(payload)
+	fcResp, err := formalcheck.CallJSONL(context.Background(), binPath, extraArgs, payload)
+	if err != nil {
+		return FormalOracleResp{}, err
+	}
+	var resp FormalOracleResp
+	if unmarshalErr := json.Unmarshal(fcResp.Raw, &resp); unmarshalErr != nil {
+		return FormalOracleResp{}, fmt.Errorf("unmarshal oracle response %q: %w", fcResp.Raw, unmarshalErr)
+	}
+	return resp, nil
 }
 
 // FormalOracleCall unpacks status, rational bound, and message.
@@ -354,47 +191,22 @@ func FormalOracleBatch(tb testing.TB, exeName string, items [][]byte, extraArgs 
 
 // CloseFormalOraclePools shuts down all pooled Lean worker processes.
 func CloseFormalOraclePools() {
-	globalOraclePoolsMu.Lock()
-	defer globalOraclePoolsMu.Unlock()
-	for name, p := range globalOraclePools {
-		for {
-			select {
-			case w := <-p.idle:
-				w.close()
-			default:
-				delete(globalOraclePools, name)
-				goto nextPool
-			}
-		}
-	nextPool:
-	}
+	formalcheck.ClosePools()
 }
 
 func killOneIdleWorkerForTest(exeName string) bool {
-	globalOraclePoolsMu.Lock()
-	p := globalOraclePools[exeName]
-	globalOraclePoolsMu.Unlock()
-	if p == nil {
+	v, ok := globalOracleBinMap.Load(exeName)
+	if !ok {
 		return false
 	}
-	select {
-	case w := <-p.idle:
-		if w.cmd != nil && w.cmd.Process != nil {
-			_ = w.cmd.Process.Kill()
-			_ = w.cmd.Wait()
-		}
-		p.idle <- w
-		return true
-	default:
-		return false
-	}
+	return formalcheck.KillOneIdleWorkerForTest(v.(string))
 }
 
 func TestFormalOraclePoolOfflineHelpers(t *testing.T) {
 	t.Parallel()
 
-	if !formalFuzzEnabled() && oracleSpawnCount.Load() != 0 {
-		t.Fatalf("expected zero spawned Lean processes when GOBLIN_FORMAL!=1, got %d", oracleSpawnCount.Load())
+	if !formalFuzzEnabled() && formalOracleCallCount.Load() != 0 {
+		t.Fatalf("expected zero formal oracle calls when GOBLIN_FORMAL!=1, got %d", formalOracleCallCount.Load())
 	}
 
 	pretty := []byte("{\n  \"mode\": \"safe-bound\",\n  \"msg\": \"line1\\nline2\"\n}\n")

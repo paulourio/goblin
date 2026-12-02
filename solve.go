@@ -107,6 +107,7 @@ type Options struct {
 	viprTrace            viprTraceHook
 	certWitness          any
 	certifyFn            func(context.Context, *CompiledProblem, Options, time.Time, <-chan struct{}) (Result, error)
+	provedCheck          any
 }
 
 const (
